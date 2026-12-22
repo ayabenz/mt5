@@ -6,10 +6,15 @@ $serverDatabase=Join-Path $configDir 'servers.dat'
 $serverDatabaseAlt=Join-Path $TerminalHome 'config\servers.dat'
 $serverDbExists=(Test-Path -LiteralPath $serverDatabase -PathType Leaf) -or (Test-Path -LiteralPath $serverDatabaseAlt -PathType Leaf)
 Write-Host "Broker discovery: servers_dat_present=$serverDbExists (presence alone does not confirm HFM Demo 4)"
-# HFM public help lists HFMarketsGlobal-Demo endpoints on port 1950.
-# These are NOT asserted to be endpoints of HFMarketsGlobal-Demo 4.
-$hosts=@('mt5-asia1.dcglobalfarm.com','mt5-europe1.dcglobalfarm.com')
-foreach($hostName in $hosts){
+# Official HFM documentation lists these as HFMarketsGlobal-Demo4 endpoints.
+$endpoints=@(
+    @{HostName='beeksfx-sgp-ga-1.dcglobalfarm.com'; Port=40401},
+    @{HostName='beeksfx-sgp-ga-1.dcglobalfarm.com'; Port=40402},
+    @{HostName='sgp-gep-mt5.dcglobalfarm.com'; Port=40405}
+)
+foreach($endpoint in $endpoints){
+  $hostName=$endpoint.HostName
+  $port=$endpoint.Port
   $dns=$false
   $tcp=$false
   try {
@@ -18,14 +23,14 @@ foreach($hostName in $hosts){
     if($dns) {
       $client=[System.Net.Sockets.TcpClient]::new()
       try {
-        $attempt=$client.BeginConnect($hostName,1950,$null,$null)
+        $attempt=$client.BeginConnect($hostName,$port,$null,$null)
         try { $tcp=$attempt.AsyncWaitHandle.WaitOne(3000,$false) -and $client.Connected }
         finally { $attempt.AsyncWaitHandle.Close() }
         if($tcp) { $client.EndConnect($attempt) }
       } finally { $client.Dispose() }
     }
   } catch { $tcp=$false }
-  Write-Host "HFM public Demo endpoint: dns_resolved=$dns tcp_1950_reachable=$tcp (not a Demo 4 login test)"
+  Write-Host "HFM official Demo4 endpoint: port=$port dns_resolved=$dns tcp_reachable=$tcp (not proof of MT5 authentication)"
 }
 $logDirs=@((Join-Path $TerminalHome 'logs'),(Join-Path $TerminalHome 'MQL5\Logs'))
 $files=@()
