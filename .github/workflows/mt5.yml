@@ -9,6 +9,18 @@ on:
         description: Run historical tests on a configured self-hosted Windows MT5 runner
         type: boolean
         default: false
+      test_period:
+        description: Historical segment to run (holdout must remain untouched until final evaluation)
+        type: choice
+        default: training
+        options:
+          - training
+          - validation
+          - holdout
+      hfm_symbol:
+        description: Exact HFM symbol from Market Watch (e.g. XAUUSD, XAUUSDm)
+        type: string
+        default: XAUUSD
 permissions:
   contents: read
 jobs:
@@ -60,11 +72,22 @@ jobs:
     needs: compile
     runs-on: [self-hosted, Windows, mt5-demo]
     timeout-minutes: 180
+    environment: hfm-demo-testing
+    env:
+      MT5_TEST_PERIOD: ${{ inputs.test_period }}
+      MT5_SYMBOL: ${{ inputs.hfm_symbol }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ea-ci
           fetch-depth: 1
+      - name: Verify dedicated demo testing environment
+        shell: pwsh
+        run: |
+          if (-not $env:MT5_HOME) { throw 'Set MT5_HOME on self-hosted Windows runner to HFM demo MT5 portable directory' }
+          if (-not (Test-Path (Join-Path $env:MT5_HOME 'terminal64.exe'))) { throw 'HFM demo terminal not installed' }
+          if (-not (Test-Path (Join-Path $env:MT5_HOME 'MQL5\\Include\\Trade\\Trade.mqh'))) { throw 'MT5 standard library missing' }
+          Write-Host 'Dedicated MT5 runner preflight passed; verify demo account connectivity in tester output.'
       - name: Compile for installed terminal
         shell: pwsh
         run: ./scripts/compile.ps1
@@ -74,5 +97,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: historical-reports
+          name: historical-reports-${{ inputs.test_period }}
           path: output/
+          retention-days: 14
