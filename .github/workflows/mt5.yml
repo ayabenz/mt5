@@ -51,13 +51,13 @@ jobs:
           name: compile-output
           path: output/
   historical:
-    if: (github.event_name == 'workflow_dispatch' && inputs.run_backtest) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[run-hfm-smoke]') || contains(github.event.head_commit.message, '[run-hfm-month]') || contains(github.event.head_commit.message, '[run-hfm-training]')))
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_backtest) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[run-hfm-diagnostic]') || contains(github.event.head_commit.message, '[run-hfm-smoke]') || contains(github.event.head_commit.message, '[run-hfm-month]') || contains(github.event.head_commit.message, '[run-hfm-training]')))
     needs: compile
     runs-on: windows-latest
     timeout-minutes: 85
     environment: hfm-demo-testing
     env:
-      MT5_TEST_STAGE: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, '[run-hfm-smoke]') && 'smoke' || contains(github.event.head_commit.message, '[run-hfm-month]') && 'month' || 'training') || inputs.test_period }}
+      MT5_TEST_STAGE: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, '[run-hfm-diagnostic]') && 'diagnostic' || contains(github.event.head_commit.message, '[run-hfm-smoke]') && 'smoke' || contains(github.event.head_commit.message, '[run-hfm-month]') && 'month' || 'training') || inputs.test_period }}
       MT5_SYMBOL: ${{ github.event_name == 'push' && 'XAUUSD' || inputs.hfm_symbol }}
       MT5_DEPOSIT_IDR: ${{ github.event_name == 'push' && '1000000' || inputs.deposit_idr }}
       HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
