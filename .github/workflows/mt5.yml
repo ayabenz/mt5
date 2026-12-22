@@ -2,7 +2,7 @@ name: MT5 compile and historical tests
 on:
   push:
     branches: [ea-ci]
-    paths: ['src/**', 'scripts/**', 'configs/**', '.github/workflows/mt5.yml']
+    paths: ['src/**', 'scripts/**', 'configs/**', '.github/workflows/mt5.yml', 'triggers/hfm-training.request']
   workflow_dispatch:
     inputs:
       run_backtest:
@@ -70,15 +70,15 @@ jobs:
           name: compile-output
           path: output/
   historical:
-    if: github.event_name == 'workflow_dispatch' && inputs.run_backtest
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_backtest) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-hfm-training]'))
     needs: compile
     runs-on: windows-latest
     timeout-minutes: 85
     environment: hfm-demo-testing
     env:
       MT5_TEST_PERIOD: training
-      MT5_SYMBOL: ${{ inputs.hfm_symbol }}
-      MT5_DEPOSIT_IDR: ${{ inputs.deposit_idr }}
+      MT5_SYMBOL: ${{ github.event_name == 'push' && 'XAUUSD' || inputs.hfm_symbol }}
+      MT5_DEPOSIT_IDR: ${{ github.event_name == 'push' && '1000000' || inputs.deposit_idr }}
       HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
       HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
     steps:
