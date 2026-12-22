@@ -5,6 +5,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 # Cache ONLY broker tick/bar data. Never cache terminals, accounts, config, logs, login files or reports.
+# Stage is invoked after terminal exits. Stable-size verification prevents copying active/partial files.
 $terminalHome = $env:MT5_HOME
 if ([string]::IsNullOrWhiteSpace($terminalHome)) {
     if ($Mode -eq 'stage') { 'ready=false' >> $env:GITHUB_OUTPUT; Write-Host 'MT5_HOME unavailable: skip market cache staging'; exit 0 }
@@ -37,12 +38,26 @@ foreach ($root in $roots) {
             Sort-Object LastWriteTimeUtc -Descending)
         foreach ($file in $files) {
             if ($file.Length -le 0) { continue }
-            if ($Mode -eq 'stage' -and $file.LastWriteTimeUtc -gt [DateTime]::UtcNow.AddSeconds(-60)) { continue }
+            if ($Mode -eq 'stage') {
+                # Historical test may finish within one minute of archive creation.
+                # Recency is NOT an integrity signal. Check stable length and no active MT5 writer.
+                if (@(Get-Process -Name terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $terminalHome 'terminal64.exe') }).Count -gt 0) {
+                    throw 'Refusing to stage while MT5 terminal is running'
+                }
+                $sizeBefore = $file.Length
+                Start-Sleep -Milliseconds 350
+                $current = Get-Item -LiteralPath $file.FullName -ErrorAction SilentlyContinue
+                if (!$current -or $current.Length -ne $sizeBefore -or $current.Length -le 0) { continue }
+            }
             if (($bytes + $file.Length) -gt $maxBytes) { continue }
             $relative = $file.FullName.Substring($srcBase.Length).TrimStart('\')
             $destination = Join-Path $destBase $relative
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
             Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
+            if ((Get-Item -LiteralPath $destination).Length -ne $file.Length) {
+                Remove-Item -LiteralPath $destination -Force -ErrorAction SilentlyContinue
+                throw 'Market archive copy size mismatch'
+            }
             $bytes += $file.Length
             $count++
         }
