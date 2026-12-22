@@ -3,6 +3,8 @@ $homePath=$env:MT5_HOME
 $login=$env:HFM_DEMO_LOGIN
 $password=$env:HFM_DEMO_PASSWORD
 $server='HFMarketsGlobal-Demo4'
+# Use broker-published direct Demo4 service endpoint; retain account server verification.
+$connectionTarget='sgp-gep-mt5.dcglobalfarm.com:40405'
 if (!$homePath -or !(Test-Path (Join-Path $homePath 'terminal64.exe'))) { throw 'MT5 installation missing' }
 if ($login -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($password)) { throw 'HFM demo secrets missing' }
 if ($server -notmatch '(?i)Demo') { throw 'Refusing non-demo server' }
@@ -26,11 +28,12 @@ try {
         throw 'Login probe compile failed; review compiler artifact privately'
     }
     Write-Host 'Login probe compiled: 0 errors'
+    Write-Host 'Attempting broker-published Demo4 endpoint on port 40405; account identity remains private.'
     $body=@"
 [Common]
 Login=$login
 Password=$password
-Server=$server
+Server=$connectionTarget
 KeepPrivate=0
 [Experts]
 Enabled=1
