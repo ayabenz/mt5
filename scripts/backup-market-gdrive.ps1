@@ -41,11 +41,10 @@ try {
                 if ($allowed -notcontains $file.Extension.ToLowerInvariant()) { continue }
                 if ($file.Length -le 0) { continue }
                 if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
-                $relative = $file.FullName.Substring($cache.Length).TrimStart('\\','/')
-                $relative = $relative.Replace('\\','/')
-                if ($relative -notmatch '^(bases|tester-bases)/HFMarketsGlobal-Demo4/(ticks|history)/XAUUSD[A-Za-z0-9._#-]+/.+\\.(tkc|hcc|hc)$' -and $relative -notmatch '^(bases|tester-bases)/HFMarketsGlobal-Demo4/(ticks|history)/XAUUSD/.+\\.(tkc|hcc|hc)$') {
-                    throw 'Unexpected market archive path'
-                }
+                $relative = $file.FullName.Substring($cache.Length).TrimStart('\','/')
+                $relative = $relative.Replace('\','/')
+                $expectedPath = '^(bases|tester-bases)/HFMarketsGlobal-Demo4/(ticks|history)/' + [regex]::Escape($symbol) + '/.+[.](tkc|hcc|hc)$'
+                if ($relative -notmatch $expectedPath) { throw 'Unexpected market archive path' }
                 $allFiles.Add([pscustomobject]@{ File=$file; Relative=$relative })
             }
         }
