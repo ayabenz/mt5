@@ -21,9 +21,10 @@ $windows = @{
     diagnostic = @{ From='2025.03.03'; To='2025.03.04'; TimeoutMinutes=5; Model=1 }
     smoke = @{ From='2025.03.03'; To='2025.03.09'; TimeoutMinutes=12; Model=4 }
     month = @{ From='2025.03.01'; To='2025.03.31'; TimeoutMinutes=30; Model=4 }
+    archive_probe = @{ From='2023.01.01'; To='2023.01.31'; TimeoutMinutes=15; Model=4 }
     training = @{ From='2023.01.01'; To='2025.04.30'; TimeoutMinutes=45; Model=4 }
 }
-if (!$windows.ContainsKey($stage)) { throw 'MT5_TEST_STAGE must be diagnostic, smoke, month, or training; validation and holdout remain locked' }
+if (!$windows.ContainsKey($stage)) { throw 'MT5_TEST_STAGE must be diagnostic, smoke, month, archive_probe, or training; validation and holdout remain locked' }
 $from = $windows[$stage].From
 $to = $windows[$stage].To
 $maxDurationMinutes = $windows[$stage].TimeoutMinutes
