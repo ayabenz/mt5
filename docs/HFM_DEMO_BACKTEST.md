@@ -1,28 +1,33 @@
-# HFM MT5 demo — historical backtesting
+# HFM Demo — GitHub-hosted MT5 backtest
 
-This repository compiles the XAUUSD EA on GitHub-hosted Windows runners. Historical backtesting is **opt-in only** and requires a separate **self-hosted Windows** runner named `mt5-demo` with MetaTrader 5 installed and authenticated to an **HFM demo** account.
+Server: `HFMarketsGlobal-Demo 4` (provided by user; verify it works on the actual MT5 terminal).
 
-## One-time setup (private Windows host / VPS)
+## Prerequisites
 
-1. Install MT5 in a **dedicated writable directory** with MetaEditor, using portable mode. Never run this tester instance against a real account.
-2. Log in to the HFM **demo** account *locally*, confirm its server and terminal connection, and load the desired gold symbol in Market Watch. The precise symbol may have a broker suffix; do not assume `XAUUSD`.
-3. Set machine environment variable `MT5_HOME` to the absolute directory holding `terminal64.exe` and `metaeditor64.exe`. Restart the runner service after changing environment variables.
-4. Install a self-hosted GitHub Actions runner with labels `self-hosted`, `Windows`, `mt5-demo`. Keep it isolated, non-publicly accessible and configured with limited OS permissions. A dedicated runner is essential because this workflow executes repository code.
-5. For optional approvals, configure the GitHub Environment `hfm-demo-testing` with required reviewers. Do not expose demo login or passwords in commits, workflow variables or logs. Store credentials only in the local terminal's secure authentication setup or an approved secrets manager.
-6. Make sure historical real-tick XAUUSD data is available from the demo server for the requested period. Missing history is not a successful backtest.
+1. Use an **HFM MT5 DEMO** account only. Verify the exact Market Watch symbol (e.g. `XAUUSD`, `XAUUSDm`).
+2. In GitHub repository **Settings → Secrets and variables → Actions**, create the following *secrets*:
+   - `HFM_DEMO_LOGIN` — numeric demo account number.
+   - `HFM_DEMO_PASSWORD` — demo trading password.
+   Alternatively configure them on the restricted environment `hfm-demo-testing`.
+3. Do not share account credentials in chat, issues, files, public workflow logs or commits.
+4. Optional: require reviewers on environment `hfm-demo-testing` to control credential access.
 
-## Triggering
+## Running online without a VPS
 
-Open **Actions → MT5 compile and historical tests → Run workflow**, choose branch `ea-ci`, set `run_backtest=true`, `test_period=training`, and `hfm_symbol` to the actual Market Watch symbol. The other choices are `validation` and `holdout`. Do not use holdout while developing/optimizing parameters.
+Navigate to **Actions → MT5 compile and historical tests → Run workflow** on branch `ea-ci`.
+Choose `run_backtest=true`, `test_period=training`, and the exact `hfm_symbol`.
 
-The default `run_backtest=false` compiles only on a GitHub-hosted runner and does **not** require HFM credentials.
+Hosted runner installs MT5, compiles EA locally and runs the terminal with a transient config containing the demo account login, password, and HFM demo server. The config is deleted at the end of the run. No 24/7 trading is performed.
 
-**Important:** `configs/technical.set` explicitly sets `AllowTesterWithoutNews=true` for technical-only research. This bypasses live calendar checking in Strategy Tester; it does **not** backtest historical USD news filtering. Do not use these results to claim full strategy robustness. A verified historical news dataset and testable news-filter integration are needed for full validation.
+Training: 2023-01-01 through 2025-04-30.
+Validation and untouched holdout are not enabled for hosted runs yet; do not optimize on holdout.
 
-## Security & interpretation
+**Important limitations:**
+- Broker connection, correct server name, historical real-tick availability and HFM demo access have NOT been verified yet.
+- MT5 may need broker-specific terminal setup. No report = failed/unverified test.
+- Current `AllowTesterWithoutNews=true` explicitly bypasses historical news filtering: result is a **technical-only** backtest, not full strategy validation.
+- In a public repository, raw MT5 HTML reports may disclose account metadata, so the workflow does **not** upload them. It uploads only a redacted status JSON. This is NOT a substitute for a validated performance report.
+- Confirm exact symbol specifications, tick coverage, execution and realistic costs before interpreting results.
+- GitHub hosted runner is ephemeral and cannot deliver unattended continuous live demo forward trading.
 
-- Backtesting sends no orders to an external live account, but the self-hosted terminal must still be configured for demo only.
-- Reports may contain broker/account metadata. Artifact access must be reviewed before running historical jobs in a public repo; consider a private repo and restricted environment. Historical artifacts expire after 14 days.
-- Inspect the report for trades, market data quality, symbol specification, commissions, spread, order rejections and equity drawdown. Report presence alone is not evidence of profitable or valid testing.
-- Live demo forward testing is **not** performed by GitHub Actions. Use a dedicated VPS with explicit operational approval.
-- If `historical` remains queued, the `mt5-demo` runner is not connected/available.
+If the job reports missing secrets, add them privately in GitHub settings. If the tester does not produce a report, investigate the broker connection and terminal journal securely without printing credentials.
