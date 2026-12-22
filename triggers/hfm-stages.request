@@ -42,3 +42,5 @@ Smoke report-parser verification: extract only whitelisted MT5 aggregate metrics
 Filter rejection diagnostic requested: test-only EA counters on M5 closed-bar decisions for 2025-03-03 through 2025-03-09; compare with baseline 0 trades, no parameter or strategy changes.
 
 Lot risk diagnostic retry: deduplicate mirrored tester logs and categorize lot minimum risk vs margin vs symbol volume or OrderCalcProfit failure; keep all trading inputs identical.
+
+Minimum required equity diagnostic requested: compute aggregate min/max/sum in simulated IDR from OrderCalcProfit at min volume for rejected smoke signals. No risk cap, lot, or entry changes. Do not interpret required equity as a recommendation to deposit.
