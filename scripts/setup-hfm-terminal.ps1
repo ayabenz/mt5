@@ -29,5 +29,22 @@ if(!$homePath){
 }
 $editor=Join-Path $homePath 'metaeditor64.exe'
 if(!(Test-Path -LiteralPath $editor)){throw 'HFM MetaEditor missing'}
-Write-Host 'HFM-branded MT5 terminal executable verified.'
+$header=Join-Path $homePath 'MQL5\Include\Trade\Trade.mqh'
+if(!(Test-Path -LiteralPath $header -PathType Leaf)){
+  Write-Host 'HFM standard MQL5 library not initialized; starting first-run terminal bootstrap.'
+  $terminal=Join-Path $homePath 'terminal64.exe'
+  $boot=Start-Process -FilePath $terminal -ArgumentList '/portable' -PassThru
+  try {
+    $deadline=(Get-Date).AddMinutes(4)
+    while(!(Test-Path -LiteralPath $header -PathType Leaf) -and (Get-Date) -lt $deadline){
+      Start-Sleep -Seconds 5
+    }
+  } finally {
+    if(!$boot.HasExited){Stop-Process -Id $boot.Id -Force -ErrorAction SilentlyContinue}
+  }
+}
+if(!(Test-Path -LiteralPath $header -PathType Leaf)){
+  throw 'HFM standard library Trade.mqh missing after terminal bootstrap; refuse compile'
+}
+Write-Host 'HFM-branded MT5 terminal and standard MQL5 Trade library verified.'
 "MT5_HOME=$homePath" >> $env:GITHUB_ENV
