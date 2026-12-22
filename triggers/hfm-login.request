@@ -7,3 +7,5 @@ Checks login matches GitHub Secret, exact server `HFMarketsGlobal-Demo 4`, termi
 Credentials remain in ephemeral Windows runner only. GitHub logs reveal boolean outcomes, never account number, password, or raw journal lines.
 
 Only demo account. No cached account session.
+
+Requested: live demo connectivity probe for XAUUSD, read-only.
