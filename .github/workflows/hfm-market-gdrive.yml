@@ -55,6 +55,12 @@ jobs:
         shell: pwsh
         run: ./scripts/compile.ps1
 
+      - name: Request January 3 2023 historical ticks using direct MQL5 CopyTicksRange
+        id: direct-tick-probe
+        continue-on-error: true
+        shell: pwsh
+        run: ./scripts/acquire-ticks-202301.ps1
+
       - name: Probe January 2023 tick history on HFM Demo
         id: historical
         continue-on-error: true
@@ -121,6 +127,7 @@ jobs:
           path: |
             output/gdrive-market-backup.json
             output/archive-month-probe.json
+            output/tick-acquisition-status.json
             output/training-status.json
             output/tester-metrics.json
             output/ea-filter-counters.json
