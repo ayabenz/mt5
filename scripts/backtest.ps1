@@ -18,7 +18,7 @@ $currency = 'IDR'
 $leverage = 1000
 $stage = $env:MT5_TEST_STAGE
 $windows = @{
-    diagnostic = @{ From='2025.03.03'; To='2025.03.03'; TimeoutMinutes=5; Model=1 }
+    diagnostic = @{ From='2025.03.03'; To='2025.03.04'; TimeoutMinutes=5; Model=1 }
     smoke = @{ From='2025.03.03'; To='2025.03.09'; TimeoutMinutes=12; Model=4 }
     month = @{ From='2025.03.01'; To='2025.03.31'; TimeoutMinutes=30; Model=4 }
     training = @{ From='2023.01.01'; To='2025.04.30'; TimeoutMinutes=45; Model=4 }
@@ -125,8 +125,10 @@ Visual=0
             }
         }
     }
+    Write-Host "MT5 diagnostic: terminal_exited=$($p.HasExited); exit_code=$($p.ExitCode); stage=$stage; report_present=$(Test-Path -LiteralPath $report)"
+    & (Join-Path $env:GITHUB_WORKSPACE 'scripts/mt5-diagnostics.ps1') -TerminalHome $homePath
     if (!(Test-Path $report) -or (Get-Item $report).Length -lt 1000) {
-        throw 'HFM demo tester report missing/incomplete; check login, broker symbol and tick history in MT5 journal privately'
+        throw 'HFM demo tester report missing/incomplete. Inspect redacted MT5 diagnostic category counts; no raw account logs are uploaded.'
     }
     Write-Host 'MT5 generated a tester report; metrics remain unverified. Raw report is not uploaded to public GitHub.'
     $out = Join-Path $env:GITHUB_WORKSPACE 'output'
