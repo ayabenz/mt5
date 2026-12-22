@@ -48,7 +48,7 @@ foreach ($root in $roots) {
         }
     }
 }
-Write-Host "Market data $Mode: $count files, $([math]::Round($bytes/1MB,1)) MiB; market archives only."
+Write-Host "Market data ${Mode}: $count files, $([math]::Round($bytes/1MB,1)) MiB; market archives only."
 if ($Mode -eq 'stage' -and $count -gt 0) {
     "ready=true" >> $env:GITHUB_OUTPUT
 } elseif ($Mode -eq 'stage') {
