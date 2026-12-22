@@ -72,9 +72,16 @@ jobs:
       - name: Prepare MT5 executable
         shell: pwsh
         run: ./scripts/setup-mt5.ps1
+      - name: Inspect broker server discovery and public HFM endpoint reachability
+        shell: pwsh
+        run: ./scripts/broker-connection-diagnostics.ps1 -TerminalHome "$env:MT5_HOME"
       - name: Verify HFM Demo live login and XAUUSD quote (no orders)
         shell: pwsh
         run: ./scripts/login-probe.ps1
+      - name: Summarize broker connection journal after login attempt
+        if: always() && env.MT5_HOME != ''
+        shell: pwsh
+        run: ./scripts/broker-connection-diagnostics.ps1 -TerminalHome "$env:MT5_HOME"
   historical:
     if: (github.event_name == 'workflow_dispatch' && inputs.run_backtest) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[run-hfm-diagnostic]') || contains(github.event.head_commit.message, '[run-hfm-smoke]') || contains(github.event.head_commit.message, '[run-hfm-month]') || contains(github.event.head_commit.message, '[run-hfm-training]')))
     needs: compile
