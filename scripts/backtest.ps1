@@ -139,6 +139,8 @@ Visual=0
     Write-Host "Final observed archive: files=$($finalMarket.Count) total_MiB=$([math]::Round($finalMarket.Bytes/1MB,2)); download_bytes_not_directly_measured=true"
     Write-Host "MT5 diagnostic: terminal_exited=$($p.HasExited); exit_code=$($p.ExitCode); stage=$stage; report_present=$(Test-Path -LiteralPath $report)"
     & (Join-Path $env:GITHUB_WORKSPACE 'scripts/mt5-diagnostics.ps1') -TerminalHome $homePath
+    # Private tester journals are scanned locally. Publish only fixed integer counters.
+    & (Join-Path $env:GITHUB_WORKSPACE 'scripts/extract-ea-counters.ps1') -TerminalHome $homePath -OutPath (Join-Path $env:GITHUB_WORKSPACE 'output/ea-filter-counters.json')
     if (!(Test-Path $report) -or (Get-Item $report).Length -lt 1000) {
         throw 'HFM demo tester report missing/incomplete. Inspect redacted MT5 diagnostic category counts; no raw account logs are uploaded.'
     }
