@@ -58,7 +58,7 @@ jobs:
     environment: hfm-demo-testing
     env:
       MT5_TEST_STAGE: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, '[run-hfm-diagnostic]') && 'diagnostic' || contains(github.event.head_commit.message, '[run-hfm-smoke]') && 'smoke' || contains(github.event.head_commit.message, '[run-hfm-month]') && 'month' || 'training') || inputs.test_period }}
-      MT5_SYMBOL: ${{ github.event_name == 'push' && 'XAUUSD' || inputs.hfm_symbol }}
+      MT5_SYMBOL: ${{ github.event_name == 'push' && 'XAUUSD.m' || inputs.hfm_symbol }}
       MT5_DEPOSIT_IDR: ${{ github.event_name == 'push' && '1000000' || inputs.deposit_idr }}
       HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
       HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
@@ -85,9 +85,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: market-data-cache
-          key: hfm-market-v1-XAUUSD-${{ github.run_id }}
+          key: hfm-market-v1-${{ env.MT5_SYMBOL }}-${{ github.run_id }}
           restore-keys: |
-            hfm-market-v1-XAUUSD-
+            hfm-market-v1-${{ env.MT5_SYMBOL }}-
       - name: Restore tick and bar data into portable MT5
         shell: pwsh
         run: ./scripts/market-cache.ps1 -Mode restore
@@ -107,7 +107,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: market-data-cache
-          key: hfm-market-v1-XAUUSD-${{ github.run_id }}
+          key: hfm-market-v1-${{ env.MT5_SYMBOL }}-${{ github.run_id }}
       - name: Upload non-sensitive status only
         if: always()
         uses: actions/upload-artifact@v4
