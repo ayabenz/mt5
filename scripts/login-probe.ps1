@@ -2,7 +2,7 @@ $ErrorActionPreference='Stop'
 $homePath=$env:MT5_HOME
 $login=$env:HFM_DEMO_LOGIN
 $password=$env:HFM_DEMO_PASSWORD
-$server='HFMarketsGlobal-Demo 4'
+$server='HFMarketsGlobal-Demo4'
 if (!$homePath -or !(Test-Path (Join-Path $homePath 'terminal64.exe'))) { throw 'MT5 installation missing' }
 if ($login -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($password)) { throw 'HFM demo secrets missing' }
 if ($server -notmatch '(?i)Demo') { throw 'Refusing non-demo server' }
