@@ -26,6 +26,10 @@ bool tester=false;
 // First-blocker counters are diagnostic only; order decisions are unchanged.
 enum DIAG_REASON { D_INVALID_QUOTE=0,D_RISK_LOCK,D_SESSION,D_SPREAD,D_POSITION,D_NEWS,D_NO_SIGNAL,D_BAD_PRICES,D_LOT,D_ORDER_FAILED,D_ORDER_ACCEPTED,D_SIGNAL_BUY,D_SIGNAL_SELL,D_NEW_BAR,D_LOT_VOLUME_SPEC,D_LOT_CALC_PROFIT,D_LOT_MIN_RISK,D_LOT_MARGIN,D_COUNT };
 long diag[D_COUNT];
+// Required equity is calculated at each rejected minimum-lot signal using
+// OrderCalcProfit in the tester's account currency (IDR). Aggregates only.
+long reqEquityMin=0,reqEquityMax=0,reqEquitySum=0;
+long minLotLossMin=0,minLotLossMax=0;
 void CountDiag(const int idx){if(tester && idx>=0 && idx<D_COUNT)diag[idx]++;}
 void FlushDiag(){
  if(!tester)return;
@@ -37,7 +41,10 @@ void FlushDiag(){
  ";bad_prices=",diag[D_BAD_PRICES],";lot=",diag[D_LOT],
  ";order_failed=",diag[D_ORDER_FAILED],";order_accepted=",diag[D_ORDER_ACCEPTED],
  ";lot_volume_spec=",diag[D_LOT_VOLUME_SPEC],";lot_calc_profit=",diag[D_LOT_CALC_PROFIT],
- ";lot_min_risk=",diag[D_LOT_MIN_RISK],";lot_margin=",diag[D_LOT_MARGIN]);
+ ";lot_min_risk=",diag[D_LOT_MIN_RISK],";lot_margin=",diag[D_LOT_MARGIN],
+ ";required_equity_min_idr=",reqEquityMin,";required_equity_max_idr=",reqEquityMax,
+ ";required_equity_sum_idr=",reqEquitySum,";min_lot_loss_min_idr=",minLotLossMin,
+ ";min_lot_loss_max_idr=",minLotLossMax);
 }
 void Save(string n,double v){if(!tester) GlobalVariableSet(key+n,v);}
 double Load(string n,double fallback){if(!tester && GlobalVariableCheck(key+n)) return GlobalVariableGet(key+n); return fallback;}
@@ -68,7 +75,23 @@ double Lots(ENUM_ORDER_TYPE type,double entry,double sl){
  if(!OrderCalcProfit(type,_Symbol,min,entry,sl,loss)||loss>=0){CountDiag(D_LOT_CALC_PROFIT);return 0;}
  double perLot=-loss/min+EstimatedRoundTurnCommissionPerLot;
  double raw=AccountInfoDouble(ACCOUNT_EQUITY)*RiskPercent/100/perLot;
- if(raw<min){CountDiag(D_LOT_MIN_RISK);return 0;}
+ if(raw<min){
+  CountDiag(D_LOT_MIN_RISK);
+  // Observe only. Does not affect volume or any execution decision.
+  if(tester && RiskPercent>0 && AccountInfoString(ACCOUNT_CURRENCY)=="IDR"){
+   double minLoss=-loss+EstimatedRoundTurnCommissionPerLot*min;
+   double required=MathCeil(minLoss*100.0/RiskPercent);
+   if(minLoss>0 && MathIsValidNumber(required) && required>0 && required<1000000000000000.0){
+    long need=(long)required,oneLotLoss=(long)MathCeil(minLoss);
+    if(reqEquityMin==0 || need<reqEquityMin)reqEquityMin=need;
+    if(need>reqEquityMax)reqEquityMax=need;
+    reqEquitySum+=need;
+    if(minLotLossMin==0 || oneLotLoss<minLotLossMin)minLotLossMin=oneLotLoss;
+    if(oneLotLoss>minLotLossMax)minLotLossMax=oneLotLoss;
+   }
+  }
+  return 0;
+ }
  double v=NormalizeDouble(MathFloor(MathMin(raw,max)/step+1e-9)*step,8);
  if(v<min){CountDiag(D_LOT_MIN_RISK);return 0;}
  double margin;
