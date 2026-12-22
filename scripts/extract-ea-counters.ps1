@@ -4,7 +4,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 # No raw journal output, account identifiers or free-text fields are released.
-$labels=@('bars','invalid_quote','risk_lock','session','spread','position','news','no_signal','buy_signal','sell_signal','bad_prices','lot','order_failed','order_accepted')
+$labels=@('bars','invalid_quote','risk_lock','session','spread','position','news','no_signal','buy_signal','sell_signal','bad_prices','lot','order_failed','order_accepted','lot_volume_spec','lot_calc_profit','lot_min_risk','lot_margin')
 $dirs=@(
  (Join-Path $TerminalHome 'Tester\logs'),
  (Join-Path $TerminalHome 'MQL5\Logs'),
@@ -17,6 +17,8 @@ if(Test-Path -LiteralPath $tester){
  }
 }
 $found=@()
+$seen=@{}
+$duplicates=0
 $files=@()
 foreach($d in $dirs){
  if(Test-Path -LiteralPath $d){
@@ -33,17 +35,21 @@ foreach($file in ($files | Sort-Object FullName -Unique)){
      # The entire payload must contain ONLY named integer counters, in a known order.
      $pattern='^XS1_DIAG_V1'
      foreach($k in $labels){$pattern+=';'+$k+'=(\d{1,12})'}
-     if($payload -notmatch $pattern){continue}
+     $m=[regex]::Match($payload,$pattern)
+     if(!$m.Success){continue}
+     $signature=$m.Value
+     if($seen.ContainsKey($signature)){$duplicates++;continue}
+     $seen[$signature]=$true
      $item=[ordered]@{}
-     for($i=0;$i -lt $labels.Count;$i++){$item[$labels[$i]]=[long]$Matches[$i+1]}
+     for($i=0;$i -lt $labels.Count;$i++){$item[$labels[$i]]=[long]$m.Groups[$i+1].Value}
      $found+=,$item
    }
  }catch{Write-Host 'Tester diagnostics: inaccessible journal ignored.'}
 }
-$out=[ordered]@{schema_version=1; source='EA OnDeinit tester counters'; counter_semantics='First rejection at new M5 bar; invalid_quote is per tick'; available=($found.Count -gt 0); instances=$found.Count; counts=[ordered]@{}}
+$out=[ordered]@{schema_version=1; source='EA OnDeinit tester counters'; counter_semantics='First rejection at new M5 bar; invalid_quote is per tick'; available=($found.Count -gt 0); instances=$found.Count; duplicate_records_ignored=$duplicates; counts=[ordered]@{}}
 if($found.Count -gt 0){
  foreach($k in $labels){[long]$sum=0;foreach($inst in $found){$sum+=$inst[$k]};$out.counts[$k]=$sum}
 }
 New-Item -ItemType Directory -Path (Split-Path -Parent $OutPath) -Force | Out-Null
 $out | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $OutPath -Encoding utf8
-Write-Host "EA filter diagnostics: available=$($out.available); instances=$($out.instances); keys=$($out.counts.Count); raw_journals_not_exported=true"
+Write-Host "EA filter diagnostics: available=$($out.available); instances=$($out.instances); duplicate_records_ignored=$duplicates; keys=$($out.counts.Count); raw_journals_not_exported=true"
