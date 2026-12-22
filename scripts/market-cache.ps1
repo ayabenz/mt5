@@ -5,8 +5,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 # Cache ONLY broker tick/bar data. Never cache terminals, accounts, config, logs, login files or reports.
-$home = $env:MT5_HOME
-if ([string]::IsNullOrWhiteSpace($home)) {
+$terminalHome = $env:MT5_HOME
+if ([string]::IsNullOrWhiteSpace($terminalHome)) {
     if ($Mode -eq 'stage') { 'ready=false' >> $env:GITHUB_OUTPUT; Write-Host 'MT5_HOME unavailable: skip market cache staging'; exit 0 }
     throw 'MT5_HOME missing'
 }
@@ -18,8 +18,8 @@ $extensions = @('.tkc','.hcc','.hc')
 # MT5 portable data directories; copy ONLY *.tkc tick archives and *.hcc/*.hc bar archives
 # within the exact configured DEMO server and gold symbol path.
 $roots = @(
-    @{ Prefix='bases'; Target=(Join-Path $home 'bases') },
-    @{ Prefix='tester-bases'; Target=(Join-Path $home 'Tester\bases') }
+    @{ Prefix='bases'; Target=(Join-Path $terminalHome 'bases') },
+    @{ Prefix='tester-bases'; Target=(Join-Path $terminalHome 'Tester\bases') }
 )
 $maxBytes = 2GB
 $bytes = [long]0
