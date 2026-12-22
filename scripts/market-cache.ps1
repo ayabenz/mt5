@@ -6,7 +6,10 @@ param(
 $ErrorActionPreference = 'Stop'
 # Cache ONLY broker tick/bar data. Never cache terminals, accounts, config, logs, login files or reports.
 $home = $env:MT5_HOME
-if ([string]::IsNullOrWhiteSpace($home)) { throw 'MT5_HOME missing' }
+if ([string]::IsNullOrWhiteSpace($home)) {
+    if ($Mode -eq 'stage') { 'ready=false' >> $env:GITHUB_OUTPUT; Write-Host 'MT5_HOME unavailable: skip market cache staging'; exit 0 }
+    throw 'MT5_HOME missing'
+}
 $cache = Join-Path $env:GITHUB_WORKSPACE 'market-data-cache'
 $server = 'HFMarketsGlobal-Demo 4'
 $symbol = $env:MT5_SYMBOL
