@@ -1,0 +1,57 @@
+name: MT5 compile and historical tests
+on:
+  push:
+    branches: [ea-ci]
+    paths: ['src/**', 'scripts/**', 'configs/**', '.github/workflows/mt5.yml']
+  workflow_dispatch:
+    inputs:
+      run_backtest:
+        description: Run historical tests on a configured self-hosted Windows MT5 runner
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MT5
+        shell: pwsh
+        run: |
+          $installer = "$env:RUNNER_TEMP\mt5setup.exe"
+          Invoke-WebRequest 'https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe' -OutFile $installer
+          if ((Get-AuthenticodeSignature $installer).Status -ne 'Valid') { throw 'Installer signature invalid' }
+          $p = Start-Process $installer -ArgumentList '/auto' -PassThru
+          $editor = "$env:ProgramFiles\MetaTrader 5\metaeditor64.exe"
+          $deadline = (Get-Date).AddMinutes(8)
+          while (!(Test-Path $editor) -and (Get-Date) -lt $deadline) { Start-Sleep 10 }
+          if (!(Test-Path $editor)) { throw 'MT5 installation not completed' }
+          "MT5_HOME=$env:ProgramFiles\MetaTrader 5" >> $env:GITHUB_ENV
+      - name: Compile
+        shell: pwsh
+        run: ./scripts/compile.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compile-output
+          path: output/
+  historical:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_backtest
+    needs: compile
+    runs-on: [self-hosted, Windows, mt5-demo]
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile for installed terminal
+        shell: pwsh
+        run: ./scripts/compile.ps1
+      - name: Backtest and holdout
+        shell: pwsh
+        run: ./scripts/backtest.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historical-reports
+          path: output/
