@@ -86,7 +86,7 @@ jobs:
         run: |
           if (-not $env:MT5_HOME) { throw 'Set MT5_HOME on self-hosted Windows runner to HFM demo MT5 portable directory' }
           if (-not (Test-Path (Join-Path $env:MT5_HOME 'terminal64.exe'))) { throw 'HFM demo terminal not installed' }
-          if (-not (Test-Path (Join-Path $env:MT5_HOME 'MQL5\\Include\\Trade\\Trade.mqh'))) { throw 'MT5 standard library missing' }
+          if (-not (Test-Path (Join-Path $env:MT5_HOME 'MQL5\Include\Trade\Trade.mqh'))) { throw 'MT5 standard library missing' }
           Write-Host 'Dedicated MT5 runner preflight passed; verify demo account connectivity in tester output.'
       - name: Compile for installed terminal
         shell: pwsh
