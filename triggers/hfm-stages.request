@@ -34,3 +34,5 @@ Retry diagnostic after HFM terminal standard library bootstrap (Trade.mqh) fix. 
 Cache verification retry: allow stable freshly written tick/bar archives after terminal exits; check staged file size and GitHub cache save. No strategy changes.
 
 Cache restore verification retry: re-run diagnostic from fresh runner to verify cache hit and restore six XAUUSD archive files, then report staged size.
+
+Smoke request after verified cache restore: XAUUSD, HFM Demo4, M5 entry, 2025-03-03 through 2025-03-09, Model=4 real ticks requested. This is infrastructure validation, not evidence of strategy profitability.
