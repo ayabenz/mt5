@@ -138,5 +138,6 @@ jobs:
           path: |
             output/training-status.json
             output/tester-metrics.json
+            output/ea-filter-counters.json
           if-no-files-found: ignore
           retention-days: 7
