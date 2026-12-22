@@ -2,7 +2,7 @@ name: MT5 compile and historical tests
 on:
   push:
     branches: [ea-ci]
-    paths: ['src/**', 'scripts/**', 'configs/**', '.github/workflows/mt5.yml', 'triggers/hfm-training.request', 'triggers/hfm-stages.request']
+    paths: ['src/**', 'scripts/**', 'configs/**', '.github/workflows/mt5.yml', 'triggers/hfm-training.request', 'triggers/hfm-stages.request', 'triggers/hfm-login.request']
   workflow_dispatch:
     inputs:
       run_backtest:
@@ -50,6 +50,31 @@ jobs:
         with:
           name: compile-output
           path: output/
+  login-check:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[run-hfm-login]')
+    needs: compile
+    runs-on: windows-latest
+    timeout-minutes: 12
+    environment: hfm-demo-testing
+    env:
+      HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+      HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+          fetch-depth: 1
+      - name: Restore MT5 installation without saving account session
+        uses: actions/cache/restore@v4
+        with:
+          path: C:\Program Files\MetaTrader 5
+          key: mt5-win-hosted-2026-v1
+      - name: Prepare MT5 executable
+        shell: pwsh
+        run: ./scripts/setup-mt5.ps1
+      - name: Verify HFM Demo live login and XAUUSD quote (no orders)
+        shell: pwsh
+        run: ./scripts/login-probe.ps1
   historical:
     if: (github.event_name == 'workflow_dispatch' && inputs.run_backtest) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[run-hfm-diagnostic]') || contains(github.event.head_commit.message, '[run-hfm-smoke]') || contains(github.event.head_commit.message, '[run-hfm-month]') || contains(github.event.head_commit.message, '[run-hfm-training]')))
     needs: compile
