@@ -23,6 +23,20 @@ bool newsBlocked=true;
 string key;
 double dayEquity=0,peak=0; int dayId=0; bool dailyLock=false,totalLock=false;
 bool tester=false;
+// First-blocker counters are diagnostic only; order decisions are unchanged.
+enum DIAG_REASON { D_INVALID_QUOTE=0,D_RISK_LOCK,D_SESSION,D_SPREAD,D_POSITION,D_NEWS,D_NO_SIGNAL,D_BAD_PRICES,D_LOT,D_ORDER_FAILED,D_ORDER_ACCEPTED,D_SIGNAL_BUY,D_SIGNAL_SELL,D_NEW_BAR,D_COUNT };
+long diag[D_COUNT];
+void CountDiag(const int idx){if(tester && idx>=0 && idx<D_COUNT)diag[idx]++;}
+void FlushDiag(){
+ if(!tester)return;
+ Print("XS1_DIAG_V1;bars=",diag[D_NEW_BAR],";invalid_quote=",diag[D_INVALID_QUOTE],
+ ";risk_lock=",diag[D_RISK_LOCK],";session=",diag[D_SESSION],
+ ";spread=",diag[D_SPREAD],";position=",diag[D_POSITION],
+ ";news=",diag[D_NEWS],";no_signal=",diag[D_NO_SIGNAL],
+ ";buy_signal=",diag[D_SIGNAL_BUY],";sell_signal=",diag[D_SIGNAL_SELL],
+ ";bad_prices=",diag[D_BAD_PRICES],";lot=",diag[D_LOT],
+ ";order_failed=",diag[D_ORDER_FAILED],";order_accepted=",diag[D_ORDER_ACCEPTED]);
+}
 void Save(string n,double v){if(!tester) GlobalVariableSet(key+n,v);}
 double Load(string n,double fallback){if(!tester && GlobalVariableCheck(key+n)) return GlobalVariableGet(key+n); return fallback;}
 int DateId(datetime t){MqlDateTime d; TimeToStruct(t,d); return d.year*10000+d.mon*100+d.day;}
@@ -37,7 +51,7 @@ int OnInit(){
  double eq=AccountInfoDouble(ACCOUNT_EQUITY);dayId=(int)Load("day",0);dayEquity=Load("dayeq",eq);peak=Load("peak",eq);dailyLock=Load("dailylock",0)>0;totalLock=Load("totallock",0)>0;
  lastBar=iTime(_Symbol,PERIOD_M5,0);return INIT_SUCCEEDED;
 }
-void OnDeinit(const int reason){for(int i=0;i<3;i++){if(f[i]!=INVALID_HANDLE)IndicatorRelease(f[i]);if(s[i]!=INVALID_HANDLE)IndicatorRelease(s[i]);}if(r!=INVALID_HANDLE)IndicatorRelease(r);if(a!=INVALID_HANDLE)IndicatorRelease(a);}
+void OnDeinit(const int reason){FlushDiag();for(int i=0;i<3;i++){if(f[i]!=INVALID_HANDLE)IndicatorRelease(f[i]);if(s[i]!=INVALID_HANDLE)IndicatorRelease(s[i]);}if(r!=INVALID_HANDLE)IndicatorRelease(r);if(a!=INVALID_HANDLE)IndicatorRelease(a);}
 bool Read(int h,int shift,double &v){double b[1];if(CopyBuffer(h,0,shift,1,b)!=1)return false;v=b[0];return MathIsValidNumber(v)&&v!=EMPTY_VALUE;}
 bool Accepted(){uint c=trade.ResultRetcode();return c==TRADE_RETCODE_DONE || c==TRADE_RETCODE_DONE_PARTIAL || c==TRADE_RETCODE_PLACED;}
 void CheckDD(){double eq=AccountInfoDouble(ACCOUNT_EQUITY);int d=DateId(TimeCurrent());if(d!=dayId){dayId=d;dayEquity=eq;dailyLock=false;Save("dayeq",eq);Save("dailylock",0);Save("day",d);}if(eq>peak){peak=eq;Save("peak",peak);}if(dayEquity>0 && eq<=dayEquity*(1-DailyDDPercent/100)){dailyLock=true;Save("dailylock",1);}if(peak>0 && eq<=peak*(1-MaxDDPercent/100)){totalLock=true;Save("totallock",1);}}
@@ -53,8 +67,31 @@ void Manage(const MqlTick &q){for(int i=PositionsTotal()-1;i>=0;i--){ulong t=Pos
  double dist=MinDistance();target=buy?MathMin(target,q.bid-dist):MathMax(target,q.ask+dist);target=PriceRound(target,!buy);double tick=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE);if(target>0 && sign*(target-sl)>=tick*0.99){if(!trade.PositionModify(t,target,tp)||!Accepted())Print("Modify failed: ",trade.ResultRetcodeDescription());}}
 }
 int Signal(double &atr){double fast[3],slow[3],rsi;for(int i=0;i<3;i++){if(!Read(f[i],1,fast[i])||!Read(s[i],1,slow[i]))return 0;}if(!Read(r,1,rsi)||!Read(a,1,atr)||atr<=0)return 0;MqlRates b[1];if(CopyRates(_Symbol,PERIOD_M5,1,1,b)!=1)return 0;bool up=true,dn=true;for(int i=0;i<3;i++){up=up && fast[i]>slow[i];dn=dn && fast[i]<slow[i];}if(up && b[0].low<=fast[0] && b[0].close>fast[0] && b[0].close>b[0].open && rsi>=52 && rsi<=70)return 1;if(dn && b[0].high>=fast[0] && b[0].close<fast[0] && b[0].close<b[0].open && rsi>=30 && rsi<=48)return -1;return 0;}
-void OnTick(){MqlTick q;if(!SymbolInfoTick(_Symbol,q)||q.bid<=0||q.ask<q.bid)return;CheckDD();Manage(q);datetime bar=iTime(_Symbol,PERIOD_M5,0);if(bar<=0||bar==lastBar)return;lastBar=bar;if(dailyLock||totalLock||!SessionOK()||q.ask-q.bid>MaxSpreadPrice)return;
- // Never mix with another position on this symbol, including manual positions.
- if(PositionSelect(_Symbol))return;if(!NewsOK())return;
- double atr;int sig=Signal(atr);if(sig==0)return;bool buy=sig>0;double entry=buy?q.ask:q.bid,dist=MathMax(SL_ATR*atr,MinDistance()+q.ask-q.bid);double sl=PriceRound(entry+(buy?-dist:dist),!buy);double tp=PriceRound(entry+(buy?1:-1)*MathAbs(entry-sl)*RewardRisk,buy);if(sl<=0||tp<=0)return;ENUM_ORDER_TYPE type=buy?ORDER_TYPE_BUY:ORDER_TYPE_SELL;double lot=Lots(type,entry,sl);if(lot<=0)return;bool ok=buy?trade.Buy(lot,_Symbol,entry,sl,tp,"XS1"):trade.Sell(lot,_Symbol,entry,sl,tp,"XS1");if(!ok||!Accepted())Print("Entry failed: ",trade.ResultRetcodeDescription());
+void OnTick(){
+ MqlTick q;
+ if(!SymbolInfoTick(_Symbol,q)||q.bid<=0||q.ask<q.bid){CountDiag(D_INVALID_QUOTE);return;}
+ CheckDD();Manage(q);
+ datetime bar=iTime(_Symbol,PERIOD_M5,0);
+ if(bar<=0||bar==lastBar)return;
+ lastBar=bar;CountDiag(D_NEW_BAR);
+ if(dailyLock||totalLock){CountDiag(D_RISK_LOCK);return;}
+ if(!SessionOK()){CountDiag(D_SESSION);return;}
+ if(q.ask-q.bid>MaxSpreadPrice){CountDiag(D_SPREAD);return;}
+ // Preserve exactly one position per symbol, including manual positions.
+ if(PositionSelect(_Symbol)){CountDiag(D_POSITION);return;}
+ if(!NewsOK()){CountDiag(D_NEWS);return;}
+ double atr;int sig=Signal(atr);
+ if(sig==0){CountDiag(D_NO_SIGNAL);return;}
+ if(sig>0)CountDiag(D_SIGNAL_BUY);else CountDiag(D_SIGNAL_SELL);
+ bool buy=sig>0;
+ double entry=buy?q.ask:q.bid,dist=MathMax(SL_ATR*atr,MinDistance()+q.ask-q.bid);
+ double sl=PriceRound(entry+(buy?-dist:dist),!buy);
+ double tp=PriceRound(entry+(buy?1:-1)*MathAbs(entry-sl)*RewardRisk,buy);
+ if(sl<=0||tp<=0){CountDiag(D_BAD_PRICES);return;}
+ ENUM_ORDER_TYPE type=buy?ORDER_TYPE_BUY:ORDER_TYPE_SELL;
+ double lot=Lots(type,entry,sl);
+ if(lot<=0){CountDiag(D_LOT);return;}
+ bool ok=buy?trade.Buy(lot,_Symbol,entry,sl,tp,"XS1"):trade.Sell(lot,_Symbol,entry,sl,tp,"XS1");
+ if(!ok||!Accepted()){CountDiag(D_ORDER_FAILED);Print("Entry failed: ",trade.ResultRetcodeDescription());}
+ else CountDiag(D_ORDER_ACCEPTED);
 }
