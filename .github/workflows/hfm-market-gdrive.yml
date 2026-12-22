@@ -1,0 +1,121 @@
+name: HFM XAUUSD market archive to Google Drive
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/hfm-market-gdrive.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acquire-and-backup:
+    runs-on: windows-latest
+    timeout-minutes: 85
+    environment: hfm-demo-testing
+    env:
+      MT5_SYMBOL: XAUUSD
+      MT5_TEST_STAGE: month
+      MT5_DEPOSIT_IDR: '1000000'
+      HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+      HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+          fetch-depth: 1
+
+      - name: Verify demo-only credentials
+        shell: pwsh
+        run: |
+          if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$') { throw 'Missing valid HFM demo login secret' }
+          if ([string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'Missing HFM demo password secret' }
+          Write-Host 'Demo credentials present; values not printed.'
+
+      - name: Install signed HFM MT5 terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+
+      - name: Restore HFM market archives from Actions cache
+        uses: actions/cache/restore@v4
+        with:
+          path: market-data-cache
+          key: hfm-market-v1-XAUUSD-${{ github.run_id }}
+          restore-keys: |
+            hfm-market-v1-XAUUSD-
+
+      - name: Restore HFM market archives into terminal
+        shell: pwsh
+        run: ./scripts/market-cache.ps1 -Mode restore
+
+      - name: Compile EA for technical-only historical data acquisition
+        shell: pwsh
+        run: ./scripts/compile.ps1
+
+      - name: Request March 2025 real-tick historical data from HFM Demo
+        id: historical
+        continue-on-error: true
+        shell: pwsh
+        run: ./scripts/backtest.ps1
+
+      - name: Stage allowlisted broker market archives
+        id: stage-market
+        if: always() && env.MT5_HOME != ''
+        shell: pwsh
+        run: ./scripts/market-cache.ps1 -Mode stage
+
+      - name: Save HFM market archive cache
+        if: always() && steps.stage-market.outputs.ready == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: market-data-cache
+          key: hfm-market-v1-XAUUSD-${{ github.run_id }}
+
+      - name: Restore rclone portable binary cache
+        if: steps.stage-market.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+
+      - name: Ensure cached rclone executable
+        if: steps.stage-market.outputs.ready == 'true'
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:GITHUB_WORKSPACE '.tools/rclone'
+          $exe = Join-Path $dest 'rclone.exe'
+          if (-not (Test-Path -LiteralPath $exe)) {
+            choco install rclone --yes --no-progress --limit-output
+            if ($LASTEXITCODE -ne 0) { throw 'rclone bootstrap failed' }
+            $files = @(Get-ChildItem 'C:\ProgramData\chocolatey\lib\rclone.portable\tools' -Filter rclone.exe -Recurse -File)
+            if ($files.Count -eq 0) { throw 'rclone binary missing after bootstrap' }
+            New-Item -ItemType Directory -Force -Path $dest | Out-Null
+            Copy-Item -LiteralPath $files[0].FullName -Destination $exe -Force
+          } else {
+            Write-Host 'rclone binary restored from cache.'
+          }
+          $dest >> $env:GITHUB_PATH
+          & $exe version | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'rclone executable invalid' }
+
+      - name: Backup XAUUSD market archive to Google Drive and verify SHA256
+        if: steps.stage-market.outputs.ready == 'true'
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/backup-market-gdrive.ps1 -Mode backup
+
+      - name: Publish safe archive inventory and test metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-xauusd-gdrive-backup-status
+          path: |
+            output/gdrive-market-backup.json
+            output/training-status.json
+            output/tester-metrics.json
+            output/ea-filter-counters.json
+          if-no-files-found: ignore
+          retention-days: 7
