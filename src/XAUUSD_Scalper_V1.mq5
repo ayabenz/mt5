@@ -5,7 +5,7 @@ CTrade trade;
 input ulong Magic=26122201;
 input double RiskPercent=3.0;
 input int FastEMA=20, SlowEMA=50, RSIPeriod=14, ATRPeriod=14;
-input double SL_ATR=1.5, RewardRisk=1.5;
+input double SL_ATR=1.5, RewardRisk=2.0;
 input double MaxSpreadPrice=0.30;
 input int DeviationPoints=20;
 input bool UseBE=true, UseTrailing=true;
@@ -14,7 +14,7 @@ input bool UseSession=true;
 input int SessionStartHour=8, SessionEndHour=21; // broker server time
 input bool UseNews=true, AllowTesterWithoutNews=false;
 input int NewsBeforeMinutes=30, NewsAfterMinutes=30;
-input double DailyDDPercent=3.0, MaxDDPercent=10.0;
+input double DailyDDPercent=6.0, MaxDDPercent=12.0;
 input double EstimatedRoundTurnCommissionPerLot=0.0; // account currency
 int f[3],s[3],r=INVALID_HANDLE,a=INVALID_HANDLE;
 ENUM_TIMEFRAMES tf[3]={PERIOD_M5,PERIOD_M15,PERIOD_H1};
@@ -50,7 +50,7 @@ void Save(string n,double v){if(!tester) GlobalVariableSet(key+n,v);}
 double Load(string n,double fallback){if(!tester && GlobalVariableCheck(key+n)) return GlobalVariableGet(key+n); return fallback;}
 int DateId(datetime t){MqlDateTime d; TimeToStruct(t,d); return d.year*10000+d.mon*100+d.day;}
 int OnInit(){
- if(StringFind(_Symbol,"XAUUSD")<0 || RiskPercent<=0 || RiskPercent>3.0 || SL_ATR<=0 || RewardRisk<=0 || FastEMA<=0 || SlowEMA<=FastEMA || RSIPeriod<2 || ATRPeriod<2 || DailyDDPercent<=0 || MaxDDPercent<=0 || SessionStartHour<0 || SessionStartHour>23 || SessionEndHour<0 || SessionEndHour>23 || NewsBeforeMinutes<0 || NewsAfterMinutes<0 || MaxSpreadPrice<=0 || BE_R<0 || BE_OffsetPrice<0 || TrailStartR<0 || TrailDistanceR<=0 || EstimatedRoundTurnCommissionPerLot<0 || DeviationPoints<0) return INIT_PARAMETERS_INCORRECT;
+ if(StringFind(_Symbol,"XAUUSD")<0 || RiskPercent<=0 || RiskPercent>3.0 || SL_ATR<=0 || RewardRisk<=0 || FastEMA<=0 || SlowEMA<=FastEMA || RSIPeriod<2 || ATRPeriod<2 || DailyDDPercent<=0 || DailyDDPercent>6.0 || MaxDDPercent<=0 || MaxDDPercent>12.0 || MaxDDPercent<DailyDDPercent || SessionStartHour<0 || SessionStartHour>23 || SessionEndHour<0 || SessionEndHour>23 || NewsBeforeMinutes<0 || NewsAfterMinutes<0 || MaxSpreadPrice<=0 || BE_R<0 || BE_OffsetPrice<0 || TrailStartR<0 || TrailDistanceR<=0 || EstimatedRoundTurnCommissionPerLot<0 || DeviationPoints<0) return INIT_PARAMETERS_INCORRECT;
  tester=(bool)MQLInfoInteger(MQL_TESTER);
  if(tester && UseNews && !AllowTesterWithoutNews){Print("Calendar unavailable in tester. Explicitly set AllowTesterWithoutNews=true for technical-only backtest.");return INIT_PARAMETERS_INCORRECT;}
  key="XS1."+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"."+IntegerToString((long)Magic)+"."+_Symbol+".";
