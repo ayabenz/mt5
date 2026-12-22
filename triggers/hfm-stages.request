@@ -32,3 +32,5 @@ Diagnostic requested after verified successful broker login: official HFM MT5, e
 Retry diagnostic after HFM terminal standard library bootstrap (Trade.mqh) fix. No strategy changes.
 
 Cache verification retry: allow stable freshly written tick/bar archives after terminal exits; check staged file size and GitHub cache save. No strategy changes.
+
+Cache restore verification retry: re-run diagnostic from fresh runner to verify cache hit and restore six XAUUSD archive files, then report staged size.
