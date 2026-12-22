@@ -26,12 +26,16 @@ jobs:
           key: windows-amd64-rclone-v1.76.1-portable-v1
 
       - name: Download rclone only on cache miss
-        if: steps.rclone-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $version = '1.76.1'
           $dest = Join-Path $env:GITHUB_WORKSPACE '.tools/rclone'
+          $binary = Join-Path $dest 'rclone.exe'
+          if (Test-Path -LiteralPath $binary) {
+            Write-Host 'Portable rclone already available from cache. Skipping download.'
+            exit 0
+          }
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           $zip = Join-Path $env:RUNNER_TEMP 'rclone.zip'
           $extract = Join-Path $env:RUNNER_TEMP 'rclone-extract'
