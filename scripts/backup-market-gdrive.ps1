@@ -21,6 +21,7 @@ $summary = [ordered]@{
     source = 'allowlisted_market_data_cache'
     tick_provenance = 'not_verified'
     real_tick_coverage = 'not_verified'
+    requested_month = $env:MT5_ARCHIVE_PROBE_MONTH
     files_verified = 0
     bytes_verified = [long]0
     files = @()
@@ -40,6 +41,10 @@ try {
             foreach ($file in (Get-ChildItem -LiteralPath $root -Recurse -File -ErrorAction Stop)) {
                 if ($allowed -notcontains $file.Extension.ToLowerInvariant()) { continue }
                 if ($file.Length -le 0) { continue }
+                if ($env:MT5_ARCHIVE_PROBE_MONTH) {
+                    if ($env:MT5_ARCHIVE_PROBE_MONTH -ne '202301') { throw 'Archive probe is restricted to Jan 2023 training data' }
+                    if ($kind -ne 'ticks' -or $file.Name -ne '202301.tkc') { continue }
+                }
                 if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
                 $relative = $file.FullName.Substring($cache.Length).TrimStart('\','/')
                 $relative = $relative.Replace('\','/')
