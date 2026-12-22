@@ -18,7 +18,7 @@ void OnStart()
       ZeroMemory(tick);
       quote = selected && SymbolInfoTick("XAUUSD", tick) && tick.bid>0 && tick.ask>0 && tick.time>0;
       if(quote) quoteTime=(long)tick.time;
-      if(connected && login>0 && server=="HFMarketsGlobal-Demo 4" && quote) break;
+      if(connected && login>0 && server=="HFMarketsGlobal-Demo4" && quote) break;
       Sleep(2000);
    }
    int f=FileOpen(name, FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_COMMON);
