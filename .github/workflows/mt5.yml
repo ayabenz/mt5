@@ -6,17 +6,15 @@ on:
   workflow_dispatch:
     inputs:
       run_backtest:
-        description: Run historical tests on a configured self-hosted Windows MT5 runner
+        description: Run technical-only HFM demo training backtest on GitHub Windows
         type: boolean
         default: false
       test_period:
-        description: Historical segment to run (holdout must remain untouched until final evaluation)
+        description: Training only; validation/holdout intentionally locked
         type: choice
         default: training
         options:
           - training
-          - validation
-          - holdout
       hfm_symbol:
         description: Exact HFM symbol from Market Watch (e.g. XAUUSD, XAUUSDm)
         type: string
@@ -70,33 +68,60 @@ jobs:
   historical:
     if: github.event_name == 'workflow_dispatch' && inputs.run_backtest
     needs: compile
-    runs-on: [self-hosted, Windows, mt5-demo]
-    timeout-minutes: 180
+    runs-on: windows-latest
+    timeout-minutes: 85
     environment: hfm-demo-testing
     env:
-      MT5_TEST_PERIOD: ${{ inputs.test_period }}
+      MT5_TEST_PERIOD: training
       MT5_SYMBOL: ${{ inputs.hfm_symbol }}
+      HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+      HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ea-ci
           fetch-depth: 1
-      - name: Verify dedicated demo testing environment
+      - name: Require demo credentials
         shell: pwsh
         run: |
-          if (-not $env:MT5_HOME) { throw 'Set MT5_HOME on self-hosted Windows runner to HFM demo MT5 portable directory' }
-          if (-not (Test-Path (Join-Path $env:MT5_HOME 'terminal64.exe'))) { throw 'HFM demo terminal not installed' }
-          if (-not (Test-Path (Join-Path $env:MT5_HOME 'MQL5\Include\Trade\Trade.mqh'))) { throw 'MT5 standard library missing' }
-          Write-Host 'Dedicated MT5 runner preflight passed; verify demo account connectivity in tester output.'
-      - name: Compile for installed terminal
+          if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$') { throw 'Missing HFM_DEMO_LOGIN repository/environment secret' }
+          if ([string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'Missing HFM_DEMO_PASSWORD repository/environment secret' }
+          Write-Host 'Demo secrets present. Values not printed.'
+      - name: Install MT5 and initialize standard library
+        shell: pwsh
+        run: |
+          $installer = "$env:RUNNER_TEMP\mt5setup.exe"
+          Invoke-WebRequest 'https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe' -OutFile $installer
+          if ((Get-AuthenticodeSignature $installer).Status -ne 'Valid') { throw 'MT5 installer signature invalid' }
+          Start-Process $installer -ArgumentList '/auto' -PassThru | Out-Null
+          $homePath = Join-Path $env:ProgramFiles 'MetaTrader 5'
+          $header = Join-Path $homePath 'MQL5\Include\Trade\Trade.mqh'
+          $deadline = (Get-Date).AddMinutes(8)
+          while (!(Test-Path (Join-Path $homePath 'terminal64.exe')) -and (Get-Date) -lt $deadline) { Start-Sleep 5 }
+          $terminal = Join-Path $homePath 'terminal64.exe'
+          if (!(Test-Path $terminal)) { throw 'MT5 terminal not installed' }
+          if (!(Test-Path $header)) {
+            $boot = Start-Process $terminal -ArgumentList '/portable' -PassThru
+            try {
+              $deadline = (Get-Date).AddMinutes(5)
+              while (!(Test-Path $header) -and (Get-Date) -lt $deadline) { Start-Sleep 5 }
+            } finally {
+              if (!$boot.HasExited) { Stop-Process -Id $boot.Id -Force -ErrorAction SilentlyContinue }
+            }
+          }
+          if (!(Test-Path $header)) { throw 'MT5 standard library missing' }
+          "MT5_HOME=$homePath" >> $env:GITHUB_ENV
+      - name: Compile on same runner
         shell: pwsh
         run: ./scripts/compile.ps1
-      - name: Backtest and holdout
+      - name: Run technical-only HFM demo training backtest
         shell: pwsh
         run: ./scripts/backtest.ps1
-      - uses: actions/upload-artifact@v4
+      - name: Upload non-sensitive status only
         if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: historical-reports-${{ inputs.test_period }}
-          path: output/
-          retention-days: 14
+          name: hfm-demo-training-status
+          path: output/training-status.json
+          if-no-files-found: ignore
+          retention-days: 7
