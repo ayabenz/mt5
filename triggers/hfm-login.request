@@ -13,3 +13,5 @@ Requested: live demo connectivity probe for XAUUSD, read-only.
 Repeat requested: verify terminal broker server database and official public HFM Demo endpoint TCP reachability before and after login; no order sends.
 
 Retry: official HFM Demo4 name (no space) and official Demo4 service ports 40401/40402/40405. No trading permitted.
+
+Direct endpoint diagnostic: sgp-gep-mt5.dcglobalfarm.com port 40405 (HFM-published Demo4), still verify actual account server and quote.
