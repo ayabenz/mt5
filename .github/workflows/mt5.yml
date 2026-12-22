@@ -17,6 +17,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ea-ci
+          fetch-depth: 1
       - name: Install MT5
         shell: pwsh
         run: |
@@ -44,6 +47,9 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ea-ci
+          fetch-depth: 1
       - name: Compile for installed terminal
         shell: pwsh
         run: ./scripts/compile.ps1
