@@ -16,9 +16,16 @@ $depositIdr = [long]::Parse($depositRaw, [Globalization.CultureInfo]::InvariantC
 if ($depositIdr -lt 100000 -or $depositIdr -gt 1000000000000) { throw 'Deposit out of allowed range' }
 $currency = 'IDR'
 $leverage = 1000
-if ($env:MT5_TEST_PERIOD -ne 'training') { throw 'Only training backtest is enabled; validation and holdout are locked' }
-$from='2023.01.01'
-$to='2025.04.30'
+$stage = $env:MT5_TEST_STAGE
+$windows = @{
+    smoke = @{ From='2025.03.03'; To='2025.03.09'; TimeoutMinutes=12 }
+    month = @{ From='2025.03.01'; To='2025.03.31'; TimeoutMinutes=30 }
+    training = @{ From='2023.01.01'; To='2025.04.30'; TimeoutMinutes=45 }
+}
+if (!$windows.ContainsKey($stage)) { throw 'MT5_TEST_STAGE must be smoke, month, or training; validation and holdout remain locked' }
+$from = $windows[$stage].From
+$to = $windows[$stage].To
+$maxDurationMinutes = $windows[$stage].TimeoutMinutes
 $terminal = Join-Path $homePath 'terminal64.exe'
 $expert = Join-Path $homePath 'MQL5\Experts\XAUUSD_Scalper_V1.ex5'
 if (!(Test-Path $expert)) { throw 'Compiled expert not found' }
@@ -26,7 +33,7 @@ $profiles = Join-Path $homePath 'MQL5\Profiles\Tester'
 New-Item -ItemType Directory -Force $profiles | Out-Null
 Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'configs\technical.set') (Join-Path $profiles 'technical.set') -Force
 $cfg = Join-Path $env:RUNNER_TEMP 'mt5-hfm-demo-test.ini'
-$reportName = 'hfm-training.htm'
+$reportName = "hfm-$stage.htm"
 $report = Join-Path $homePath $reportName
 Remove-Item $report -ErrorAction SilentlyContinue
 try {
@@ -60,9 +67,20 @@ Visual=0
 "@
     Set-Content -LiteralPath $cfg -Value $body -Encoding Unicode
     $p = Start-Process -FilePath $terminal -ArgumentList ('/portable /config:"' + $cfg + '"') -PassThru
-    if (!$p.WaitForExit(2700000)) {
-        Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-        throw 'Strategy Tester timed out'
+    $deadline = (Get-Date).AddMinutes($maxDurationMinutes)
+    $lastCheck = Get-Date
+    while (!$p.HasExited) {
+        if ((Get-Date) -ge $deadline) {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            throw "Strategy Tester timed out on stage $stage after $maxDurationMinutes minutes"
+        }
+        Start-Sleep -Seconds 20
+        $p.Refresh()
+        $elapsed = [math]::Round(((Get-Date) - $lastCheck).TotalSeconds)
+        if ($elapsed -ge 40) {
+            $lastCheck = Get-Date
+            Write-Host "Tester heartbeat: stage=$stage; process_running=$(!$p.HasExited); elapsed=$([math]::Round(((Get-Date)-$p.StartTime).TotalMinutes,1)) minutes (not proof of tick progress)"
+        }
     }
     if (!(Test-Path $report) -or (Get-Item $report).Length -lt 1000) {
         throw 'HFM demo tester report missing/incomplete; check login, broker symbol and tick history in MT5 journal privately'
@@ -75,6 +93,7 @@ Visual=0
         server='HFM Demo'
         symbol=$symbol
         period='training'
+        stage=$stage
         account_currency=$currency
         simulated_initial_deposit_idr=$depositIdr
         leverage=$leverage
