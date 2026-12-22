@@ -44,3 +44,5 @@ Filter rejection diagnostic requested: test-only EA counters on M5 closed-bar de
 Lot risk diagnostic retry: deduplicate mirrored tester logs and categorize lot minimum risk vs margin vs symbol volume or OrderCalcProfit failure; keep all trading inputs identical.
 
 Minimum required equity diagnostic requested: compute aggregate min/max/sum in simulated IDR from OrderCalcProfit at min volume for rejected smoke signals. No risk cap, lot, or entry changes. Do not interpret required equity as a recommendation to deposit.
+
+User-requested risk change smoke check: RiskPercent 3.0%, initial simulated equity IDR 1,000,000, unchanged daily DD 3% and total DD 10%; compare diagnostic counters with former 1% risk; historical news remains technical-only exemption.
