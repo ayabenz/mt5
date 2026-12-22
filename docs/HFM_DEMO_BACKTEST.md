@@ -1,6 +1,6 @@
 # HFM Demo — GitHub-hosted MT5 backtest
 
-Server: `HFMarketsGlobal-Demo 4` (verify terminal connection). Account profile from HFM screenshot: **Demo Premium**, **MT5**, **IDR**, **leverage 1:1000**. The displayed free margin is 1,000,000; it does **not** establish the account balance or the desired backtest initial deposit. Do not commit or disclose account IDs.
+Server: `HFMarketsGlobal-Demo 4` (verify terminal connection). Account profile from HFM screenshot: **Demo Premium**, **MT5**, **leverage 1:1000**. Account currency **IDR** is supplied by the user, not visible in the screenshot. The displayed free margin is 1,000,000; it does **not** establish the account balance or the desired backtest initial deposit. Do not commit or disclose account IDs.
 
 ## Prerequisites
 
