@@ -2,6 +2,7 @@
 
 To request a stage on branch `ea-ci`, commit this file with one of the following message markers:
 
+- `[run-hfm-diagnostic]`: 2025-03-03 only, M1 OHLC, 5-minute diagnostic timeout. Not a performance backtest.
 - `[run-hfm-smoke]`: 2025-03-03 through 2025-03-09, 12-minute tester timeout.
 - `[run-hfm-month]`: 2025-03-01 through 2025-03-31, 30-minute tester timeout.
 - `[run-hfm-training]`: 2023-01-01 through 2025-04-30, 45-minute tester timeout.
@@ -19,3 +20,5 @@ Last requested automated stage: smoke (2025-03-03 through 2025-03-09).
 Smoke retry after PowerShell syntax correction.
 
 Smoke retry after renaming reserved PowerShell HOME variable.
+
+Diagnostic request: one-day M1 OHLC connectivity and tester check. Do not interpret as strategy validation.
