@@ -64,14 +64,9 @@ jobs:
         with:
           ref: ea-ci
           fetch-depth: 1
-      - name: Restore MT5 installation without saving account session
-        uses: actions/cache/restore@v4
-        with:
-          path: C:\Program Files\MetaTrader 5
-          key: mt5-win-hosted-2026-v1
-      - name: Prepare MT5 executable
+      - name: Install signed HFM-branded MT5 (isolated login runner)
         shell: pwsh
-        run: ./scripts/setup-mt5.ps1
+        run: ./scripts/setup-hfm-terminal.ps1
       - name: Inspect broker server discovery and public HFM endpoint reachability
         shell: pwsh
         run: ./scripts/broker-connection-diagnostics.ps1 -TerminalHome "$env:MT5_HOME"
