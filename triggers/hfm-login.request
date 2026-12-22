@@ -9,3 +9,5 @@ Credentials remain in ephemeral Windows runner only. GitHub logs reveal boolean 
 Only demo account. No cached account session.
 
 Requested: live demo connectivity probe for XAUUSD, read-only.
+
+Repeat requested: verify terminal broker server database and official public HFM Demo endpoint TCP reachability before and after login; no order sends.
