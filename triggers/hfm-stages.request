@@ -9,7 +9,7 @@ To request a stage on branch `ea-ci`, commit this file with one of the following
 
 All stages use only the training interval. Validation and untouched holdout are locked.
 
-HFM demo server: `HFMarketsGlobal-Demo 4`. Push-trigger symbol: `XAUUSD.m` (verify exact Market Watch spelling), M5, IDR 1,000,000, 1:1000 leverage. Demo credentials must be set as GitHub Actions secrets, never committed.
+HFM demo server: `HFMarketsGlobal-Demo 4`. Push-trigger symbol: `XAUUSD` (confirmed by account owner), M5, IDR 1,000,000, 1:1000 leverage. Demo credentials must be set as GitHub Actions secrets, never committed.
 
 Reusable market-data cache: `market-data-cache` contains only `.tkc`, `.hcc`, `.hc` within the HFM demo symbol tick/history directories, limited to 2 GiB per cache. No account metadata, reports, logs or credentials are included deliberately. Missing or unsuitable cached history still requires broker downloads. Availability and reuse must be verified from GitHub Actions logs.
 
@@ -25,4 +25,4 @@ Diagnostic request: one-day M1 OHLC connectivity and tester check. Do not interp
 
 Diagnostic retry: inspect redacted terminal journal categories and tester exit code.
 
-Diagnostic retry: use XAUUSD.m symbol on HFM demo with symbol-isolated market archive cache.
+Previous XAUUSD.m diagnostic was unsuccessful; account owner confirmed XAUUSD is the correct symbol. Cache keys stay isolated by symbol.
