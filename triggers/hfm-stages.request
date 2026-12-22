@@ -17,3 +17,5 @@ Technical-only historical test: `AllowTesterWithoutNews=true`, so high-impact US
 Last requested automated stage: smoke (2025-03-03 through 2025-03-09).
 
 Smoke retry after PowerShell syntax correction.
+
+Smoke retry after renaming reserved PowerShell HOME variable.
