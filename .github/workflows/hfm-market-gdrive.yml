@@ -5,6 +5,10 @@ on:
     branches: [ea-ci]
     paths:
       - '.github/workflows/hfm-market-gdrive.yml'
+      - 'src/HFM_Tick_Probe_202301.mq5'
+      - 'scripts/acquire-ticks-202301.ps1'
+      - 'scripts/probe-market-month.ps1'
+      - 'scripts/backup-market-gdrive.ps1'
   workflow_dispatch:
 
 permissions:
@@ -118,6 +122,26 @@ jobs:
         env:
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
         run: ./scripts/backup-market-gdrive.ps1 -Mode backup
+
+      - name: Summarize January 2023 historical data availability
+        if: always()
+        shell: pwsh
+        run: |
+          $probeFile = Join-Path $env:GITHUB_WORKSPACE 'output/archive-month-probe.json'
+          $backupFile = Join-Path $env:GITHUB_WORKSPACE 'output/gdrive-market-backup.json'
+          if (Test-Path -LiteralPath $probeFile) {
+            $probe = Get-Content -LiteralPath $probeFile -Raw | ConvertFrom-Json
+            if (-not $probe.archive_found) {
+              '### January 2023: tick archive NOT found' >> $env:GITHUB_STEP_SUMMARY
+              'No 202301.tkc file could be confirmed, and no January tick backup should be claimed.' >> $env:GITHUB_STEP_SUMMARY
+            } else {
+              '### January 2023: tick archive file found (coverage not verified)' >> $env:GITHUB_STEP_SUMMARY
+            }
+          }
+          if (Test-Path -LiteralPath $backupFile) {
+            $backup = Get-Content -LiteralPath $backupFile -Raw | ConvertFrom-Json
+            "Google Drive backup status: $($backup.status); verified files: $($backup.files_verified)." >> $env:GITHUB_STEP_SUMMARY
+          }
 
       - name: Publish safe archive inventory and test metrics
         if: always()
