@@ -2,7 +2,7 @@ name: MT5 compile and historical tests
 on:
   push:
     branches: [ea-ci]
-    paths: ['src/**', 'scripts/**', 'configs/**', '.github/workflows/mt5.yml', 'triggers/hfm-training.request']
+    paths: ['src/**', 'scripts/**', 'configs/**', '.github/workflows/mt5.yml', 'triggers/hfm-training.request', 'triggers/hfm-stages.request']
   workflow_dispatch:
     inputs:
       run_backtest:
@@ -51,13 +51,13 @@ jobs:
           name: compile-output
           path: output/
   historical:
-    if: (github.event_name == 'workflow_dispatch' && inputs.run_backtest) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-hfm-training]'))
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_backtest) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[run-hfm-smoke]') || contains(github.event.head_commit.message, '[run-hfm-month]') || contains(github.event.head_commit.message, '[run-hfm-training]')))
     needs: compile
     runs-on: windows-latest
     timeout-minutes: 85
     environment: hfm-demo-testing
     env:
-      MT5_TEST_PERIOD: training
+      MT5_TEST_STAGE: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, '[run-hfm-smoke]') && 'smoke' || contains(github.event.head_commit.message, '[run-hfm-month]') && 'month' || 'training') || inputs.test_period }}
       MT5_SYMBOL: ${{ github.event_name == 'push' && 'XAUUSD' || inputs.hfm_symbol }}
       MT5_DEPOSIT_IDR: ${{ github.event_name == 'push' && '1000000' || inputs.deposit_idr }}
       HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
@@ -81,12 +81,33 @@ jobs:
       - name: Reuse cached MT5 or install on cache miss
         shell: pwsh
         run: ./scripts/setup-mt5.ps1
+      - name: Restore reusable HFM market archives
+        uses: actions/cache/restore@v4
+        with:
+          path: market-data-cache
+          key: hfm-market-v1-XAUUSD-${{ github.run_id }}
+          restore-keys: |
+            hfm-market-v1-XAUUSD-
+      - name: Restore tick and bar data into portable MT5
+        shell: pwsh
+        run: ./scripts/market-cache.ps1 -Mode restore
       - name: Compile on same runner
         shell: pwsh
         run: ./scripts/compile.ps1
-      - name: Run technical-only HFM demo training backtest
+      - name: Run technical-only staged HFM demo backtest
         shell: pwsh
         run: ./scripts/backtest.ps1
+      - name: Stage downloaded market data (strict file whitelist)
+        id: stage-market
+        if: always() && env.MT5_HOME != ''
+        shell: pwsh
+        run: ./scripts/market-cache.ps1 -Mode stage
+      - name: Save reusable HFM market archives
+        if: always() && steps.stage-market.outputs.ready == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: market-data-cache
+          key: hfm-market-v1-XAUUSD-${{ github.run_id }}
       - name: Upload non-sensitive status only
         if: always()
         uses: actions/upload-artifact@v4
