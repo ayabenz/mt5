@@ -142,7 +142,10 @@ Visual=0
     if (!(Test-Path $report) -or (Get-Item $report).Length -lt 1000) {
         throw 'HFM demo tester report missing/incomplete. Inspect redacted MT5 diagnostic category counts; no raw account logs are uploaded.'
     }
-    Write-Host 'MT5 generated a tester report; metrics remain unverified. Raw report is not uploaded to public GitHub.'
+    # Parse from ephemeral raw report before finally removes it. Only allowlisted,
+    # non-sensitive aggregate labels are written to the published JSON.
+    & (Join-Path $env:GITHUB_WORKSPACE 'scripts/parse-tester-report.ps1') -ReportPath $report -Stage $stage -Symbol $symbol -OutPath (Join-Path $env:GITHUB_WORKSPACE 'output/tester-metrics.json')
+    Write-Host 'MT5 generated a tester report; safe aggregate extraction attempted. Tick provenance and strategy quality remain unverified. Raw report is never uploaded.'
     $out = Join-Path $env:GITHUB_WORKSPACE 'output'
     New-Item -ItemType Directory -Force $out | Out-Null
     [ordered]@{
