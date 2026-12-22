@@ -1,0 +1,15 @@
+# HFM MT5 staged technical-only tests
+
+To request a stage on branch `ea-ci`, commit this file with one of the following message markers:
+
+- `[run-hfm-smoke]`: 2025-03-03 through 2025-03-09, 12-minute tester timeout.
+- `[run-hfm-month]`: 2025-03-01 through 2025-03-31, 30-minute tester timeout.
+- `[run-hfm-training]`: 2023-01-01 through 2025-04-30, 45-minute tester timeout.
+
+All stages use only the training interval. Validation and untouched holdout are locked.
+
+HFM demo server: `HFMarketsGlobal-Demo 4`. Default symbol: `XAUUSD` (verify suffix), M5, IDR 1,000,000, 1:1000 leverage. Demo credentials must be set as GitHub Actions secrets, never committed.
+
+Reusable market-data cache: `market-data-cache` contains only `.tkc`, `.hcc`, `.hc` within the HFM demo symbol tick/history directories, limited to 2 GiB per cache. No account metadata, reports, logs or credentials are included deliberately. Missing or unsuitable cached history still requires broker downloads. Availability and reuse must be verified from GitHub Actions logs.
+
+Technical-only historical test: `AllowTesterWithoutNews=true`, so high-impact USD news filtering is NOT validated. Raw reports containing account metadata are not uploaded.
