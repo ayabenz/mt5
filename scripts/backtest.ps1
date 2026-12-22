@@ -67,6 +67,31 @@ Visual=0
 "@
     Set-Content -LiteralPath $cfg -Value $body -Encoding Unicode
     $p = Start-Process -FilePath $terminal -ArgumentList ('/portable /config:"' + $cfg + '"') -PassThru
+    # Observe market archive growth only; no account logs, paths, or credentials printed.
+    $watchRoots = @(
+        (Join-Path $homePath "bases\\$server\\ticks\\$symbol"),
+        (Join-Path $homePath "bases\\$server\\history\\$symbol"),
+        (Join-Path $homePath "Tester\\bases\\$server\\ticks\\$symbol"),
+        (Join-Path $homePath "Tester\\bases\\$server\\history\\$symbol")
+    )
+    function Get-MarketArchiveSize {
+        param([string[]]$Paths)
+        [long]$sum=0
+        [int]$count=0
+        foreach ($root in $Paths) {
+            if (!(Test-Path -LiteralPath $root -PathType Container)) { continue }
+            try {
+                foreach ($file in (Get-ChildItem -LiteralPath $root -File -Recurse -ErrorAction Stop)) {
+                    if ($file.Extension -in @('.tkc','.hcc','.hc')) { $sum += $file.Length; $count++ }
+                }
+            } catch {
+                Write-Host 'Market data scan temporarily unavailable; tester remains active.'
+            }
+        }
+        return @{ Bytes=$sum; Count=$count }
+    }
+    $previousArchiveSize = (Get-MarketArchiveSize -Paths $watchRoots).Bytes
+    Write-Host "Market download monitor: initial_archive_MiB=$([math]::Round($previousArchiveSize/1MB,1)); total_download_size_unknown=true"
     $deadline = (Get-Date).AddMinutes($maxDurationMinutes)
     $lastCheck = Get-Date
     while (!$p.HasExited) {
@@ -80,6 +105,10 @@ Visual=0
         if ($elapsed -ge 40) {
             $lastCheck = Get-Date
             Write-Host "Tester heartbeat: stage=$stage; process_running=$(!$p.HasExited); elapsed=$([math]::Round(((Get-Date)-$p.StartTime).TotalMinutes,1)) minutes (not proof of tick progress)"
+            $market = Get-MarketArchiveSize -Paths $watchRoots
+            $deltaBytes = $market.Bytes - $previousArchiveSize
+            Write-Host "Market archive progress: files=$($market.Count); total_MiB=$([math]::Round($market.Bytes/1MB,1)); change_MiB=$([math]::Round($deltaBytes/1MB,1)); percent=unknown"
+            $previousArchiveSize = $market.Bytes
         }
     }
     if (!(Test-Path $report) -or (Get-Item $report).Length -lt 1000) {
