@@ -1,38 +1,38 @@
 $ErrorActionPreference = 'Stop'
-# Dedicated self-hosted Windows runner with an already-authorized HFM MT5 DEMO terminal.
+# GitHub-hosted ephemeral Windows MT5 tester. Requires HFM DEMO credentials via Actions secrets.
 $homePath = $env:MT5_HOME
-if ([string]::IsNullOrWhiteSpace($homePath)) { throw 'MT5_HOME must point to a dedicated, writable MT5 portable installation' }
-$terminal = Join-Path $homePath 'terminal64.exe'
-$editor = Join-Path $homePath 'metaeditor64.exe'
-if (!(Test-Path $terminal) -or !(Test-Path $editor)) { throw 'MT5 terminal or MetaEditor not found in MT5_HOME' }
-if (Get-Process terminal64 -ErrorAction SilentlyContinue) { throw 'A terminal64 process is already running. Use a separate dedicated tester instance.' }
+$login = $env:HFM_DEMO_LOGIN
+$password = $env:HFM_DEMO_PASSWORD
+$server = 'HFMarketsGlobal-Demo 4'
+if ([string]::IsNullOrWhiteSpace($homePath) -or !(Test-Path (Join-Path $homePath 'terminal64.exe'))) { throw 'MT5_HOME must contain terminal64.exe' }
+if ($login -notmatch '^\d{4,20}$') { throw 'HFM_DEMO_LOGIN secret is missing or not numeric' }
+if ([string]::IsNullOrWhiteSpace($password)) { throw 'HFM_DEMO_PASSWORD secret is missing' }
+if ($server -notmatch '(?i)demo') { throw 'Refusing to run without a demo-only server' }
 $symbol = $env:MT5_SYMBOL
-if ([string]::IsNullOrWhiteSpace($symbol)) { throw 'MT5_SYMBOL is required: use the exact HFM Market Watch symbol, including suffix' }
-if ($symbol -notmatch '^XAUUSD[A-Za-z0-9._#-]*$') { throw 'Invalid gold symbol: expected XAUUSD with optional HFM suffix' }
+if ($symbol -notmatch '^XAUUSD[A-Za-z0-9._#-]*$') { throw 'Set MT5_SYMBOL to the exact HFM XAUUSD symbol' }
 $periodName = $env:MT5_TEST_PERIOD
-if ($periodName -notin @('training','validation','holdout')) { throw 'MT5_TEST_PERIOD must be training, validation or holdout' }
-$periods = @{
-    training   = @{ From='2023.01.01'; To='2025.04.30' }
-    validation = @{ From='2025.05.01'; To='2026.01.31' }
-    holdout    = @{ From='2026.02.01'; To='2026.11.30' }
-}
-$period = $periods[$periodName]
-$out = Join-Path $env:GITHUB_WORKSPACE 'output'
-New-Item -ItemType Directory -Force $out | Out-Null
-# Explicit technical-only test. This does NOT validate historical news filtering.
+if ($periodName -ne 'training') { throw 'Hosted test only supports training; validation/holdout remain locked' }
+$from='2023.01.01'
+$to='2025.04.30'
+$terminal = Join-Path $homePath 'terminal64.exe'
+$expert = Join-Path $homePath 'MQL5\Experts\XAUUSD_Scalper_V1.ex5'
+if (!(Test-Path $expert)) { throw 'Compiled EA not installed in terminal directory' }
 $profiles = Join-Path $homePath 'MQL5\Profiles\Tester'
 New-Item -ItemType Directory -Force $profiles | Out-Null
 Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'configs\technical.set') (Join-Path $profiles 'technical.set') -Force
-$expert = Join-Path $homePath 'MQL5\Experts\XAUUSD_Scalper_V1.ex5'
-if (!(Test-Path $expert)) { throw 'Compiled Expert .ex5 missing from portable terminal' }
-# Account must be connected to the HFM DEMO server manually before runner starts.
-# Do not write credentials, login numbers, or account reports into workflow logs.
-$ini = Join-Path $env:RUNNER_TEMP "mt5-$periodName.ini"
-$reportName = "$periodName.htm"
-$report = Join-Path $homePath $reportName
+$cfg = Join-Path $env:RUNNER_TEMP 'mt5-hfm-demo-test.ini'
+$report = Join-Path $homePath 'hfm-training.htm'
+$reportName = 'hfm-training.htm'
 Remove-Item $report -ErrorAction SilentlyContinue
+# Secret values MUST NOT be printed. This file is transient, never an artifact.
 try {
-@"
+    $body = @"
+[Common]
+Login=$login
+Password=$password
+Server=$server
+[Experts]
+AllowLiveTrading=0
 [Tester]
 Expert=XAUUSD_Scalper_V1.ex5
 ExpertParameters=technical.set
@@ -40,8 +40,8 @@ Symbol=$symbol
 Period=M5
 Model=4
 Optimization=0
-FromDate=$($period.From)
-ToDate=$($period.To)
+FromDate=$from
+ToDate=$to
 Deposit=1000
 Currency=USD
 Leverage=100
@@ -52,23 +52,31 @@ UseLocal=1
 UseRemote=0
 UseCloud=0
 Visual=0
-"@ | Set-Content -LiteralPath $ini -Encoding Unicode
-    $p = Start-Process -FilePath $terminal -ArgumentList ('/portable /config:"' + $ini + '"') -PassThru
-    if (!$p.WaitForExit(3600000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw "Tester timed out: $periodName" }
-    if (!(Test-Path $report)) { throw "Tester did not generate report: $periodName. Verify HFM demo login, symbol, tick history, and MT5 journal locally." }
-    if ((Get-Item $report).Length -lt 1000) { throw "Tester report appears incomplete: $periodName" }
-    Copy-Item $report (Join-Path $out $reportName) -Force
-    $manifest = @{
-      broker = 'HFM demo (verify in report)'
-      symbol = $symbol
-      period = $periodName
-      from = $period.From
-      to = $period.To
-      model = 'Every tick based on real ticks'
-      news_filter = 'NOT TESTED: AllowTesterWithoutNews=true'
-      warning = 'Check report and logs for missing history, no trades, and rejected orders before using metrics.'
-    } | ConvertTo-Json
-    Set-Content (Join-Path $out "$periodName-manifest.json") $manifest -Encoding UTF8
+"@
+    $body | Set-Content -LiteralPath $cfg -Encoding Unicode
+    $p = Start-Process -FilePath $terminal -ArgumentList ('/portable /config:"' + $cfg + '"') -PassThru
+    if (!$p.WaitForExit(2700000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Strategy tester timeout' }
+    if (!(Test-Path $report) -or (Get-Item $report).Length -lt 1000) {
+        throw 'HFM demo report missing or incomplete. Check demo connectivity, symbol suffix, and real-tick availability. Raw logs and account metadata are not uploaded.'
+    }
+    # Avoid publishing reports/account identifiers into public repository artifacts.
+    Write-Host 'Strategy Tester produced a report. Raw report is intentionally not uploaded because it may contain account information.'
+    $out=Join-Path $env:GITHUB_WORKSPACE 'output'
+    New-Item -ItemType Directory -Force $out | Out-Null
+    [ordered]@{
+      status='report_generated_not_validated'
+      server='HFM Demo'
+      symbol=$symbol
+      period='training'
+      from=$from
+      to=$to
+      model='every_tick_real_ticks_requested'
+      news_filter='NOT VALIDATED - calendar bypass enabled for technical-only test'
+      report_uploaded=$false
+      note='Local report generated. Trades, tick coverage, execution, account type, and metrics not independently validated.'
+    } | ConvertTo-Json | Set-Content (Join-Path $out 'training-status.json') -Encoding UTF8
 } finally {
-    Remove-Item $ini -ErrorAction SilentlyContinue
+    Remove-Item $cfg -Force -ErrorAction SilentlyContinue
+    Remove-Item $report -Force -ErrorAction SilentlyContinue
+    Remove-Item Env:\HFM_DEMO_PASSWORD,Env:\HFM_DEMO_LOGIN -ErrorAction SilentlyContinue
 }
