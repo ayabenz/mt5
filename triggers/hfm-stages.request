@@ -13,3 +13,5 @@ HFM demo server: `HFMarketsGlobal-Demo 4`. Default symbol: `XAUUSD` (verify suff
 Reusable market-data cache: `market-data-cache` contains only `.tkc`, `.hcc`, `.hc` within the HFM demo symbol tick/history directories, limited to 2 GiB per cache. No account metadata, reports, logs or credentials are included deliberately. Missing or unsuitable cached history still requires broker downloads. Availability and reuse must be verified from GitHub Actions logs.
 
 Technical-only historical test: `AllowTesterWithoutNews=true`, so high-impact USD news filtering is NOT validated. Raw reports containing account metadata are not uploaded.
+
+Last requested automated stage: smoke (2025-03-03 through 2025-03-09).
