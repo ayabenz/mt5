@@ -24,7 +24,7 @@ string key;
 double dayEquity=0,peak=0; int dayId=0; bool dailyLock=false,totalLock=false;
 bool tester=false;
 // First-blocker counters are diagnostic only; order decisions are unchanged.
-enum DIAG_REASON { D_INVALID_QUOTE=0,D_RISK_LOCK,D_SESSION,D_SPREAD,D_POSITION,D_NEWS,D_NO_SIGNAL,D_BAD_PRICES,D_LOT,D_ORDER_FAILED,D_ORDER_ACCEPTED,D_SIGNAL_BUY,D_SIGNAL_SELL,D_NEW_BAR,D_COUNT };
+enum DIAG_REASON { D_INVALID_QUOTE=0,D_RISK_LOCK,D_SESSION,D_SPREAD,D_POSITION,D_NEWS,D_NO_SIGNAL,D_BAD_PRICES,D_LOT,D_ORDER_FAILED,D_ORDER_ACCEPTED,D_SIGNAL_BUY,D_SIGNAL_SELL,D_NEW_BAR,D_LOT_VOLUME_SPEC,D_LOT_CALC_PROFIT,D_LOT_MIN_RISK,D_LOT_MARGIN,D_COUNT };
 long diag[D_COUNT];
 void CountDiag(const int idx){if(tester && idx>=0 && idx<D_COUNT)diag[idx]++;}
 void FlushDiag(){
@@ -35,7 +35,9 @@ void FlushDiag(){
  ";news=",diag[D_NEWS],";no_signal=",diag[D_NO_SIGNAL],
  ";buy_signal=",diag[D_SIGNAL_BUY],";sell_signal=",diag[D_SIGNAL_SELL],
  ";bad_prices=",diag[D_BAD_PRICES],";lot=",diag[D_LOT],
- ";order_failed=",diag[D_ORDER_FAILED],";order_accepted=",diag[D_ORDER_ACCEPTED]);
+ ";order_failed=",diag[D_ORDER_FAILED],";order_accepted=",diag[D_ORDER_ACCEPTED],
+ ";lot_volume_spec=",diag[D_LOT_VOLUME_SPEC],";lot_calc_profit=",diag[D_LOT_CALC_PROFIT],
+ ";lot_min_risk=",diag[D_LOT_MIN_RISK],";lot_margin=",diag[D_LOT_MARGIN]);
 }
 void Save(string n,double v){if(!tester) GlobalVariableSet(key+n,v);}
 double Load(string n,double fallback){if(!tester && GlobalVariableCheck(key+n)) return GlobalVariableGet(key+n); return fallback;}
@@ -59,7 +61,20 @@ bool SessionOK(){if(!UseSession)return true;MqlDateTime d;TimeToStruct(TimeCurre
 bool NewsOK(){if(!UseNews)return true;if(tester)return AllowTesterWithoutNews;datetime now=TimeTradeServer();if(now<=0)return false;if(newsChecked!=0 && now-newsChecked<15)return !newsBlocked;newsChecked=now;newsBlocked=true;MqlCalendarValue vals[];int n=CalendarValueHistory(vals,now-NewsAfterMinutes*60,now+NewsBeforeMinutes*60+1,NULL,"USD");if(n<0){Print("Calendar error: ",GetLastError());return false;}for(int i=0;i<n;i++){MqlCalendarEvent ev;if(!CalendarEventById(vals[i].event_id,ev))return false;if(ev.importance==CALENDAR_IMPORTANCE_HIGH)return false;}newsBlocked=false;return true;}
 double PriceRound(double p,bool up){double tick=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE);if(tick<=0)return 0;return NormalizeDouble((up?MathCeil(p/tick-1e-9):MathFloor(p/tick+1e-9))*tick,_Digits);}
 double MinDistance(){return MathMax(SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL),SymbolInfoInteger(_Symbol,SYMBOL_TRADE_FREEZE_LEVEL))*_Point+SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE);}
-double Lots(ENUM_ORDER_TYPE type,double entry,double sl){double loss=0;double min=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MIN),max=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MAX),step=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);if(min<=0||step<=0||max<min)return 0;if(!OrderCalcProfit(type,_Symbol,min,entry,sl,loss)||loss>=0)return 0;double perLot=-loss/min+EstimatedRoundTurnCommissionPerLot;double raw=AccountInfoDouble(ACCOUNT_EQUITY)*RiskPercent/100/perLot;if(raw<min)return 0;double v=NormalizeDouble(MathFloor(MathMin(raw,max)/step+1e-9)*step,8);if(v<min)return 0;double margin;if(!OrderCalcMargin(type,_Symbol,v,entry,margin)||margin>AccountInfoDouble(ACCOUNT_MARGIN_FREE))return 0;return v;}
+double Lots(ENUM_ORDER_TYPE type,double entry,double sl){
+ double loss=0;
+ double min=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MIN),max=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MAX),step=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
+ if(min<=0||step<=0||max<min){CountDiag(D_LOT_VOLUME_SPEC);return 0;}
+ if(!OrderCalcProfit(type,_Symbol,min,entry,sl,loss)||loss>=0){CountDiag(D_LOT_CALC_PROFIT);return 0;}
+ double perLot=-loss/min+EstimatedRoundTurnCommissionPerLot;
+ double raw=AccountInfoDouble(ACCOUNT_EQUITY)*RiskPercent/100/perLot;
+ if(raw<min){CountDiag(D_LOT_MIN_RISK);return 0;}
+ double v=NormalizeDouble(MathFloor(MathMin(raw,max)/step+1e-9)*step,8);
+ if(v<min){CountDiag(D_LOT_MIN_RISK);return 0;}
+ double margin;
+ if(!OrderCalcMargin(type,_Symbol,v,entry,margin)||margin>AccountInfoDouble(ACCOUNT_MARGIN_FREE)){CountDiag(D_LOT_MARGIN);return 0;}
+ return v;
+}
 void Manage(const MqlTick &q){for(int i=PositionsTotal()-1;i>=0;i--){ulong t=PositionGetTicket(i);if(t==0||PositionGetString(POSITION_SYMBOL)!=_Symbol||(ulong)PositionGetInteger(POSITION_MAGIC)!=Magic)continue;if(dailyLock||totalLock){if(!trade.PositionClose(t)||!Accepted())Print("DD close failed: ",trade.ResultRetcodeDescription());continue;}double open=PositionGetDouble(POSITION_PRICE_OPEN),sl=PositionGetDouble(POSITION_SL),tp=PositionGetDouble(POSITION_TP);bool buy=PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY;double sign=buy?1.0:-1.0; // TP remains unchanged; derive original R from target
  double R=MathAbs(tp-open)/RewardRisk;if(tp<=0||sl<=0||R<=0)continue;double price=buy?q.bid:q.ask,profit=sign*(price-open),target=sl;
  if(UseBE && profit>=BE_R*R){double b=open+sign*BE_OffsetPrice;target=buy?MathMax(target,b):MathMin(target,b);}
