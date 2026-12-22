@@ -1,0 +1,90 @@
+name: Google Drive rclone connection check
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/gdrive-connection.yml'
+      - 'triggers/gdrive-check.request'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gdrive-readonly:
+    name: Verify rclone and Google Drive (read-only)
+    runs-on: windows-latest
+    timeout-minutes: 12
+    environment: hfm-demo-testing
+    steps:
+      - name: Install rclone on the cloud runner
+        shell: pwsh
+        run: |
+          choco install rclone --yes --no-progress --limit-output
+          if ($LASTEXITCODE -ne 0) { throw "rclone installation failed" }
+          rclone version | Select-Object -First 1
+          if ($LASTEXITCODE -ne 0) { throw "rclone executable unavailable" }
+
+      - name: Check Drive authentication without exposing secrets
+        id: check
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $report = Join-Path $env:RUNNER_TEMP 'gdrive-connect-status.json'
+          $conf = Join-Path $env:RUNNER_TEMP 'rclone.conf'
+          $state = [ordered]@{
+            schema_version = 1
+            remote = 'hfm-drive'
+            rclone_installed = $true
+            authorization_configured = $false
+            drive_read_verified = $false
+            status = 'needs_authorization'
+          }
+          try {
+            if ([string]::IsNullOrWhiteSpace($env:RCLONE_CONFIG_B64)) {
+              "### Google Drive: authorization required" >> $env:GITHUB_STEP_SUMMARY
+              "rclone installed successfully, but the GitHub Environment secret RCLONE_CONFIG_B64 is absent. Drive access was NOT tested." >> $env:GITHUB_STEP_SUMMARY
+              Write-Host 'rclone installation OK. Google Drive NOT connected: authorization secret missing.'
+            } else {
+              $state.authorization_configured = $true
+              try {
+                [IO.File]::WriteAllBytes($conf, [Convert]::FromBase64String($env:RCLONE_CONFIG_B64))
+              } catch {
+                $state.status = 'invalid_secret_format'
+                throw 'RCLONE_CONFIG_B64 must contain Base64-encoded rclone.conf'
+              }
+              $env:RCLONE_CONFIG = $conf
+              $remotes = @(rclone listremotes 2>$null)
+              if ($LASTEXITCODE -ne 0 -or $remotes -notcontains 'hfm-drive:') {
+                $state.status = 'remote_missing'
+                throw "Expected rclone remote hfm-drive: is missing"
+              }
+              # No file names, account identifiers, or tokens are printed to logs.
+              rclone lsf hfm-drive: --max-depth 1 --files-only --retries 1 --low-level-retries 1 --timeout 30s 2>$null | Out-Null
+              if ($LASTEXITCODE -ne 0) {
+                $state.status = 'connection_failed'
+                throw "Google Drive read-only connection failed; check OAuth token and permissions"
+              }
+              $state.drive_read_verified = $true
+              $state.status = 'read_only_verified'
+              "### Google Drive: read-only connection verified" >> $env:GITHUB_STEP_SUMMARY
+              "rclone successfully listed the authorized Drive without disclosing file names." >> $env:GITHUB_STEP_SUMMARY
+              Write-Host "Google Drive read-only access verified. No files uploaded or changed."
+            }
+          } finally {
+            $state | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $report -Encoding utf8
+            Remove-Item -LiteralPath $conf -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64 -ErrorAction SilentlyContinue
+          }
+
+      - name: Upload sanitized connection status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gdrive-connection-status
+          path: ${{ runner.temp }}/gdrive-connect-status.json
+          if-no-files-found: ignore
+          retention-days: 7
