@@ -31,7 +31,22 @@ jobs:
           $deadline = (Get-Date).AddMinutes(8)
           while (!(Test-Path $editor) -and (Get-Date) -lt $deadline) { Start-Sleep 10 }
           if (!(Test-Path $editor)) { throw 'MT5 installation not completed' }
-          "MT5_HOME=$env:ProgramFiles\MetaTrader 5" >> $env:GITHUB_ENV
+          # The /auto installer may not unpack MQL5 Standard Library until first terminal startup.
+          $homePath = Join-Path $env:ProgramFiles 'MetaTrader 5'
+          $terminal = Join-Path $homePath 'terminal64.exe'
+          if (!(Test-Path $terminal)) { throw 'MT5 terminal executable missing' }
+          $header = Join-Path $homePath 'MQL5\Include\Trade\Trade.mqh'
+          if (!(Test-Path $header)) {
+            $boot = Start-Process $terminal -ArgumentList '/portable' -PassThru
+            try {
+              $deadline = (Get-Date).AddMinutes(5)
+              while (!(Test-Path $header) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
+            } finally {
+              if (!$boot.HasExited) { Stop-Process -Id $boot.Id -Force -ErrorAction SilentlyContinue }
+            }
+          }
+          if (!(Test-Path $header)) { throw "MT5 Standard Library missing after terminal initialization: $header" }
+          "MT5_HOME=$homePath" >> $env:GITHUB_ENV
       - name: Compile
         shell: pwsh
         run: ./scripts/compile.ps1
