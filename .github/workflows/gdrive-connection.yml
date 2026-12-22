@@ -38,6 +38,7 @@ jobs:
           $state = [ordered]@{
             schema_version = 1
             remote = 'hfm-drive'
+            folder_id = '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
             rclone_installed = $true
             authorization_configured = $false
             drive_read_verified = $false
@@ -63,7 +64,9 @@ jobs:
                 throw "Expected rclone remote hfm-drive: is missing"
               }
               # No file names, account identifiers, or tokens are printed to logs.
-              rclone lsf hfm-drive: --max-depth 1 --files-only --retries 1 --low-level-retries 1 --timeout 30s 2>$null | Out-Null
+              # Explicitly bind access check to the user-selected Drive folder.
+              # This avoids accidentally listing the entire My Drive root.
+              rclone lsf hfm-drive: --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --max-depth 1 --files-only --retries 1 --low-level-retries 1 --timeout 30s 2>$null | Out-Null
               if ($LASTEXITCODE -ne 0) {
                 $state.status = 'connection_failed'
                 throw "Google Drive read-only connection failed; check OAuth token and permissions"
@@ -71,7 +74,7 @@ jobs:
               $state.drive_read_verified = $true
               $state.status = 'read_only_verified'
               "### Google Drive: read-only connection verified" >> $env:GITHUB_STEP_SUMMARY
-              "rclone successfully listed the authorized Drive without disclosing file names." >> $env:GITHUB_STEP_SUMMARY
+              "rclone successfully accessed the specified MT5-Historical-Data folder without disclosing file names." >> $env:GITHUB_STEP_SUMMARY
               Write-Host "Google Drive read-only access verified. No files uploaded or changed."
             }
           } finally {
