@@ -17,7 +17,8 @@ jobs:
     environment: hfm-demo-testing
     env:
       MT5_SYMBOL: XAUUSD
-      MT5_TEST_STAGE: month
+      MT5_TEST_STAGE: archive_probe
+      MT5_ARCHIVE_PROBE_MONTH: '202301'
       MT5_DEPOSIT_IDR: '1000000'
       HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
       HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
@@ -54,11 +55,16 @@ jobs:
         shell: pwsh
         run: ./scripts/compile.ps1
 
-      - name: Request March 2025 real-tick historical data from HFM Demo
+      - name: Probe January 2023 tick history on HFM Demo
         id: historical
         continue-on-error: true
         shell: pwsh
         run: ./scripts/backtest.ps1
+
+      - name: Inspect exact January 2023 archive in terminal
+        if: always() && env.MT5_HOME != ''
+        shell: pwsh
+        run: ./scripts/probe-market-month.ps1
 
       - name: Stage allowlisted broker market archives
         id: stage-market
@@ -114,6 +120,7 @@ jobs:
           name: hfm-xauusd-gdrive-backup-status
           path: |
             output/gdrive-market-backup.json
+            output/archive-month-probe.json
             output/training-status.json
             output/tester-metrics.json
             output/ea-filter-counters.json
