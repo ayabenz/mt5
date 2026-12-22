@@ -2,7 +2,7 @@
 
 On branch `ea-ci`, update this file using commit marker `[run-hfm-login]`.
 
-Checks login matches GitHub Secret, exact server `HFMarketsGlobal-Demo 4`, terminal connectivity, symbol selection for `XAUUSD`, and nonzero bid/ask tick. Never sends orders or performs backtesting.
+Checks login matches GitHub Secret, exact server `HFMarketsGlobal-Demo4`, terminal connectivity, symbol selection for `XAUUSD`, and nonzero bid/ask tick. Never sends orders or performs backtesting.
 
 Credentials remain in ephemeral Windows runner only. GitHub logs reveal boolean outcomes, never account number, password, or raw journal lines.
 
@@ -11,3 +11,5 @@ Only demo account. No cached account session.
 Requested: live demo connectivity probe for XAUUSD, read-only.
 
 Repeat requested: verify terminal broker server database and official public HFM Demo endpoint TCP reachability before and after login; no order sends.
+
+Retry: official HFM Demo4 name (no space) and official Demo4 service ports 40401/40402/40405. No trading permitted.
