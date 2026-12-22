@@ -41,8 +41,9 @@ jobs:
             Write-Host 'rclone loaded from GitHub Actions cache.'
           }
           $dest >> $env:GITHUB_PATH
-          & $binary version | Select-Object -First 1
+          & $binary version | Out-Null
           if ($LASTEXITCODE -ne 0) { throw 'rclone executable unavailable' }
+          Write-Host 'rclone executable verified.'
 
       - name: Check Drive authentication without exposing secrets
         id: check
