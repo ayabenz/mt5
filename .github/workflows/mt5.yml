@@ -19,6 +19,10 @@ on:
         description: Exact HFM symbol from Market Watch (e.g. XAUUSD, XAUUSDm)
         type: string
         default: XAUUSD
+      deposit_idr:
+        description: Simulated initial deposit in IDR (NOT free margin; change to intended test balance)
+        type: string
+        default: '1000000'
 permissions:
   contents: read
 jobs:
@@ -74,6 +78,7 @@ jobs:
     env:
       MT5_TEST_PERIOD: training
       MT5_SYMBOL: ${{ inputs.hfm_symbol }}
+      MT5_DEPOSIT_IDR: ${{ inputs.deposit_idr }}
       HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
       HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
     steps:
