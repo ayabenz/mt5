@@ -34,33 +34,14 @@ jobs:
         with:
           ref: ea-ci
           fetch-depth: 1
-      - name: Install MT5
+      - name: Restore or populate MT5 installation cache
+        uses: actions/cache@v4
+        with:
+          path: C:\Program Files\MetaTrader 5
+          key: mt5-win-hosted-2026-v1
+      - name: Reuse cached MT5 or install on cache miss
         shell: pwsh
-        run: |
-          $installer = "$env:RUNNER_TEMP\mt5setup.exe"
-          Invoke-WebRequest 'https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe' -OutFile $installer
-          if ((Get-AuthenticodeSignature $installer).Status -ne 'Valid') { throw 'Installer signature invalid' }
-          $p = Start-Process $installer -ArgumentList '/auto' -PassThru
-          $editor = "$env:ProgramFiles\MetaTrader 5\metaeditor64.exe"
-          $deadline = (Get-Date).AddMinutes(8)
-          while (!(Test-Path $editor) -and (Get-Date) -lt $deadline) { Start-Sleep 10 }
-          if (!(Test-Path $editor)) { throw 'MT5 installation not completed' }
-          # The /auto installer may not unpack MQL5 Standard Library until first terminal startup.
-          $homePath = Join-Path $env:ProgramFiles 'MetaTrader 5'
-          $terminal = Join-Path $homePath 'terminal64.exe'
-          if (!(Test-Path $terminal)) { throw 'MT5 terminal executable missing' }
-          $header = Join-Path $homePath 'MQL5\Include\Trade\Trade.mqh'
-          if (!(Test-Path $header)) {
-            $boot = Start-Process $terminal -ArgumentList '/portable' -PassThru
-            try {
-              $deadline = (Get-Date).AddMinutes(5)
-              while (!(Test-Path $header) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
-            } finally {
-              if (!$boot.HasExited) { Stop-Process -Id $boot.Id -Force -ErrorAction SilentlyContinue }
-            }
-          }
-          if (!(Test-Path $header)) { throw "MT5 Standard Library missing after terminal initialization: $header" }
-          "MT5_HOME=$homePath" >> $env:GITHUB_ENV
+        run: ./scripts/setup-mt5.ps1
       - name: Compile
         shell: pwsh
         run: ./scripts/compile.ps1
@@ -92,30 +73,14 @@ jobs:
           if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$') { throw 'Missing HFM_DEMO_LOGIN repository/environment secret' }
           if ([string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'Missing HFM_DEMO_PASSWORD repository/environment secret' }
           Write-Host 'Demo secrets present. Values not printed.'
-      - name: Install MT5 and initialize standard library
+      - name: Restore MT5 cache (never save demo session)
+        uses: actions/cache/restore@v4
+        with:
+          path: C:\Program Files\MetaTrader 5
+          key: mt5-win-hosted-2026-v1
+      - name: Reuse cached MT5 or install on cache miss
         shell: pwsh
-        run: |
-          $installer = "$env:RUNNER_TEMP\mt5setup.exe"
-          Invoke-WebRequest 'https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe' -OutFile $installer
-          if ((Get-AuthenticodeSignature $installer).Status -ne 'Valid') { throw 'MT5 installer signature invalid' }
-          Start-Process $installer -ArgumentList '/auto' -PassThru | Out-Null
-          $homePath = Join-Path $env:ProgramFiles 'MetaTrader 5'
-          $header = Join-Path $homePath 'MQL5\Include\Trade\Trade.mqh'
-          $deadline = (Get-Date).AddMinutes(8)
-          while (!(Test-Path (Join-Path $homePath 'terminal64.exe')) -and (Get-Date) -lt $deadline) { Start-Sleep 5 }
-          $terminal = Join-Path $homePath 'terminal64.exe'
-          if (!(Test-Path $terminal)) { throw 'MT5 terminal not installed' }
-          if (!(Test-Path $header)) {
-            $boot = Start-Process $terminal -ArgumentList '/portable' -PassThru
-            try {
-              $deadline = (Get-Date).AddMinutes(5)
-              while (!(Test-Path $header) -and (Get-Date) -lt $deadline) { Start-Sleep 5 }
-            } finally {
-              if (!$boot.HasExited) { Stop-Process -Id $boot.Id -Force -ErrorAction SilentlyContinue }
-            }
-          }
-          if (!(Test-Path $header)) { throw 'MT5 standard library missing' }
-          "MT5_HOME=$homePath" >> $env:GITHUB_ENV
+        run: ./scripts/setup-mt5.ps1
       - name: Compile on same runner
         shell: pwsh
         run: ./scripts/compile.ps1
