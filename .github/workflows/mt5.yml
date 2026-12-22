@@ -100,14 +100,9 @@ jobs:
           if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$') { throw 'Missing HFM_DEMO_LOGIN repository/environment secret' }
           if ([string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'Missing HFM_DEMO_PASSWORD repository/environment secret' }
           Write-Host 'Demo secrets present. Values not printed.'
-      - name: Restore MT5 cache (never save demo session)
-        uses: actions/cache/restore@v4
-        with:
-          path: C:\Program Files\MetaTrader 5
-          key: mt5-win-hosted-2026-v1
-      - name: Reuse cached MT5 or install on cache miss
+      - name: Install signed official HFM MT5 (no session cache)
         shell: pwsh
-        run: ./scripts/setup-mt5.ps1
+        run: ./scripts/setup-hfm-terminal.ps1
       - name: Restore reusable HFM market archives
         uses: actions/cache/restore@v4
         with:
