@@ -18,14 +18,16 @@ $currency = 'IDR'
 $leverage = 1000
 $stage = $env:MT5_TEST_STAGE
 $windows = @{
-    smoke = @{ From='2025.03.03'; To='2025.03.09'; TimeoutMinutes=12 }
-    month = @{ From='2025.03.01'; To='2025.03.31'; TimeoutMinutes=30 }
-    training = @{ From='2023.01.01'; To='2025.04.30'; TimeoutMinutes=45 }
+    diagnostic = @{ From='2025.03.03'; To='2025.03.03'; TimeoutMinutes=5; Model=1 }
+    smoke = @{ From='2025.03.03'; To='2025.03.09'; TimeoutMinutes=12; Model=4 }
+    month = @{ From='2025.03.01'; To='2025.03.31'; TimeoutMinutes=30; Model=4 }
+    training = @{ From='2023.01.01'; To='2025.04.30'; TimeoutMinutes=45; Model=4 }
 }
-if (!$windows.ContainsKey($stage)) { throw 'MT5_TEST_STAGE must be smoke, month, or training; validation and holdout remain locked' }
+if (!$windows.ContainsKey($stage)) { throw 'MT5_TEST_STAGE must be diagnostic, smoke, month, or training; validation and holdout remain locked' }
 $from = $windows[$stage].From
 $to = $windows[$stage].To
 $maxDurationMinutes = $windows[$stage].TimeoutMinutes
+$model = $windows[$stage].Model
 $terminal = Join-Path $homePath 'terminal64.exe'
 $expert = Join-Path $homePath 'MQL5\Experts\XAUUSD_Scalper_V1.ex5'
 if (!(Test-Path $expert)) { throw 'Compiled expert not found' }
@@ -50,7 +52,7 @@ Expert=XAUUSD_Scalper_V1.ex5
 ExpertParameters=technical.set
 Symbol=$symbol
 Period=M5
-Model=4
+Model=$model
 Optimization=0
 FromDate=$from
 ToDate=$to
@@ -93,6 +95,8 @@ Visual=0
     $previousArchiveSize = (Get-MarketArchiveSize -Paths $watchRoots).Bytes
     Write-Host "Market download monitor: initial_archive_MiB=$([math]::Round($previousArchiveSize/1MB,1)); total_download_size_unknown=true"
     $deadline = (Get-Date).AddMinutes($maxDurationMinutes)
+    $previousCpuSeconds = 0.0
+    $idleChecks = 0
     $lastCheck = Get-Date
     while (!$p.HasExited) {
         if ((Get-Date) -ge $deadline) {
@@ -109,6 +113,16 @@ Visual=0
             $deltaBytes = $market.Bytes - $previousArchiveSize
             Write-Host "Market archive progress: files=$($market.Count); total_MiB=$([math]::Round($market.Bytes/1MB,1)); change_MiB=$([math]::Round($deltaBytes/1MB,1)); percent=unknown"
             $previousArchiveSize = $market.Bytes
+            $p.Refresh()
+            $cpuSeconds = if ($p.HasExited) { $previousCpuSeconds } else { $p.TotalProcessorTime.TotalSeconds }
+            $cpuDelta = [math]::Round($cpuSeconds - $previousCpuSeconds,1)
+            $previousCpuSeconds = $cpuSeconds
+            Write-Host "Tester activity: cpu_delta_seconds=$cpuDelta; no_pct_or_tick_progress_claimed=true"
+            if ($stage -eq 'diagnostic' -and $cpuDelta -lt 0.1 -and $deltaBytes -eq 0) { $idleChecks++ } else { $idleChecks=0 }
+            if ($stage -eq 'diagnostic' -and $idleChecks -ge 4) {
+                Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+                throw 'Diagnostic watchdog stopped inactive terminal: CPU and observed archives unchanged across four checks'
+            }
         }
     }
     if (!(Test-Path $report) -or (Get-Item $report).Length -lt 1000) {
@@ -128,7 +142,7 @@ Visual=0
         leverage=$leverage
         from=$from
         to=$to
-        model='real_ticks_requested_not_verified'
+        model= $(if($model -eq 1){'M1_OHLC_diagnostic_not_for_performance'}else{'real_ticks_requested_not_verified'})
         news_filter='NOT VALIDATED - technical-only historical test'
         report_uploaded=$false
     } | ConvertTo-Json | Set-Content (Join-Path $out 'training-status.json') -Encoding UTF8
