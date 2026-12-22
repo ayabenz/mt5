@@ -11,7 +11,7 @@ if ([string]::IsNullOrWhiteSpace($terminalHome)) {
     throw 'MT5_HOME missing'
 }
 $cache = Join-Path $env:GITHUB_WORKSPACE 'market-data-cache'
-$server = 'HFMarketsGlobal-Demo 4'
+$server = 'HFMarketsGlobal-Demo4'
 $symbol = $env:MT5_SYMBOL
 if ($symbol -notmatch '^XAUUSD[A-Za-z0-9._#-]*$') { throw 'Unexpected symbol' }
 $extensions = @('.tkc','.hcc','.hc')
