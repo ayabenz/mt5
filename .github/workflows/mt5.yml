@@ -130,11 +130,13 @@ jobs:
         with:
           path: market-data-cache
           key: hfm-market-v1-${{ env.MT5_SYMBOL }}-${{ github.run_id }}
-      - name: Upload non-sensitive status only
+      - name: Upload allowlisted safe tester metrics and execution status only
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: hfm-demo-training-status
-          path: output/training-status.json
+          path: |
+            output/training-status.json
+            output/tester-metrics.json
           if-no-files-found: ignore
           retention-days: 7
