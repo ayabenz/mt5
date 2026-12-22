@@ -22,3 +22,5 @@ Smoke retry after PowerShell syntax correction.
 Smoke retry after renaming reserved PowerShell HOME variable.
 
 Diagnostic request: one-day M1 OHLC connectivity and tester check. Do not interpret as strategy validation.
+
+Diagnostic retry: inspect redacted terminal journal categories and tester exit code.
