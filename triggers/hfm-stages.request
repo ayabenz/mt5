@@ -38,3 +38,5 @@ Cache restore verification retry: re-run diagnostic from fresh runner to verify 
 Smoke request after verified cache restore: XAUUSD, HFM Demo4, M5 entry, 2025-03-03 through 2025-03-09, Model=4 real ticks requested. This is infrastructure validation, not evidence of strategy profitability.
 
 Smoke report-parser verification: extract only whitelisted MT5 aggregate metrics to tester-metrics.json, do not upload raw report or trade history; retain no-news limitation.
+
+Filter rejection diagnostic requested: test-only EA counters on M5 closed-bar decisions for 2025-03-03 through 2025-03-09; compare with baseline 0 trades, no parameter or strategy changes.
