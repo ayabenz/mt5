@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $homePath = $env:MT5_HOME
 $login = $env:HFM_DEMO_LOGIN
 $password = $env:HFM_DEMO_PASSWORD
-$server = 'HFMarketsGlobal-Demo 4'
+$server = 'HFMarketsGlobal-Demo4'
 if ([string]::IsNullOrWhiteSpace($homePath) -or !(Test-Path (Join-Path $homePath 'terminal64.exe'))) { throw 'MT5_HOME missing or terminal64.exe not found' }
 if ($login -notmatch '^\d{4,20}$') { throw 'HFM_DEMO_LOGIN secret missing or invalid' }
 if ([string]::IsNullOrWhiteSpace($password)) { throw 'HFM_DEMO_PASSWORD secret missing' }
@@ -92,6 +92,13 @@ Visual=0
         }
         return @{ Bytes=$sum; Count=$count }
     }
+    # Safe structural inventory: count archive files only, no names or raw terminal data in public logs.
+    foreach ($parent in @((Join-Path $homePath 'bases'), (Join-Path $homePath 'Tester\bases'))) {
+        if (!(Test-Path -LiteralPath $parent -PathType Container)) { continue }
+        $serverFolders = @(Get-ChildItem -LiteralPath $parent -Directory -ErrorAction SilentlyContinue)
+        $demoFolders = @($serverFolders | Where-Object {$_.Name -eq $server})
+        Write-Host "Market archive layout: demo_server_directory_present=$($demoFolders.Count -gt 0); server_directory_count=$($serverFolders.Count)"
+    }
     $previousArchiveSize = (Get-MarketArchiveSize -Paths $watchRoots).Bytes
     Write-Host "Market download monitor: initial_archive_MiB=$([math]::Round($previousArchiveSize/1MB,1)); total_download_size_unknown=true"
     $deadline = (Get-Date).AddMinutes($maxDurationMinutes)
@@ -101,6 +108,9 @@ Visual=0
     while (!$p.HasExited) {
         if ((Get-Date) -ge $deadline) {
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            & (Join-Path $env:GITHUB_WORKSPACE 'scripts/mt5-diagnostics.ps1') -TerminalHome $homePath
+            $finalMarket = Get-MarketArchiveSize -Paths $watchRoots
+            Write-Host "Final observed archive: files=$($finalMarket.Count) total_MiB=$([math]::Round($finalMarket.Bytes/1MB,2)); download_bytes_not_directly_measured=true"
             throw "Strategy Tester timed out on stage $stage after $maxDurationMinutes minutes"
         }
         Start-Sleep -Seconds 20
@@ -125,6 +135,8 @@ Visual=0
             }
         }
     }
+    $finalMarket = Get-MarketArchiveSize -Paths $watchRoots
+    Write-Host "Final observed archive: files=$($finalMarket.Count) total_MiB=$([math]::Round($finalMarket.Bytes/1MB,2)); download_bytes_not_directly_measured=true"
     Write-Host "MT5 diagnostic: terminal_exited=$($p.HasExited); exit_code=$($p.ExitCode); stage=$stage; report_present=$(Test-Path -LiteralPath $report)"
     & (Join-Path $env:GITHUB_WORKSPACE 'scripts/mt5-diagnostics.ps1') -TerminalHome $homePath
     if (!(Test-Path $report) -or (Get-Item $report).Length -lt 1000) {
