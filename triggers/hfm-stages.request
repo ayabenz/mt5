@@ -15,3 +15,5 @@ Reusable market-data cache: `market-data-cache` contains only `.tkc`, `.hcc`, `.
 Technical-only historical test: `AllowTesterWithoutNews=true`, so high-impact USD news filtering is NOT validated. Raw reports containing account metadata are not uploaded.
 
 Last requested automated stage: smoke (2025-03-03 through 2025-03-09).
+
+Smoke retry after PowerShell syntax correction.
