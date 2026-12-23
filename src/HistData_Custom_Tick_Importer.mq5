@@ -52,7 +52,6 @@ bool SaveDay(MqlTick &arr[],int &size,long &accepted,long &verified)
    accepted+=size;
    verified+=copied;
    size=0;
-   ArrayResize(arr,0);
    return true;
 }
 void OnStart()
@@ -90,6 +89,8 @@ void OnStart()
    if(h0!="utc_timestamp_msc" || h1!="bid" || h2!="ask" || h3!="source_volume")
    { FileClose(file); WriteResult("FAILED,unexpected_csv_header"); return; }
    MqlTick buffer[];
+   if(ArrayResize(buffer,BUFFER_CAP)!=BUFFER_CAP)
+   { FileClose(file); WriteResult("FAILED,allocation_failure"); return; }
    int count=0;
    long rows=0,added=0,verified=0;
    long prior=-1,currentDay=-1;
@@ -113,7 +114,6 @@ void OnStart()
          if(!SaveDay(buffer,count,added,verified)) { ok=false; break; }
       }
       if(count>=BUFFER_CAP) { ok=false; Print("HIST_IMPORT: exceeded daily memory cap"); break; }
-      if(ArrayResize(buffer,count+1,count+2048)<count+1) { ok=false; break; }
       MqlTick t={};
       t.time=sec;
       t.time_msc=ms;
