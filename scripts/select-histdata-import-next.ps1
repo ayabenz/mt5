@@ -36,7 +36,7 @@ try {
       }
       if($audit.status -ne 'structurally_valid' -or [long]$audit.timestamp_regressions -ne 0 -or
          [long]$audit.rows_invalid -ne 0 -or [long]$audit.crossed_or_invalid_spreads -ne 0) {
-        Write-Host "Quarantining $ym: source tick chronology failed full-row audit."
+        Write-Host "Quarantining ${ym}: source tick chronology failed full-row audit."
         $quarantined+=$ym
         $next=$next.AddMonths(1)
         continue
