@@ -1,0 +1,93 @@
+name: HFM Demo persistent monthly real tick cache
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/hfm-persistent-tick-sync.yml'
+  workflow_dispatch:
+    inputs:
+      sync_minutes:
+        type: choice
+        description: 'Duration of MT5 broker tick synchronization (allow time for backup)'
+        required: true
+        default: '8'
+        options: ['8','30','120','240']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hfm-demo4-persistent-tick-cache
+  cancel-in-progress: false
+
+jobs:
+  synchronize:
+    runs-on: windows-latest
+    timeout-minutes: 300
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Validate Windows PowerShell scripts
+        shell: pwsh
+        run: |
+          foreach($f in @('diagnostics/hfm-persistent-tick-cache.ps1','diagnostics/run-hfm-persistent-tick-probe.ps1')){
+            $tokens=$null
+            $errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f),[ref]$tokens,[ref]$errors)|Out-Null
+            if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw "PowerShell syntax failed: $f"}
+          }
+      - name: Install signed HFM Demo4 MetaTrader 5
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore rclone from hosted runner cache
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Ensure rclone available
+        shell: pwsh
+        run: |
+          $dest=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone'
+          $bin=Join-Path $dest 'rclone.exe'
+          if(-not (Test-Path $bin)){
+            choco install rclone --yes --no-progress --limit-output
+            if($LASTEXITCODE -ne 0){throw 'Could not bootstrap rclone'}
+            $sources=@(Get-ChildItem -Path 'C:\ProgramData\chocolatey\lib' -File -Filter 'rclone.exe' -Recurse -ErrorAction SilentlyContinue)
+            if($sources.Count -eq 0){throw 'rclone.exe not found after installation'}
+            New-Item -ItemType Directory -Path $dest -Force|Out-Null
+            Copy-Item $sources[0].FullName $bin -Force
+          }
+          $dest >> $env:GITHUB_PATH
+          & $bin version
+          if($LASTEXITCODE -ne 0){throw 'rclone executable failed'}
+      - name: Restore only HFM Demo4 XAUUSD native tick month files
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./diagnostics/hfm-persistent-tick-cache.ps1 -Mode restore
+      - name: Start MT5; continue broker history synchronization with telemetry
+        id: probe
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+          SYNC_MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.sync_minutes || '8' }}
+        run: |
+          ./diagnostics/run-hfm-persistent-tick-probe.ps1 -Minutes ([int]$env:SYNC_MINUTES)
+      - name: Persist HFM monthly tick files on Google Drive after terminal stopped
+        if: always() && env.MT5_HOME != ''
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./diagnostics/hfm-persistent-tick-cache.ps1 -Mode snapshot
+      - name: Publish redacted tick results and cache diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-persistent-tick-summary-${{ github.run_id }}
+          path: output/hfm-persistent-probe.json
+          if-no-files-found: ignore
+          retention-days: 14
