@@ -41,13 +41,13 @@ jobs:
           rclone copy "$base/ticks" metadata/ticks --drive-root-folder-id "$root" --include '**/manifest.json' --include '**/audit.json' --retries 2
           python3 scripts/report-histdata-readiness.py --input metadata --output reports/histdata-47-month-readiness.json
           rclone copyto reports/histdata-47-month-readiness.json "$base/validation-reports/import-coverage-2023-2026.json" --drive-root-folder-id "$root" --retries 2
-          echo '### HistData 47-month import inventory and readiness analysis' >> "$GITHUB_STEP_SUMMARY"
+          echo '### HistData final 47-month native coverage and source integrity (not backtest certification)' >> "$GITHUB_STEP_SUMMARY"
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json
           r=json.load(open('reports/histdata-47-month-readiness.json'))
           print(f'Imported native months: {r["native_imported_months"]}/{r["source_months"]}')
           print(f'Unresolved months: {", ".join(r["missing_or_quarantined_months"])}')
-          print('November 2026 is incomplete through Nov 13; do not claim a fully representative 47-month backtest.')
+          print('All monthly tick archives may be imported; November 2026 is incomplete through Nov 13. Verify timezone against an independent source before claiming strategy performance validity.')
           PY
       - name: Publish metadata report (no raw ticks or OAuth secrets)
         if: always()
