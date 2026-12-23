@@ -7,7 +7,7 @@ $ErrorActionPreference='Stop'
 $server='HFMarketsGlobal-Demo4';$symbol='XAUUSD'
 $root='1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
 $remote='hfm-drive:HFM-Demo4/XAUUSD/one-month-resume-test'
-if($Month -ne '202609'){throw 'Restricted to September 2026 proof'}
+if($Month -notin @('202608','202609')){throw 'Restricted to August/September 2026 proof'}
 if($MaxBytes -le 0 -or $MaxBytes -gt 83886080){throw '80 MiB hard cap exceeded'}
 if(-not $env:MT5_HOME -or -not (Test-Path $env:MT5_HOME)){throw 'MT5_HOME missing'}
 if([string]::IsNullOrWhiteSpace($env:RCLONE_CONFIG_B64)){throw 'Drive credentials missing'}
