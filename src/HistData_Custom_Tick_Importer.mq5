@@ -5,7 +5,10 @@
 // One UTC day is replaced at a time, preserving source order and duplicates.
 #define TARGET_SYMBOL "XAUUSD_HISTDATA"
 #define ORIGIN_SYMBOL "XAUUSD"
-#define BUFFER_CAP 750000
+// Expand per UTC day only when necessary. Keep each daily transaction atomic.
+#define BUFFER_INITIAL 750000
+#define BUFFER_STEP 500000
+#define BUFFER_MAX 3000000
 
 bool WriteResult(const string content)
 {
@@ -89,7 +92,7 @@ void OnStart()
    if(h0!="utc_timestamp_msc" || h1!="bid" || h2!="ask" || h3!="source_volume")
    { FileClose(file); WriteResult("FAILED,unexpected_csv_header"); return; }
    MqlTick buffer[];
-   if(ArrayResize(buffer,BUFFER_CAP)!=BUFFER_CAP)
+   if(ArrayResize(buffer,BUFFER_INITIAL)!=BUFFER_INITIAL)
    { FileClose(file); WriteResult("FAILED,allocation_failure"); return; }
    int count=0;
    long rows=0,added=0,verified=0;
@@ -113,7 +116,24 @@ void OnStart()
       {
          if(!SaveDay(buffer,count,added,verified)) { ok=false; break; }
       }
-      if(count>=BUFFER_CAP) { ok=false; Print("HIST_IMPORT: exceeded daily memory cap"); break; }
+      if(count>=ArraySize(buffer))
+      {
+         int oldCapacity=ArraySize(buffer);
+         int newCapacity=oldCapacity+BUFFER_STEP;
+         if(newCapacity>BUFFER_MAX)
+         {
+            ok=false;
+            PrintFormat("HIST_IMPORT: UTC day exceeds hard memory guard day=%I64d count=%d limit=%d",day,count,BUFFER_MAX);
+            break;
+         }
+         if(ArrayResize(buffer,newCapacity)!=newCapacity)
+         {
+            ok=false;
+            PrintFormat("HIST_IMPORT: UTC daily buffer allocation failed requested=%d",newCapacity);
+            break;
+         }
+         PrintFormat("HIST_IMPORT: expanded daily buffer from %d to %d ticks, day=%I64d",oldCapacity,newCapacity,day);
+      }
       MqlTick t={};
       t.time=sec;
       t.time_msc=ms;
