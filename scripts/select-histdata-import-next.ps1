@@ -52,7 +52,7 @@ try {
         continue
       }
       if($boundedOneSecondCandidate){
-        Write-Host "Month $ym: provisional one-second correction selected; importer must enforce magnitude and same-day guard."
+        Write-Host "Month ${ym}: provisional one-second correction selected; importer must enforce magnitude and same-day guard."
       }
     }
     break
