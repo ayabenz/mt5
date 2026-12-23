@@ -22,9 +22,9 @@ jobs:
     environment: hfm-demo-testing
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 4
       matrix:
-        month: [202301, 202605]
+        month: [202301, 202302, 202303, 202304, 202305, 202306, 202307, 202308, 202309, 202310, 202311, 202312, 202401, 202402, 202403, 202404, 202405, 202406, 202407, 202408, 202409, 202410, 202411, 202412, 202501, 202502, 202503, 202504, 202505, 202506, 202507, 202508, 202509, 202510, 202511, 202512, 202601, 202602, 202603, 202604, 202605]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -32,7 +32,6 @@ jobs:
       - name: Install rclone
         shell: bash
         run: |
-          sudo apt-get update -qq
           sudo apt-get install -y -qq rclone
       - name: Verify remote monthly ZIP SHA256 and audit every CSV row
         shell: bash
@@ -52,6 +51,14 @@ jobs:
           base="hfm-drive:HistData/XAUUSD/ticks/$year/$MONTH"
           rclone copyto "$base/manifest.json" "$manifest" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
           sha="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$manifest")"
+          prior="$RUNNER_TEMP/histdata-existing-audit.json"
+          if rclone copyto "$base/audit.json" "$prior" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 1 --low-level-retries 1 --log-level CRITICAL 2>/dev/null; then
+            if python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); sys.exit(0 if a.get("month")==sys.argv[2] and a.get("source_sha256")==sys.argv[3] and a.get("status")=="structurally_valid" and a.get("zip_sha256_verified") is True and a.get("rows",0)>0 else 1)' "$prior" "$MONTH" "$sha"; then
+              echo "HistData $MONTH: existing full-row audit already verified; skipping ZIP transfer."
+              echo "### HistData $MONTH: existing validated audit reused" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
           rclone copyto "$base/$sha.zip" "$tmp" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
           mkdir -p audit
           python3 scripts/audit-histdata-month.py --zip "$tmp" --manifest "$manifest" --month "$MONTH" --output "audit/$MONTH.json"
