@@ -1,0 +1,55 @@
+name: Diagnose HistData 2026 tick timestamp reversals
+
+on:
+  push:
+    branches: [ea-ci]
+    paths: ['.github/workflows/histdata-2026-regression-diagnostics.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        month: [202606, 202607, 202608, 202609, 202610, 202611]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Setup rclone
+        shell: bash
+        run: sudo apt-get install -qq -y rclone
+      - name: Inspect exact chronology anomaly magnitudes
+        shell: bash
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          MONTH: ${{ matrix.month }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$RUNNER_TEMP/diagnostic"
+          cfg="$RUNNER_TEMP/diagnostic/rclone.conf"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$cfg"
+          chmod 600 "$cfg"
+          export RCLONE_CONFIG="$cfg"
+          trap 'rm -f "$cfg"' EXIT
+          mkdir -p reports
+          base="hfm-drive:HistData/XAUUSD/ticks/2026/$MONTH"
+          rclone copyto "$base/manifest.json" "$RUNNER_TEMP/diagnostic/manifest.json" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
+          sha="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$RUNNER_TEMP/diagnostic/manifest.json")"
+          rclone copyto "$base/$sha.zip" "$RUNNER_TEMP/diagnostic/original.zip" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
+          python3 scripts/diagnose-histdata-tick-regressions.py --zip "$RUNNER_TEMP/diagnostic/original.zip" --manifest "$RUNNER_TEMP/diagnostic/manifest.json" --month "$MONTH" --output "reports/$MONTH.json"
+      - name: Publish sanitized evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-regression-${{ matrix.month }}
+          path: reports/*.json
+          if-no-files-found: ignore
+          retention-days: 14
