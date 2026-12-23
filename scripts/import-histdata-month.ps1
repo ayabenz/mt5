@@ -2,7 +2,7 @@ param(
   [Parameter(Mandatory=$true)][string]$Month
 )
 $ErrorActionPreference = 'Stop'
-if ($Month -notmatch '^202[3-6](0[1-9]|1[0-2])$' -or $Month -gt '202605') { throw 'Month outside HistData archive Jan 2023 to May 2026' }
+if ($Month -notmatch '^202[3-6](0[1-9]|1[0-2])$' -or $Month -gt '202611') { throw 'Month outside HistData archive Jan 2023 to May 2026' }
 if (-not $env:MT5_HOME) { throw 'MT5_HOME missing' }
 if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'HFM demo secrets missing' }
 if ([string]::IsNullOrWhiteSpace($env:RCLONE_CONFIG_B64)) { throw 'Drive config missing' }
@@ -46,7 +46,7 @@ try {
     throw 'HistData source ZIP SHA256 mismatch'
   }
   # Fixed-EST-to-UTC staging is invalid for three ambiguous clock-overlap months.
-  if ($Month -in @('202310','202410','202510')) {
+  if ($Month -in @('202310','202410','202510','202610')) {
     throw 'October HistData clock-overlap requires source timezone resolution; refusing lossy import'
   }
   & python (Join-Path $workspace 'scripts\prepare-histdata-mt5-utc.py') --zip $sourceZip --manifest $manifestFile --month $Month --output $csvGz --report $utcManifestFile
