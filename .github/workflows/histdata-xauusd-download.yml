@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 35
     environment: hfm-demo-testing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ea-ci
       - uses: actions/setup-python@v5
