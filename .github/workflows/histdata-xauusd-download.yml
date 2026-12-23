@@ -1,0 +1,67 @@
+name: HistData XAUUSD January 2023 tick download and Drive backup
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-xauusd-download.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ea-ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install download dependencies
+        run: python -m pip install --disable-pip-version-check 'requests==2.32.3' 'beautifulsoup4==4.12.3'
+      - name: Fetch free HistData XAUUSD ASCII tick data for January 2023
+        shell: bash
+        run: python scripts/download-histdata-ticks.py --month 202301 --output histdata-download
+      - name: Install rclone
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone
+          rclone version | head -1
+      - name: Upload source ZIP separately from HFM and verify SHA256 readback
+        shell: bash
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${RCLONE_CONFIG_B64}" ]]; then echo 'RCLONE_CONFIG_B64 missing' >&2; exit 1; fi
+          conf="$(mktemp)"
+          verify="$(mktemp)"
+          trap 'rm -f "$conf" "$verify"' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          export RCLONE_CONFIG="$conf"
+          rclone listremotes | grep -Fx 'hfm-drive:'
+          sha="$(python -c 'import json;print(json.load(open("histdata-download/download-result.json"))["sha256"])')"
+          zip="histdata-download/HISTDATA_COM_ASCII_XAUUSD_T202301.zip"
+          remote="hfm-drive:HistData/XAUUSD/ticks/2023/202301/${sha}.zip"
+          rclone copyto "$zip" "$remote" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --immutable --retries 2
+          rclone copyto "$remote" "$verify" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          actual="$(sha256sum "$verify" | cut -d' ' -f1)"
+          test "$actual" = "$sha" || { echo 'Drive SHA256 verification FAILED' >&2; exit 1; }
+          cp histdata-download/download-result.json histdata-download/manifest.json
+          rclone copyto histdata-download/manifest.json 'hfm-drive:HistData/XAUUSD/ticks/2023/202301/manifest.json' --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
+          echo '### HistData January 2023: ZIP backed up and SHA256-verified' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Source kept separate from HFM; full tick coverage not established.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish metadata report only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-xauusd-202301-download-status
+          path: histdata-download/download-result.json
+          if-no-files-found: ignore
+          retention-days: 14
