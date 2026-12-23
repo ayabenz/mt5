@@ -63,6 +63,7 @@ jobs:
           $dest >> $env:GITHUB_PATH
           & $bin version
           if($LASTEXITCODE -ne 0){throw 'rclone executable failed'}
+      # First execution may have no checkpoint; no-cache is a valid starting condition.
       - name: Restore only HFM Demo4 XAUUSD native tick month files
         shell: pwsh
         env:
