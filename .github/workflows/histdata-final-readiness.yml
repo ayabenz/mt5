@@ -1,0 +1,59 @@
+name: HistData XAUUSD final snapshot and 47-month coverage audit
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-final-readiness.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Install rclone
+        shell: bash
+        run: sudo apt-get install -y -qq rclone
+      - name: Fetch source manifests and audit records without transferring large ZIP archives
+        shell: bash
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$RCLONE_CONFIG_B64" || { echo 'Missing Drive credentials' >&2; exit 1; }
+          conf="$RUNNER_TEMP/rclone-coverage.conf"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          chmod 600 "$conf"
+          export RCLONE_CONFIG="$conf"
+          trap 'rm -f "$conf"' EXIT
+          mkdir -p metadata/ticks reports
+          root='1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
+          base='hfm-drive:HistData/XAUUSD'
+          rclone copyto "$base/mt5-native-state/state.json" metadata/state.json --drive-root-folder-id "$root" --retries 2
+          rclone copy "$base/ticks" metadata/ticks --drive-root-folder-id "$root" --include '**/manifest.json' --include '**/audit.json' --retries 2
+          python3 scripts/report-histdata-readiness.py --input metadata --output reports/histdata-47-month-readiness.json
+          rclone copyto reports/histdata-47-month-readiness.json "$base/validation-reports/import-coverage-2023-2026.json" --drive-root-folder-id "$root" --retries 2
+          echo '### HistData 47-month import inventory and readiness analysis' >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          r=json.load(open('reports/histdata-47-month-readiness.json'))
+          print(f'Imported native months: {r["native_imported_months"]}/{r["source_months"]}')
+          print(f'Unresolved months: {", ".join(r["missing_or_quarantined_months"])}')
+          print('November 2026 is incomplete through Nov 13; do not claim a fully representative 47-month backtest.')
+          PY
+      - name: Publish metadata report (no raw ticks or OAuth secrets)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-mt5-native-final-coverage-audit
+          path: reports/*.json
+          if-no-files-found: ignore
+          retention-days: 30
