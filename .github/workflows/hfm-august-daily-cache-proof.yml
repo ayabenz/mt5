@@ -1,0 +1,145 @@
+name: HFM August daily tick incremental cache proof
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/hfm-august-daily-cache-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hfm-demo4-persistent-tick-cache
+  cancel-in-progress: false
+
+jobs:
+  acquire-august-day:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Validate PowerShell syntax before running terminal
+        shell: pwsh
+        run: |
+          foreach($file in @('diagnostics/hfm-one-month-cache-proof.ps1','diagnostics/run-hfm-one-day-aug-tick-probe.ps1')){
+            $tokens=$null; $errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file),[ref]$tokens,[ref]$errors) | Out-Null
+            if(@($errors).Count -gt 0){$errors|ForEach-Object{Write-Host $_.ToString()};throw "Invalid PowerShell: $file"}
+          }
+      - name: Install signed HFM demo terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore existing portable rclone binary
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Check rclone
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $exe)){throw 'Expected existing portable rclone cache'}
+          (Split-Path $exe -Parent) >> $env:GITHUB_PATH
+          & $exe version
+          if($LASTEXITCODE -ne 0){throw 'rclone failed'}
+      - name: Restore verified September 2026 cache before MT5 starts
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./diagnostics/hfm-one-month-cache-proof.ps1 -Mode restore -Month 202609
+      - name: Probe exactly August 18 2026 with max 3-minute timer
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-hfm-one-day-aug-tick-probe.ps1
+      - name: Require positive ticks before uploading an August cache
+        shell: pwsh
+        run: |
+          $r=Get-Content output/hfm-one-day-20260818.json -Raw | ConvertFrom-Json
+          if($r.day -ne '2026-08-18' -or $r.positive_probe_count -lt 1){throw 'No verified August tick response; refuse cache upload'}
+      - name: Save ONLY 202608.tkc with strict 80 MiB ceiling and SHA256 readback
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./diagnostics/hfm-one-month-cache-proof.ps1 -Mode save -Month 202608
+      - name: Publish small August daily result, no raw ticks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-aug18-acquisition-result
+          path: output/hfm-one-day-20260818.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  verify-august-on-fresh-runner:
+    needs: acquire-august-day
+    runs-on: windows-latest
+    timeout-minutes: 18
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Install signed HFM demo terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore portable rclone
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Check rclone
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $exe)){throw 'Expected existing portable rclone cache'}
+          (Split-Path $exe -Parent) >> $env:GITHUB_PATH
+          & $exe version
+          if($LASTEXITCODE -ne 0){throw 'rclone failed'}
+      - name: Restore September and August cache with individual checksums
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          ./diagnostics/hfm-one-month-cache-proof.ps1 -Mode restore -Month 202609
+          if($LASTEXITCODE -ne 0){throw 'Sep restore failed'}
+        # RCLONE_CONFIG_B64 must be replenished for second invocation: restore helper clears it.
+      - name: Restore August explicitly
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./diagnostics/hfm-one-month-cache-proof.ps1 -Mode restore -Month 202608
+      - name: Confirm both restored month files before opening MT5
+        shell: pwsh
+        run: |
+          $dir=Join-Path $env:MT5_HOME 'bases/HFMarketsGlobal-Demo4/ticks/XAUUSD'
+          foreach($ym in @('202608','202609')){
+            if(-not (Test-Path (Join-Path $dir "$ym.tkc"))){throw "Cache month $ym not present"}
+          }
+          Write-Host 'HFM_TWO_MONTH_RESTORE verified 202608.tkc and 202609.tkc on fresh runner'
+      - name: Reprobe August 18 without any bulk downloads
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-hfm-one-day-aug-tick-probe.ps1
+      - name: Verify positive tick count after restore
+        shell: pwsh
+        run: |
+          $r=Get-Content output/hfm-one-day-20260818.json -Raw | ConvertFrom-Json
+          if($r.day -ne '2026-08-18' -or $r.positive_probe_count -lt 1){throw 'Restored August date did not return ticks'}
+          Write-Host "HFM_AUGUST_RESUME_PROOF_PASS positive_probes=$($r.positive_probe_count)"
+      - name: Upload small JSON proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-aug18-independent-restore-result
+          path: output/hfm-one-day-20260818.json
+          if-no-files-found: ignore
+          retention-days: 14
