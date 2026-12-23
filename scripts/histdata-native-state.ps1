@@ -60,7 +60,7 @@ try {
     $global:LASTEXITCODE=0
     return
   }
-  if($Month -notmatch '^202[3-6](0[1-9]|1[0-2])$' -or $Month -gt '202605') { throw 'Invalid snapshot month' }
+  if($Month -notmatch '^202[3-6](0[1-9]|1[0-2])$' -or $Month -gt '202611') { throw 'Invalid snapshot month' }
   if(-not (Test-Path -LiteralPath $custom -PathType Container)){ throw 'No MT5 Custom history exists to snapshot' }
   if(@(Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $env:MT5_HOME 'terminal64.exe') }).Count -gt 0) {
     throw 'Cannot snapshot while MT5 terminal is running'
@@ -93,10 +93,10 @@ try {
     imported_months=$all
     updated_utc=[datetime]::UtcNow.ToString('o')
     provider='HistData.com'
-    timezone_assumption='Fixed EST UTC-05; October months deliberately excluded pending resolution'
+    timezone_assumption='Fixed EST UTC-05; October clock-overlap months deliberately excluded pending resolution'
     HFM_equivalent=$false
     mt5_import_readback_per_month_verified=$true
-    complete_all_41_months=$false
+    complete_all_47_months=$false
   }
   $result | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifest -Encoding utf8
   & rclone copyto $manifest $remoteMeta --drive-root-folder-id $driveId --retries 2
