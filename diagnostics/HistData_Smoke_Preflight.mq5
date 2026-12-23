@@ -44,4 +44,8 @@ void OnStart()
        (long)SymbolInfoInteger(symbol,SYMBOL_SPREAD),(long)SymbolInfoInteger(symbol,SYMBOL_TRADE_MODE),registrationError,originSelected,created);
   FileClose(f);
   PrintFormat("HIST_SMOKE_PREFLIGHT: custom=%d selected=%d ticks=%d err=%d",(int)isCustom,(int)selected,n,err);
+  // Graceful shutdown persists custom-symbol registration and its metadata.
+  // File is already closed. This is an isolated non-trading CI session.
+  TerminalClose(0);
+  return;
 }
