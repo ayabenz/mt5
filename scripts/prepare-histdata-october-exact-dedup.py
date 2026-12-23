@@ -101,7 +101,7 @@ def convert(archive,manifest,month,output,report):
     if kept_rows+count_replayed!=source_rows:
         raise ValueError("Internal source vs retained tick count mismatch")
     result={
-        "month":month,"symbol":"XAUUSD_HISTDATA",
+        "month":month,"source_month":month,"ticks":kept_rows,"symbol":"XAUUSD_HISTDATA",
         "status":"verified_exact_duplicate_hour_removed_not_imported",
         "source_zip_sha256":m["sha256"],
         "source_tick_rows":source_rows,
@@ -114,6 +114,9 @@ def convert(archive,manifest,month,output,report):
         "source_order_of_retained_ticks_preserved":True,
         "retained_bid_ask_volume_unchanged":True,
         "original_zip_modified":False,
+        "timestamp_correction_mode":"exact_duplicate_hour_removed",
+        "timestamp_corrected_rows":0,
+        "maximum_timestamp_adjustment_ms":0,
         "output_sha256":sha256(output),
         "output_bytes":output.stat().st_size,
         "first_utc":first_utc,"last_utc":last_utc,
