@@ -60,7 +60,7 @@ jobs:
       - name: Compile unchanged XAUUSD Scalper EA on same runner
         shell: pwsh
         run: ./scripts/compile.ps1
-      # Clean terminal needs custom symbol registration before recognizing restored native tick files.
+      # Clean terminal registers missing HistData custom symbol, then verifies original snapshot tick day.
       - name: Verify March 2025 custom ticks then execute M5 technical-only seven-day smoke
         shell: pwsh
         env:
