@@ -1,0 +1,111 @@
+name: HistData XAUUSD Jun-Nov 2026 parallel download and full audit
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-2026-jun-nov.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: histdata-2026-jun-nov-acquire-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  monthly:
+    name: Acquire and audit ${{ matrix.month }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        month: [202606, 202607, 202608, 202609, 202610, 202611]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare dependencies
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check 'requests==2.32.3' 'beautifulsoup4==4.12.3'
+          sudo apt-get install -y -qq rclone
+
+      - name: Download or reuse original HistData ZIP; audit every tick
+        shell: bash
+        env:
+          MONTH: ${{ matrix.month }}
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$RCLONE_CONFIG_B64" || { echo 'Missing rclone Drive secret' >&2; exit 1; }
+          install -d -m 700 "$RUNNER_TEMP/histdata"
+          conf="$RUNNER_TEMP/histdata/rclone.conf"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          chmod 600 "$conf"
+          export RCLONE_CONFIG="$conf"
+          trap 'rm -f "$conf"' EXIT
+          mkdir -p data reports
+          year="${MONTH:0:4}"
+          base="hfm-drive:HistData/XAUUSD/ticks/$year/$MONTH"
+          source_zip="data/HISTDATA_COM_ASCII_XAUUSD_T$MONTH.zip"
+          source_manifest="data/download-result.json"
+
+          # On re-runs, reuse an existing archive only after checking its SHA256.
+          if rclone copyto "$base/manifest.json" "$source_manifest" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 1 --low-level-retries 1 --log-level CRITICAL 2>/dev/null; then
+            sha="$(python3 -c 'import json,os,re; d=json.load(open("data/download-result.json")); assert d.get("month")==os.environ["MONTH"] and re.fullmatch("[0-9a-f]{64}",d.get("sha256","")); print(d["sha256"])')"
+            rclone copyto "$base/$sha.zip" "$source_zip" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+            test "$(sha256sum "$source_zip" | cut -d' ' -f1)" = "$sha" || { echo 'Existing source ZIP checksum mismatch' >&2; exit 1; }
+            echo "Reused existing SHA256-verified source month $MONTH"
+          else
+            python3 scripts/download-histdata-ticks.py --month "$MONTH" --output data
+            sha="$(python3 -c 'import json; print(json.load(open("data/download-result.json"))["sha256"])')"
+          fi
+
+          python3 scripts/audit-histdata-month.py --zip "$source_zip" --manifest "$source_manifest" --month "$MONTH" --output "reports/$MONTH-audit.json"
+          python3 - <<'PY'
+          import json,os
+          report=json.load(open(f'reports/{os.environ["MONTH"]}-audit.json'))
+          assert report["status"]=="structurally_valid", "Non-monotonic timestamp or invalid tick: import prohibited"
+          assert report["rows"]>0 and report["rows_invalid"]==0 and report["timestamp_regressions"]==0
+          assert report["zip_sha256_verified"] is True
+          PY
+
+          # Upload immutable source and read it back prior to publishing completion marker.
+          verification="$RUNNER_TEMP/histdata/readback-$MONTH.zip"
+          rclone copyto "$source_zip" "$base/$sha.zip" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --immutable --retries 2
+          rclone copyto "$base/$sha.zip" "$verification" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          test "$(sha256sum "$verification" | cut -d' ' -f1)" = "$sha" || { echo 'Google Drive ZIP checksum readback mismatch' >&2; exit 1; }
+          rclone copyto "$source_manifest" "$base/manifest.json" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          rclone copyto "reports/$MONTH-audit.json" "$base/audit.json" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          echo "### HistData $MONTH: verified full-row audit + Drive archive" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish monthly audit metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-2026-${{ matrix.month }}-audit
+          path: reports/*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  start-native-import:
+    needs: monthly
+    if: success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Continue checkpointed MT5 import after all six full audits
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run histdata-mt5-import.yml --repo "$GITHUB_REPOSITORY" --ref ea-ci
+          echo 'All 6 months passed full-row audit and Drive backup; native MT5 sequential checkpointed import dispatched.' >> "$GITHUB_STEP_SUMMARY"
