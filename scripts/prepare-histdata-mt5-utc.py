@@ -26,13 +26,18 @@ def sha256(path):
     return h.hexdigest()
 
 
-def convert(archive, manifest_file, month, output, report, october_overlap=False):
+def convert(archive, manifest_file, month, output, report, october_overlap=False, clamp_one_second=False):
     if not re.fullmatch(r"202[3-6](0[1-9]|1[0-2])", month):
         raise ValueError("Invalid month")
     m = json.loads(manifest_file.read_text("utf-8"))
     if m.get("month") != month or sha256(archive) != m.get("sha256"):
         raise ValueError("Source monthly ZIP does not match original SHA256 manifest")
     octobers = {"202310", "202410", "202510"}
+    bounded_months = {"202606", "202607", "202608", "202609", "202610", "202611"}
+    if clamp_one_second and month not in bounded_months:
+        raise ValueError("1-second source correction allowed only Jun-Nov 2026")
+    if clamp_one_second and october_overlap:
+        raise ValueError("Overlapping correction modes prohibited")
     if october_overlap and month not in octobers:
         raise ValueError("Overlap normalization enabled only for 202310, 202410 and 202510")
     if month in octobers and not october_overlap:
@@ -40,6 +45,9 @@ def convert(archive, manifest_file, month, output, report, october_overlap=False
     output.parent.mkdir(parents=True, exist_ok=True)
     count = 0
     rollbacks = []
+    corrected_timestamps = 0
+    maximum_correction_ms = 0
+    raw_adjacent_regressions = 0
     source_previous = None
     current_offset_hours = 4 if october_overlap else 5
     previous = None
@@ -74,18 +82,30 @@ def convert(archive, manifest_file, month, output, report, october_overlap=False
                         and naive.hour == 19 and naive.minute == 0
                         and 3500 <= rollback <= 3600
                     )
-                    if not expected:
-                        raise ValueError(f"Unexpected timestamp rollback at row {count+1}")
-                    rollbacks.append({
-                        "row": count + 1,
-                        "before": source_previous.isoformat(timespec="milliseconds"),
-                        "after": naive.isoformat(timespec="milliseconds"),
-                        "backward_seconds": rollback,
-                        "offset_before_hours": current_offset_hours,
-                        "offset_after_hours": 5,
-                    })
-                    current_offset_hours = 5
+                    if clamp_one_second:
+                        if rollback > 1.0 or naive.date() != source_previous.date():
+                            raise ValueError(f"Unsafe source rollback beyond 1s or crossing day, row={count+1}")
+                        raw_adjacent_regressions += 1
+                    else:
+                        if not expected:
+                            raise ValueError(f"Unexpected timestamp rollback at row {count+1}")
+                        rollbacks.append({
+                            "row": count + 1,
+                            "before": source_previous.isoformat(timespec="milliseconds"),
+                            "after": naive.isoformat(timespec="milliseconds"),
+                            "backward_seconds": rollback,
+                            "offset_before_hours": current_offset_hours,
+                            "offset_after_hours": 5,
+                        })
+                        current_offset_hours = 5
                 utc = naive + dt.timedelta(hours=current_offset_hours)
+                if clamp_one_second and previous is not None and utc < previous:
+                    correction_ms = round((previous - utc).total_seconds() * 1000)
+                    if correction_ms > 1000 or utc.date() != previous.date():
+                        raise ValueError(f"UTC monotonic correction exceeds 1s/same-day limit, row={count+1}")
+                    maximum_correction_ms = max(maximum_correction_ms, correction_ms)
+                    corrected_timestamps += 1
+                    utc = previous
                 if previous is not None and utc < previous:
                     raise ValueError(
                         f"Ambiguous/regressing source timestamps at row {count+1}; "
@@ -114,6 +134,13 @@ def convert(archive, manifest_file, month, output, report, october_overlap=False
             if october_overlap else "fixed EST UTC-05:00 according to HistData documentation"
         ),
         "offset_hours_to_utc": "4-before/5-after" if october_overlap else 5,
+        "timestamp_correction_mode": "bounded_1s_monotonic_clamp" if clamp_one_second else "none",
+        "timestamp_corrected_rows": corrected_timestamps,
+        "maximum_timestamp_adjustment_ms": maximum_correction_ms,
+        "raw_adjacent_regressions": raw_adjacent_regressions,
+        "source_order_preserved": True,
+        "source_prices_modified": False,
+        "timing_precision_warning": "Up to 1000ms source timestamps adjusted; not raw-tick timing fidelity" if clamp_one_second else None,
         "observed_clock_rollbacks": rollbacks,
         "time_mapping_confidence": "provisional_not_broker_verified" if october_overlap else "provider_documented",
         "requires_cross_month_boundary_review": october_overlap,
@@ -142,7 +169,8 @@ if __name__ == "__main__":
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--month", default="202301")
     parser.add_argument("--october-overlap", action="store_true")
+    parser.add_argument("--allow-bounded-one-second-regressions", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     a = parser.parse_args()
-    convert(a.zip, a.manifest, a.month, a.output, a.report, a.october_overlap)
+    convert(a.zip, a.manifest, a.month, a.output, a.report, a.october_overlap, a.allow_bounded_one_second_regressions)
