@@ -1,0 +1,68 @@
+name: HistData XAUUSD full tick integrity audit
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-xauusd-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: histdata-xauusd-audit-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Audit HistData ${{ matrix.month }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        month: [202301, 202605]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Install rclone
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone
+      - name: Verify remote monthly ZIP SHA256 and audit every CSV row
+        shell: bash
+        env:
+          MONTH: ${{ matrix.month }}
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$RCLONE_CONFIG_B64" || { echo "Drive secret absent" >&2; exit 1; }
+          cfg="$RUNNER_TEMP/rclone-histdata-audit.conf"
+          tmp="$RUNNER_TEMP/histdata-$MONTH.zip"
+          manifest="$RUNNER_TEMP/histdata-$MONTH-manifest.json"
+          trap 'rm -f "$cfg" "$tmp" "$manifest"' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$cfg"
+          export RCLONE_CONFIG="$cfg"
+          year="${MONTH:0:4}"
+          base="hfm-drive:HistData/XAUUSD/ticks/$year/$MONTH"
+          rclone copyto "$base/manifest.json" "$manifest" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          sha="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$manifest")"
+          rclone copyto "$base/$sha.zip" "$tmp" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          mkdir -p audit
+          python3 scripts/audit-histdata-month.py --zip "$tmp" --manifest "$manifest" --month "$MONTH" --output "audit/$MONTH.json"
+          rclone copyto "audit/$MONTH.json" "$base/audit.json" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          echo "### HistData $MONTH full row audit completed" >> "$GITHUB_STEP_SUMMARY"
+          echo 'See audit.json in the separate HistData month folder; still not proof of full market coverage.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish safe row-audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-audit-${{ matrix.month }}
+          path: audit/*.json
+          if-no-files-found: ignore
+          retention-days: 14
