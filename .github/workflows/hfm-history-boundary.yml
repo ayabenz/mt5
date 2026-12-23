@@ -5,6 +5,8 @@ on:
     branches: [ea-ci]
     paths:
       - '.github/workflows/hfm-history-boundary.yml'
+      - 'src/HFM_History_Boundary_Diagnostic.mq5'
+      - 'scripts/diagnose-hfm-history-boundary.ps1'
   workflow_dispatch:
 
 permissions:
