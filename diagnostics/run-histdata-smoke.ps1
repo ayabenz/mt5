@@ -111,6 +111,50 @@ Visual=0
     Start-Sleep -Seconds 10
     $testerProcess.Refresh()
   }
+  # Diagnostics contain counts and fixed category names only. Never upload raw
+  # terminal logs or tester HTML containing broker/account details.
+  $candidates=@()
+  foreach($folder in @($homePath,(Join-Path $homePath 'Tester'))){
+    if(Test-Path $folder){
+      $candidates+=@(Get-ChildItem -LiteralPath $folder -File -ErrorAction SilentlyContinue |
+                      Where-Object {$_.Extension -in @('.htm','.html')})
+    }
+  }
+  $testerLogs=@()
+  foreach($folder in @((Join-Path $homePath 'logs'),(Join-Path $homePath 'Tester\logs'))){
+    if(Test-Path $folder){$testerLogs+=@(Get-ChildItem $folder -File -ErrorAction SilentlyContinue |
+          Where-Object {$_.Extension -in @('.log','.txt')}|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 2)}
+  }
+  $categories=[ordered]@{
+    missing_history=0
+    unknown_custom_symbol=0
+    tester_expert_load_failure=0
+    initialization_failure=0
+    insufficient_margin_or_currency=0
+    invalid_test_date=0
+    tester_start_or_exit=0
+  }
+  $patterns=[ordered]@{
+    missing_history='(?i)no history|history.*(missing|unavailable|not found|not synchronized)|ticks.*not found'
+    unknown_custom_symbol='(?i)unknown symbol|symbol.*(not found|not exist|unavailable)'
+    tester_expert_load_failure='(?i)expert.*(cannot load|not found|failed to load)|cannot load.*expert'
+    initialization_failure='(?i)initialization failed|init failed|INIT_FAILED'
+    insufficient_margin_or_currency='(?i)conversion rate|insufficient funds|not enough money|currency.*(not found|unavailable)'
+    invalid_test_date='(?i)invalid.*date|start.*date|end.*date'
+    tester_start_or_exit='(?i)tester.*(start|stop|finish)|testing.*(start|stop|finish)'
+  }
+  foreach($file in $testerLogs){
+    try{
+      $tail=@(Get-Content $file.FullName -Tail 1000 -ErrorAction Stop)
+      foreach($line in $tail){
+        foreach($category in $patterns.Keys){if($line -match $patterns[$category]){$categories[$category]++}}
+      }
+    }catch{}
+  }
+  $testerExit=$testerProcess.ExitCode
+  Write-Host "HISTDATA_TESTER_DIAGNOSTICS exit_code=$testerExit report_candidates=$($candidates.Count) logs=$($testerLogs.Count)"
+  foreach($category in $categories.Keys){Write-Host "HISTDATA_TESTER_DIAGNOSTICS category=$category count=$($categories[$category])"}
+  & (Join-Path $env:GITHUB_WORKSPACE 'scripts/mt5-diagnostics.ps1') -TerminalHome $homePath
   $hasReport=(Test-Path $reportHtml -PathType Leaf) -and ((Get-Item $reportHtml).Length -ge 1000)
   if($hasReport){
     & (Join-Path $env:GITHUB_WORKSPACE 'scripts/parse-tester-report.ps1') -ReportPath $reportHtml -Stage 'histdata-smoke' -Symbol 'XAUUSD_HISTDATA' -OutPath (Join-Path $env:GITHUB_WORKSPACE 'output\histdata-smoke-metrics.json')
@@ -128,6 +172,9 @@ Visual=0
     risk_percent=1
     reward_risk=2
     tester_report_present=$hasReport
+    tester_process_exit_code=$testerExit
+    safe_diagnostic_categories=$categories
+    potential_html_reports_found=$candidates.Count
     metrics_present=(Test-Path (Join-Path $env:GITHUB_WORKSPACE 'output\histdata-smoke-metrics.json'))
     actual_profitability_validated=$false
     hfm_history_used_as_tick_source=$false
