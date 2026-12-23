@@ -20,7 +20,7 @@ int OnInit()
  g_symbol=InpSymbol;
  bool selected=SymbolSelect(g_symbol,true);
  g_oldest=InpOldest;
- MqlDateTime t; TimeToStruct(TimeCurrent(),t);
+ MqlDateTime t; TimeToStruct(TimeLocal(),t);
  t.hour=0;t.min=0;t.sec=0;
  g_cursor=StructToTime(t)-86400;
  if(g_cursor<=g_oldest)g_cursor=g_oldest+86400;
