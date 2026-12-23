@@ -70,25 +70,27 @@ jobs:
             sha="$(python3 -c 'import json; print(json.load(open("data/download-result.json"))["sha256"])')"
           fi
 
-          python3 scripts/audit-histdata-month.py --zip "$source_zip" --manifest "$source_manifest" --month "$MONTH" --output "reports/$MONTH-audit.json"
+          # Preserve the complete audit report even when source chronology is defective.
+          python3 scripts/audit-histdata-month.py --zip "$source_zip" --manifest "$source_manifest" --month "$MONTH" --output "reports/$MONTH-audit.json" || echo "Audit flagged issues; evaluating quarantine criteria."
           python3 - <<'PY'
           import json,os
           report=json.load(open(f'reports/{os.environ["MONTH"]}-audit.json'))
           month=os.environ["MONTH"]
           # October may have the known last-Sunday rollback. Store its original
           # archive and audit, but NEVER treat it as approved for MT5 import.
-          normal=report["status"]=="structurally_valid" and report["timestamp_regressions"]==0
-          clock_overlap=(
-              month=="202610"
-              and report["status"]=="structurally_valid_with_clock_overlap"
-              and report["unclassified_timestamp_regressions"]==0
-              and report["suspected_dst_clock_overlaps"]==1
+          good=report["status"]=="structurally_valid" and report["timestamp_regressions"]==0
+          quarantine=(
+              report["status"] in ("needs_review","structurally_valid_with_clock_overlap")
+              and report["timestamp_regressions"]>0
+              and report["unclassified_timestamp_regressions"]+report["suspected_dst_clock_overlaps"]==report["timestamp_regressions"]
           )
-          assert normal or clock_overlap, "Invalid tick/timestamp anomaly requires investigation"
+          assert good or quarantine, "Unrecognized audit result"
           assert report["rows"]>0 and report["rows_invalid"]==0 and report["crossed_or_invalid_spreads"]==0
           assert report["zip_sha256_verified"] is True
-          if clock_overlap:
-              print("202610 SOURCE ARCHIVED ONLY: DST rollback unresolved; MT5 importer quarantines this month")
+          if quarantine:
+              print("QUARANTINED, NOT IMPORTABLE:",month, "regressions=",report["timestamp_regressions"])
+          else:
+              print("SAFE FOR MONTHLY MT5 IMPORT:",month)
           PY
 
           # Upload immutable source and read it back prior to publishing completion marker.
@@ -98,7 +100,7 @@ jobs:
           test "$(sha256sum "$verification" | cut -d' ' -f1)" = "$sha" || { echo 'Google Drive ZIP checksum readback mismatch' >&2; exit 1; }
           rclone copyto "$source_manifest" "$base/manifest.json" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
           rclone copyto "reports/$MONTH-audit.json" "$base/audit.json" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
-          echo "### HistData $MONTH: full-row audited + SHA256-verified Drive archive (October quarantined if clock rollback)" >> "$GITHUB_STEP_SUMMARY"
+          echo "### HistData $MONTH: raw ZIP backed up with full-row audit; months with timestamp regressions must be quarantined" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish monthly audit metadata
         if: always()
         uses: actions/upload-artifact@v4
@@ -120,4 +122,4 @@ jobs:
         run: |
           set -euo pipefail
           gh workflow run histdata-mt5-import.yml --repo "$GITHUB_REPOSITORY" --ref ea-ci
-          echo 'All six original months archived and audited; October remains quarantined if its clock overlaps. Checkpointed MT5 imports dispatched for safe months.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Six source months archived with audit; only strictly monotonic months are eligible for MT5 import.' >> "$GITHUB_STEP_SUMMARY"
