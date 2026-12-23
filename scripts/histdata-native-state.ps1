@@ -1,0 +1,106 @@
+param(
+  [Parameter(Mandatory=$true)][ValidateSet('restore','snapshot')][string]$Mode,
+  [string]$Month = ''
+)
+$ErrorActionPreference='Stop'
+if (-not $env:MT5_HOME) { throw 'MT5_HOME is missing' }
+if (-not $env:RCLONE_CONFIG_B64) { throw 'RCLONE_CONFIG_B64 is missing' }
+$driveId='1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
+$remote='hfm-drive:HistData/XAUUSD/mt5-native-state'
+$root=Join-Path $env:MT5_HOME 'bases'
+$custom=Join-Path $root 'Custom'
+$work=Join-Path $env:RUNNER_TEMP 'histdata-state'
+New-Item -ItemType Directory -Force -Path $work | Out-Null
+$cfg=Join-Path $work 'rclone.conf'
+$metaFile=Join-Path $work 'state.json'
+$manifest=Join-Path $work 'next-state.json'
+$remoteMeta="$remote/state.json"
+$remoteZipA="$remote/state-slot-a.zip"
+$remoteZipB="$remote/state-slot-b.zip"
+$zip=Join-Path $work 'custom-state.zip'
+$check=Join-Path $work 'verified-download.zip'
+try {
+  [IO.File]::WriteAllBytes($cfg,[Convert]::FromBase64String($env:RCLONE_CONFIG_B64))
+  $env:RCLONE_CONFIG=$cfg
+  $existing=$false
+  & rclone copyto $remoteMeta $metaFile --drive-root-folder-id $driveId --retries 1 --low-level-retries 1 --log-level CRITICAL 2>$null
+  if($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $metaFile)) { $existing=$true }
+  $previous=$null
+  if($existing) {
+    $previous=Get-Content -LiteralPath $metaFile -Raw | ConvertFrom-Json
+    if($previous.symbol -ne 'XAUUSD_HISTDATA' -or $previous.snapshot_sha256 -notmatch '^[a-f0-9]{64}$' -or
+       $previous.slot -notin @('a','b') -or $previous.last_month -notmatch '^202[3-6](0[1-9]|1[0-2])$') {
+      throw 'Native custom history state.json malformed; refusing unsafe restore'
+    }
+  }
+  if($Mode -eq 'restore') {
+    if($existing) {
+      $slot=if($previous.slot -eq 'a'){$remoteZipA}else{$remoteZipB}
+      & rclone copyto $slot $zip --drive-root-folder-id $driveId --retries 2
+      if($LASTEXITCODE -ne 0){ throw 'Native custom history snapshot missing' }
+      $sha=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+      if($sha -cne $previous.snapshot_sha256){ throw 'Native custom history snapshot SHA256 mismatch' }
+      if(Test-Path -LiteralPath $custom){ throw 'Custom history directory unexpectedly present; refuse merging unknown local state' }
+      Expand-Archive -LiteralPath $zip -DestinationPath $root -Force
+      if(-not (Test-Path -LiteralPath $custom -PathType Container)){ throw 'Custom history archive did not restore a Custom directory' }
+      Write-Host "Restored verified MT5 Custom history, checkpoint=$($previous.last_month); imported_months=$(@($previous.imported_months).Count)"
+      "HISTDATA_LAST_MONTH=$($previous.last_month)" >> $env:GITHUB_ENV
+    } else {
+      Write-Host 'No previous native state checkpoint: starting a fresh MT5 Custom symbol import.'
+      'HISTDATA_LAST_MONTH=' >> $env:GITHUB_ENV
+    }
+    return
+  }
+  if($Month -notmatch '^202[3-6](0[1-9]|1[0-2])$' -or $Month -gt '202605') { throw 'Invalid snapshot month' }
+  if(-not (Test-Path -LiteralPath $custom -PathType Container)){ throw 'No MT5 Custom history exists to snapshot' }
+  if(@(Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $env:MT5_HOME 'terminal64.exe') }).Count -gt 0) {
+    throw 'Cannot snapshot while MT5 terminal is running'
+  }
+  if($existing -and $Month -le $previous.last_month){throw 'Refusing to overwrite or regress existing state checkpoint'}
+  # A/B slots: the currently referenced snapshot is never touched before the new one verifies.
+  $slotName=if($existing -and $previous.slot -eq 'a'){'b'}else{'a'}
+  $target=if($slotName -eq 'a'){$remoteZipA}else{$remoteZipB}
+  Compress-Archive -LiteralPath $custom -DestinationPath $zip -CompressionLevel Optimal -Force
+  if(-not (Test-Path -LiteralPath $zip)){throw 'Failed to create portable native history snapshot'}
+  $hash=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+  if((Get-Item -LiteralPath $zip).Length -gt 8GB){throw 'Native snapshot exceeds 8 GiB safety limit'}
+  & rclone copyto $zip $target --drive-root-folder-id $driveId --retries 2
+  if($LASTEXITCODE -ne 0){throw 'Native snapshot upload failed'}
+  & rclone copyto $target $check --drive-root-folder-id $driveId --retries 2
+  if($LASTEXITCODE -ne 0){throw 'Native snapshot readback failed'}
+  if((Get-FileHash -LiteralPath $check -Algorithm SHA256).Hash.ToLowerInvariant() -cne $hash){
+    throw 'Native snapshot readback SHA256 mismatch'
+  }
+  $all=@()
+  if($existing){$all=@($previous.imported_months)}
+  $all+= $Month
+  $result= [ordered]@{
+    schema_version=1
+    symbol='XAUUSD_HISTDATA'
+    slot=$slotName
+    snapshot_sha256=$hash
+    snapshot_bytes=[long](Get-Item -LiteralPath $zip).Length
+    last_month=$Month
+    imported_months=$all
+    updated_utc=[datetime]::UtcNow.ToString('o')
+    provider='HistData.com'
+    timezone_assumption='Fixed EST UTC-05; October months deliberately excluded pending resolution'
+    HFM_equivalent=$false
+    mt5_import_readback_per_month_verified=$true
+    complete_all_41_months=$false
+  }
+  $result | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifest -Encoding utf8
+  & rclone copyto $manifest $remoteMeta --drive-root-folder-id $driveId --retries 2
+  if($LASTEXITCODE -ne 0){throw 'Native state manifest upload failed'}
+  $checkManifest=Join-Path $work 'manifest-readback.json'
+  & rclone copyto $remoteMeta $checkManifest --drive-root-folder-id $driveId --retries 2
+  if($LASTEXITCODE -ne 0){throw 'Native state manifest readback failed'}
+  if((Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash -cne
+     (Get-FileHash -LiteralPath $checkManifest -Algorithm SHA256).Hash) {
+    throw 'Native state manifest SHA256 readback failed'
+  }
+  Write-Host "Durable native MT5 Custom history snapshot verified, last_month=$Month imported_months=$($all.Count), slot=$slotName"
+} finally {
+  Remove-Item -LiteralPath $cfg,$zip,$check -Force -ErrorAction SilentlyContinue
+  Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64 -ErrorAction SilentlyContinue
+}
