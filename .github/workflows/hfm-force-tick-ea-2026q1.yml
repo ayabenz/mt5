@@ -1,0 +1,45 @@
+name: HFM Demo ForceTickSyncEA AlgoTrading ON Jan-Mar 2026
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/hfm-force-tick-ea-2026q1.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  force-tick-ea:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Validate runner script PowerShell syntax
+        shell: pwsh
+        run: |
+          $tokens=$null
+          $errors=$null
+          [Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'diagnostics/run-hfm-force-tick-ea.ps1'),[ref]$tokens,[ref]$errors) | Out-Null
+          if(@($errors).Count -gt 0){$errors | ForEach-Object {Write-Host $_.ToString()};throw 'Invalid PowerShell runner'}
+      - name: Install signed HFM MetaTrader 5 demo terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Compile ForceTickSyncEA under MQL5 Experts and run with Algo Trading ON
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-hfm-force-tick-ea.ps1
+      - name: Publish safe HFM tick availability and algo permission results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-forcetick-ea-2026q1-results
+          path: output/hfm-force-tick-ea-2026q1.json
+          if-no-files-found: ignore
+          retention-days: 14
