@@ -49,6 +49,7 @@ try {
       Write-Host 'No previous native state checkpoint: starting a fresh MT5 Custom symbol import.'
       'HISTDATA_LAST_MONTH=' >> $env:GITHUB_ENV
     }
+    $global:LASTEXITCODE=0
     return
   }
   if($Month -notmatch '^202[3-6](0[1-9]|1[0-2])$' -or $Month -gt '202605') { throw 'Invalid snapshot month' }
