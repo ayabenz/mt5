@@ -1,0 +1,67 @@
+name: HFM May-Nov 2026 daily tick audit summary
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/hfm-tick-coverage-summary.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  summarize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Retrieve verified daily audit JSON artifacts (no tick archives)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          for month in 202605 202606 202607 202608 202609 202610 202611; do
+            gh run download 51413214137 --repo "${{ github.repository }}" -n "hfm-existing-tick-coverage-$month" -D reports
+          done
+          python3 - <<'PY'
+          import glob,json
+          rows=[]
+          for path in sorted(glob.glob('reports/hfm-tick-coverage-*.json')):
+              r=json.load(open(path,encoding='utf-8-sig'))
+              d=r['daily']
+              empty=[x['date'] for x in d if x['ticks']==0 and 1<=x['day_of_week']<=5]
+              weekend=[x['date'] for x in d if x['ticks']==0 and x['day_of_week'] in (0,6)]
+              print('HFM_FINAL_AUDIT',json.dumps({
+                  'month':r['month'],'source_bytes':r['source_archive_bytes'],
+                  'days':r['audited_days'],'positive_days':r['positive_days'],
+                  'total_ticks':r['total_timestamps_returned'],
+                  'weekday_empty':empty,'weekend_empty':weekend,
+                  'first_positive':r['earliest_positive_day'],
+                  'last_positive':r['latest_positive_day'],
+                  'checksum_unchanged':r['source_archive_unchanged_after_mt5'],
+                  'error_days':r['errored_days'],
+              },separators=(',',':')))
+              rows.append(r)
+          assert len(rows)==7,'Expected precisely seven month reports'
+          assert all(r['source_archive_unchanged_after_mt5'] and r['audited_days']==r['days_in_month'] and not r['errored_days'] for r in rows)
+          with open('reports/coverage-overview.json','w') as out:
+              json.dump({'source_workflow_run':51413214137,'months':[{
+                  'month':r['month'],'total_ticks':r['total_timestamps_returned'],
+                  'first_positive':r['earliest_positive_day'],'last_positive':r['latest_positive_day'],
+                  'empty_weekdays':r['weekday_zero_tick_days'],'audited_days':r['audited_days'],
+                  'positive_days':r['positive_days'],'checksum_unchanged':r['source_archive_unchanged_after_mt5']
+              } for r in rows]},out,indent=2)
+          PY
+      - name: Upload final JSON summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-may-nov-daily-coverage-overview
+          path: reports/coverage-overview.json
+          if-no-files-found: error
+          retention-days: 30
