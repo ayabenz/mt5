@@ -16,13 +16,17 @@ permissions:
 
 jobs:
   acquire-and-backup:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        months_back: [0, 1]
     runs-on: windows-latest
     timeout-minutes: 85
     environment: hfm-demo-testing
     env:
       MT5_SYMBOL: XAUUSD
       MT5_TEST_STAGE: archive_probe
-      MT5_ARCHIVE_PROBE_MONTH: '202301'
       MT5_DEPOSIT_IDR: '1000000'
       HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
       HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
@@ -31,6 +35,19 @@ jobs:
         with:
           ref: ea-ci
           fetch-depth: 1
+
+      - name: Select monthly archive from current month backwards
+        shell: pwsh
+        env:
+          MONTHS_BACK: ${{ matrix.months_back }}
+        run: |
+          $todayJakarta = [datetime]::UtcNow.AddHours(7)
+          $monthStart = [datetime]::new($todayJakarta.Year,$todayJakarta.Month,1)
+          $target = $monthStart.AddMonths(-[int]$env:MONTHS_BACK)
+          if ($target -lt [datetime]'2023-01-01') { throw 'Requested month precedes January 2023' }
+          $month = $target.ToString('yyyyMM')
+          "MT5_ARCHIVE_PROBE_MONTH=$month" >> $env:GITHUB_ENV
+          Write-Host "Selected archive month=$month; months_back=$env:MONTHS_BACK; no historical strategy optimization."
 
       - name: Verify demo-only credentials
         shell: pwsh
@@ -47,7 +64,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: market-data-cache
-          key: hfm-market-v1-XAUUSD-${{ github.run_id }}
+          key: hfm-market-v1-XAUUSD-${{ github.run_id }}-${{ matrix.months_back }}
           restore-keys: |
             hfm-market-v1-XAUUSD-
 
@@ -59,19 +76,13 @@ jobs:
         shell: pwsh
         run: ./scripts/compile.ps1
 
-      - name: Request January 3 2023 historical ticks using direct MQL5 CopyTicksRange
-        id: direct-tick-probe
-        continue-on-error: true
-        shell: pwsh
-        run: ./scripts/acquire-ticks-202301.ps1
-
-      - name: Probe January 2023 tick history on HFM Demo
+      - name: Request historical real ticks for selected month from HFM Demo
         id: historical
         continue-on-error: true
         shell: pwsh
         run: ./scripts/backtest.ps1
 
-      - name: Inspect exact January 2023 archive in terminal
+      - name: Inspect selected month's tick archive in terminal
         if: always() && env.MT5_HOME != ''
         shell: pwsh
         run: ./scripts/probe-market-month.ps1
@@ -123,7 +134,7 @@ jobs:
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
         run: ./scripts/backup-market-gdrive.ps1 -Mode backup
 
-      - name: Summarize January 2023 historical data availability
+      - name: Summarize selected month historical data availability
         if: always()
         shell: pwsh
         run: |
@@ -132,10 +143,10 @@ jobs:
           if (Test-Path -LiteralPath $probeFile) {
             $probe = Get-Content -LiteralPath $probeFile -Raw | ConvertFrom-Json
             if (-not $probe.archive_found) {
-              '### January 2023: tick archive NOT found' >> $env:GITHUB_STEP_SUMMARY
-              'No 202301.tkc file could be confirmed, and no January tick backup should be claimed.' >> $env:GITHUB_STEP_SUMMARY
+              "### $($probe.requested_month): tick archive NOT found" >> $env:GITHUB_STEP_SUMMARY
+              'No selected-month .tkc file could be confirmed, and no tick backup should be claimed.' >> $env:GITHUB_STEP_SUMMARY
             } else {
-              '### January 2023: tick archive file found (coverage not verified)' >> $env:GITHUB_STEP_SUMMARY
+              "### $($probe.requested_month): tick archive file found (coverage not verified)" >> $env:GITHUB_STEP_SUMMARY
             }
           }
           if (Test-Path -LiteralPath $backupFile) {
@@ -151,7 +162,6 @@ jobs:
           path: |
             output/gdrive-market-backup.json
             output/archive-month-probe.json
-            output/tick-acquisition-status.json
             output/training-status.json
             output/tester-metrics.json
             output/ea-filter-counters.json
