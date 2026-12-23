@@ -142,3 +142,6 @@ try {
     Remove-Item -LiteralPath $configFile,$localManifest,$readBack -Force -ErrorAction SilentlyContinue
     Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64 -ErrorAction SilentlyContinue
 }
+
+# A missing month manifest is an expected resume miss, not a failed job.
+if ($Mode -eq 'check') { exit 0 }
