@@ -167,6 +167,8 @@ Visual=0
   if($hasReport){
     & (Join-Path $env:GITHUB_WORKSPACE 'scripts/parse-tester-report.ps1') -ReportPath $reportHtml -Stage 'histdata-smoke' -Symbol 'XAUUSD_HISTDATA' -OutPath (Join-Path $env:GITHUB_WORKSPACE 'output\histdata-smoke-metrics.json')
   }
+  # Read only whitelisted aggregate EA diagnostics; no raw tester journal is shared.
+  & (Join-Path $env:GITHUB_WORKSPACE 'scripts/extract-ea-counters.ps1') -TerminalHome $homePath -OutPath (Join-Path $env:GITHUB_WORKSPACE 'output\histdata-smoke-filter-counters.json')
   $safe=[ordered]@{
     workflow='HistData isolated technical-only smoke'
     custom_symbol='XAUUSD_HISTDATA'
