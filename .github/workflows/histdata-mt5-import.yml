@@ -34,6 +34,18 @@ jobs:
           if($LASTEXITCODE -ne 0){throw 'Python syntax validation failed'}
           python scripts/test-histdata-2026-normalizer.py
           if($LASTEXITCODE -ne 0){throw 'Timestamp normalization regression test failed'}
+      - name: Validate PowerShell import scripts parse cleanly
+        shell: pwsh
+        run: |
+          foreach($path in @('scripts/select-histdata-import-next.ps1','scripts/import-histdata-month.ps1','scripts/histdata-native-state.ps1')) {
+            $tokens=$null
+            $errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path),[ref]$tokens,[ref]$errors) | Out-Null
+            if(@($errors).Count -gt 0) {
+              $errors | ForEach-Object { Write-Host $_.ToString() }
+              throw "PowerShell parser rejected $path"
+            }
+          }
       - name: Install HFM-branded MT5, non-trading only
         shell: pwsh
         run: ./scripts/setup-hfm-terminal.ps1
