@@ -1,10 +1,6 @@
 name: HistData MT5 native custom symbol import (resumable)
 
 on:
-  push:
-    branches: [ea-ci]
-    paths:
-      - '.github/workflows/histdata-mt5-import.yml'
   workflow_dispatch:
 
 permissions:
@@ -56,9 +52,11 @@ jobs:
         env:
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
         run: ./scripts/histdata-native-state.ps1 -Mode restore
-      - name: Choose next month after durable checkpoint
+      - name: Choose next month only after Drive source audit is verified
         id: next
         shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
         run: ./scripts/select-histdata-import-next.ps1
       - name: Import next HistData month into existing custom symbol and verify ticks
         if: steps.next.outputs.complete != 'true'
