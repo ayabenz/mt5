@@ -5,9 +5,6 @@ on:
     branches: [ea-ci]
     paths:
       - '.github/workflows/histdata-mt5-import.yml'
-      - 'scripts/histdata-native-state.ps1'
-      - 'scripts/import-histdata-month.ps1'
-      - 'src/HistData_Custom_Tick_Importer.mq5'
   workflow_dispatch:
 
 permissions:
@@ -90,7 +87,7 @@ jobs:
           # the last verified A/B state before selecting the following month.
           gh workflow run histdata-mt5-import.yml --ref ea-ci
           if($LASTEXITCODE -ne 0){throw 'Failed to dispatch the next month; this checkpoint can be resumed manually'}
-          "Queued next checkpointed HistData month. Three ambiguous October months remain quarantined." >> $env:GITHUB_STEP_SUMMARY
+          "Queued next checkpointed HistData month. Ambiguous October months remain quarantined." >> $env:GITHUB_STEP_SUMMARY
 
       - name: Publish non-sensitive importer report
         if: always()
