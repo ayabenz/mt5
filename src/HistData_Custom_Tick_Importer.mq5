@@ -9,6 +9,7 @@
 #define BUFFER_INITIAL 750000
 #define BUFFER_STEP 500000
 #define BUFFER_MAX 3000000
+bool g_noOverwrite=false;
 
 bool WriteResult(const string content)
 {
@@ -23,6 +24,18 @@ bool SaveDay(MqlTick &arr[],int &size,long &accepted,long &verified)
    if(size<=0) return true;
    long start_ms=(long)arr[0].time_msc;
    long end_ms=(long)arr[size-1].time_msc;
+   if(g_noOverwrite)
+   {
+      MqlTick preexisting[];
+      ResetLastError();
+      int existed=CopyTicksRange(TARGET_SYMBOL,preexisting,COPY_TICKS_ALL,(ulong)start_ms,(ulong)end_ms);
+      int readErr=GetLastError();
+      if(existed!=0)
+      {
+         PrintFormat("HIST_IMPORT: historical backfill refuses existing tick intersection range=%I64d..%I64d count=%d error=%d",start_ms,end_ms,existed,readErr);
+         return false;
+      }
+   }
    ResetLastError();
    int added=CustomTicksReplace(TARGET_SYMBOL,start_ms,end_ms,arr,(uint)size);
    int err=GetLastError();
@@ -63,7 +76,12 @@ void OnStart()
    int job=FileOpen("histdata-import-job.txt",FILE_READ|FILE_TXT|FILE_ANSI);
    if(job==INVALID_HANDLE) { WriteResult("FAILED,missing_job_file"); return; }
    string month=FileReadString(job);
+   string mode=FileReadString(job);
    FileClose(job);
+   g_noOverwrite=(mode=="no_overwrite");
+   if(mode!="" && !g_noOverwrite) { WriteResult("FAILED,unknown_import_mode"); return; }
+   if(g_noOverwrite && month!="202310" && month!="202410" && month!="202510")
+   { WriteResult("FAILED,invalid_backfill_month"); return; }
    if(StringLen(month)!=6 || StringToInteger(StringSubstr(month,0,4))<2023 ||
       StringToInteger(StringSubstr(month,0,4))>2026)
    { WriteResult("FAILED,invalid_month"); return; }
