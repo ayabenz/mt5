@@ -42,6 +42,7 @@ try{
     & rclone copyto "$remote/checkpoint.json" $manifestPath --drive-root-folder-id $rootId --retries 2 --log-level ERROR
     if($LASTEXITCODE -ne 0){
       Write-Host 'HFM_CACHE: checkpoint not yet available. First run will start with empty history.'
+      $global:LASTEXITCODE=0
       return
     }
     $checkpoint=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
@@ -84,6 +85,7 @@ try{
     $local=@(SourceFiles)
     if($local.Count -eq 0){
       Write-Host 'HFM_CACHE_SNAPSHOT: no verified .tkc archive present. Refusing empty checkpoint overwrite.'
+      $global:LASTEXITCODE=0
       return
     }
     $records=@()
@@ -113,6 +115,7 @@ try{
     if($LASTEXITCODE -ne 0){throw 'Current HFM checkpoint publication failed'}
     Write-Host "HFM_CACHE_SNAPSHOT_SUMMARY months=$($records.Count) checkpoint_published=true"
   }
+  $global:LASTEXITCODE=0
 }finally{
   Remove-Item -LiteralPath $conf -Force -ErrorAction SilentlyContinue
   Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64 -ErrorAction SilentlyContinue
