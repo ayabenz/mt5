@@ -5,6 +5,7 @@ on:
     branches: [ea-ci]
     paths:
       - '.github/workflows/histdata-xauusd-download.yml'
+      - 'scripts/download-histdata-ticks.py'
   workflow_dispatch:
 
 permissions:
