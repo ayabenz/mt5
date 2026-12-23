@@ -63,8 +63,16 @@ ShutdownTerminal=1
         $r.custom -eq '1' -and $r.selected -eq '1' -and $ticks -gt 0)
   Write-Host "HISTDATA_SMOKE_PREFLIGHT custom=$($r.custom) selected=$($r.selected) ticks_20250305=$ticks trade_mode=$($r.trade_mode)"
   if(-not $good){throw 'No restored custom symbol/ticks: REFUSING tester fallback to HFM'}
-  if($preflightProcess -and -not $preflightProcess.HasExited){Stop-Process -Id $preflightProcess.Id -Force -ErrorAction SilentlyContinue}
-  Get-Process -Name terminal64 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  # The preflight script calls TerminalClose(0); do not forcibly kill before
+  # MT5 persists the newly registered symbol in its local database.
+  if(-not $preflightProcess.WaitForExit(45000)){
+    throw 'Preflight terminal did not close normally; custom-symbol registry cannot be trusted'
+  }
+  $preflightProcess.Refresh()
+  Write-Host "HISTDATA_SMOKE_PREFLIGHT_EXIT exited_normally=true exit_code=$($preflightProcess.ExitCode)"
+  if(@(Get-Process terminal64 -ErrorAction SilentlyContinue).Count -gt 0){
+    throw 'Preflight terminal still alive; refuse to run tester concurrently'
+  }
   Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'configs\technical.set') $testSet -Force
   $setContent=Get-Content $testSet -Raw
   if($setContent -notmatch '(?m)^RiskPercent=1\.0\s*$' -or
