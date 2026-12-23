@@ -75,5 +75,6 @@ jobs:
           path: |
             output/histdata-smoke-status.json
             output/histdata-smoke-metrics.json
+            output/histdata-smoke-filter-counters.json
           if-no-files-found: ignore
           retention-days: 14
