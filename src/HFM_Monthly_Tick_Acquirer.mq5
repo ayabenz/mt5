@@ -9,8 +9,8 @@ void OnStart()
    if(request==INVALID_HANDLE) { Print("BACKFILL: month request missing"); return; }
    string month=FileReadString(request);
    FileClose(request);
-   if(StringLen(month)!=6 || StringSubstr(month,0,4)<"2023" ||
-      StringSubstr(month,0,4)>"2026")
+   int yearNumber=(int)StringToInteger(StringSubstr(month,0,4));
+   if(StringLen(month)!=6 || yearNumber<2023 || yearNumber>2026)
    {
       Print("BACKFILL: month outside approved history");
       return;
@@ -21,7 +21,6 @@ void OnStart()
    if(output==INVALID_HANDLE) { Print("BACKFILL: output file unavailable"); return; }
    string firstDay=StringSubstr(month,0,4)+"."+StringSubstr(month,4,2)+".01";
    datetime start=StringToTime(firstDay);
-   datetime limit=start+PeriodSeconds(PERIOD_D1)*32;
    MqlDateTime next;
    TimeToStruct(start,next);
    if(next.mon==12) { next.mon=1; next.year++; }
