@@ -3,21 +3,21 @@ if(-not $env:MT5_HOME){throw 'MT5_HOME not initialized'}
 if($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)){
   throw 'HFM Demo4 credentials are unavailable in environment secrets'
 }
-$home=$env:MT5_HOME
+$terminalHome=$env:MT5_HOME
 $src=Join-Path $env:GITHUB_WORKSPACE 'diagnostics\ForceTickSync_HFM_2026Q1.mq5'
-$target=Join-Path $home 'MQL5\Scripts\ForceTickSync_HFM_2026Q1.mq5'
+$target=Join-Path $terminalHome 'MQL5\Scripts\ForceTickSync_HFM_2026Q1.mq5'
 $binary=[IO.Path]::ChangeExtension($target,'.ex5')
 $compilerLog=Join-Path $env:RUNNER_TEMP 'force-tick-sync-compile.log'
 $config=Join-Path $env:RUNNER_TEMP 'force-tick-sync-demo.ini'
-$csv=Join-Path $home 'MQL5\Files\force-tick-sync-result.csv'
+$csv=Join-Path $terminalHome 'MQL5\Files\force-tick-sync-result.csv'
 $report=Join-Path $env:GITHUB_WORKSPACE 'output\hfm-force-tick-sync-2026q1.json'
-$terminal=Join-Path $home 'terminal64.exe'
+$terminal=Join-Path $terminalHome 'terminal64.exe'
 $proc=$null
 New-Item -ItemType Directory -Force (Split-Path $target -Parent),(Split-Path $report -Parent) | Out-Null
 Remove-Item -LiteralPath $binary,$compilerLog,$csv,$config -Force -ErrorAction SilentlyContinue
 try{
   Copy-Item $src $target -Force
-  $editor=Join-Path $home 'metaeditor64.exe'
+  $editor=Join-Path $terminalHome 'metaeditor64.exe'
   $p=Start-Process -FilePath $editor -ArgumentList ('/portable /compile:"'+$target+'" /log:"'+$compilerLog+'"') -PassThru
   if(-not $p.WaitForExit(180000)){
     Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
