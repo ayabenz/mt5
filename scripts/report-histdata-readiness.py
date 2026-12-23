@@ -35,8 +35,8 @@ def build(directory, output):
         raise ValueError("Final imported month does not match checkpoint ordering")
     rows=[]
     for ym in expected:
-        source=load(directory / "ticks" / f"{ym}-manifest.json")
-        audit=load(directory / "ticks" / f"{ym}-audit.json")
+        source=load(directory / "ticks" / ym[:4] / ym / "manifest.json")
+        audit=load(directory / "ticks" / ym[:4] / ym / "audit.json")
         present=ym in included
         status="imported_in_native_snapshot" if present else "not_in_native_snapshot"
         if ym in CLOCK_UNRESOLVED and not present:
