@@ -154,8 +154,11 @@ ShutdownTerminal=1
     & rclone copyto "$remote/mt5-staging-october-exact-dedup/$Month/manifest.json" $stageManifest --drive-root-folder-id $rootFolder --retries 2
     if($LASTEXITCODE -ne 0){throw 'October stage verification manifest unavailable'}
     $stage=Get-Content -LiteralPath $stageManifest -Raw | ConvertFrom-Json
-    if($stage.source_zip_sha256 -cne $srcManifest.sha256 -or $stage.output_sha256 -cne $utc.output_sha256 -or
-       [long]$stage.retained_tick_rows -ne [long]$utc.ticks){
+    # gzip output embeds a creation timestamp; compressed SHA256 differs across independent runs.
+    # Both independent passes verify original ZIP SHA256 and exact tick/duplicate counts.
+    if($stage.source_zip_sha256 -cne $srcManifest.sha256 -or
+       [long]$stage.retained_tick_rows -ne [long]$utc.ticks -or
+       [long]$stage.discarded_exact_duplicate_rows -ne [long]$utc.discarded_exact_duplicate_rows){
       throw 'Independent Drive staging hash differs from regenerated importer output'
     }
   }
