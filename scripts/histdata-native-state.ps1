@@ -1,6 +1,7 @@
 param(
   [Parameter(Mandatory=$true)][ValidateSet('restore','snapshot')][string]$Mode,
-  [string]$Month = ''
+  [string]$Month = '',
+  [switch]$Backfill
 )
 $ErrorActionPreference='Stop'
 if (-not $env:MT5_HOME) { throw 'MT5_HOME is missing' }
@@ -65,7 +66,15 @@ try {
   if(@(Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $env:MT5_HOME 'terminal64.exe') }).Count -gt 0) {
     throw 'Cannot snapshot while MT5 terminal is running'
   }
-  if($existing -and $Month -le $previous.last_month){throw 'Refusing to overwrite or regress existing state checkpoint'}
+  if($Backfill){
+    if(-not $existing -or $previous.last_month -ne '202611' -or
+       $Month -notin @('202310','202410','202510') -or
+       @($previous.imported_months) -contains $Month){
+      throw 'Invalid, duplicate or missing historical October backfill checkpoint'
+    }
+  } elseif($existing -and $Month -le $previous.last_month){
+    throw 'Refusing to overwrite or regress existing state checkpoint'
+  }
   # A/B slots: the currently referenced snapshot is never touched before the new one verifies.
   $slotName=if($existing -and $previous.slot -eq 'a'){'b'}else{'a'}
   $target=if($slotName -eq 'a'){$remoteZipA}else{$remoteZipB}
@@ -83,19 +92,25 @@ try {
   $all=@()
   if($existing){$all=@($previous.imported_months)}
   $all+= $Month
+  $all=@($all | Sort-Object -Unique)
+  $checkpointMonth=if($Backfill){$previous.last_month}else{$Month}
   $result= [ordered]@{
     schema_version=1
     symbol='XAUUSD_HISTDATA'
     slot=$slotName
     snapshot_sha256=$hash
     snapshot_bytes=[long](Get-Item -LiteralPath $zip).Length
-    last_month=$Month
+    last_month=$checkpointMonth
     imported_months=$all
+    historical_exact_duplicate_replay_backfill=([bool]$Backfill)
+    backfill_imported_month=if($Backfill){$Month}else{''}
     updated_utc=[datetime]::UtcNow.ToString('o')
     provider='HistData.com'
-    timezone_assumption='Fixed EST UTC-05; October clock-overlap months deliberately excluded pending resolution'
+    timezone_assumption='Fixed EST UTC-05; October historical replay accepted only where identical tick hour removed after byte-exact validation; actual provider timezone may differ seasonally'
     HFM_equivalent=$false
     mt5_import_readback_per_month_verified=$true
+    all_47_month_archives_imported=($all.Count -eq 47)
+    november_2026_incomplete_to_november_13=$true
     complete_all_47_months=$false
   }
   $result | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifest -Encoding utf8
@@ -108,7 +123,7 @@ try {
      (Get-FileHash -LiteralPath $checkManifest -Algorithm SHA256).Hash) {
     throw 'Native state manifest SHA256 readback failed'
   }
-  Write-Host "Durable native MT5 Custom history snapshot verified, last_month=$Month imported_months=$($all.Count), slot=$slotName"
+  Write-Host "Durable native MT5 Custom history snapshot verified, last_month=$checkpointMonth imported_months=$($all.Count), slot=$slotName"
 } finally {
   Remove-Item -LiteralPath $cfg,$zip,$check -Force -ErrorAction SilentlyContinue
   Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64 -ErrorAction SilentlyContinue
