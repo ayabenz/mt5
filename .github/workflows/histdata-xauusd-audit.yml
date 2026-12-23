@@ -5,6 +5,7 @@ on:
     branches: [ea-ci]
     paths:
       - '.github/workflows/histdata-xauusd-audit.yml'
+      - 'scripts/audit-histdata-month.py'
   workflow_dispatch:
 
 permissions:
@@ -53,7 +54,7 @@ jobs:
           sha="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$manifest")"
           prior="$RUNNER_TEMP/histdata-existing-audit.json"
           if rclone copyto "$base/audit.json" "$prior" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 1 --low-level-retries 1 --log-level CRITICAL 2>/dev/null; then
-            if python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); sys.exit(0 if a.get("month")==sys.argv[2] and a.get("source_sha256")==sys.argv[3] and a.get("status")=="structurally_valid" and a.get("zip_sha256_verified") is True and a.get("rows",0)>0 else 1)' "$prior" "$MONTH" "$sha"; then
+            if python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); sys.exit(0 if a.get("month")==sys.argv[2] and a.get("source_sha256")==sys.argv[3] and a.get("status") in ("structurally_valid","structurally_valid_with_clock_overlap") and a.get("zip_sha256_verified") is True and a.get("rows",0)>0 else 1)' "$prior" "$MONTH" "$sha"; then
               echo "HistData $MONTH: existing full-row audit already verified; skipping ZIP transfer."
               echo "### HistData $MONTH: existing validated audit reused" >> "$GITHUB_STEP_SUMMARY"
               exit 0
