@@ -1,18 +1,18 @@
 $ErrorActionPreference = 'Stop'
 $month = $env:MT5_ARCHIVE_PROBE_MONTH
 $symbol = $env:MT5_SYMBOL
-$home = $env:MT5_HOME
+$terminalHome = $env:MT5_HOME
 if ($month -notmatch '^202[3-6](0[1-9]|1[0-2])$' -or $symbol -ne 'XAUUSD') { throw 'Invalid monthly XAUUSD staging request' }
-if ([string]::IsNullOrWhiteSpace($home) -or -not (Test-Path (Join-Path $home 'terminal64.exe'))) { throw 'HFM MT5 terminal missing' }
-if (@(Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $home 'terminal64.exe') }).Count -gt 0) {
+if ([string]::IsNullOrWhiteSpace($terminalHome) -or -not (Test-Path (Join-Path $terminalHome 'terminal64.exe'))) { throw 'HFM MT5 terminal missing' }
+if (@(Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $terminalHome 'terminal64.exe') }).Count -gt 0) {
     throw 'Refusing to stage tick archive while HFM MT5 is running'
 }
 $staged = Join-Path $env:GITHUB_WORKSPACE 'market-data-cache'
 $fileCount = 0
 [long]$bytes = 0
 foreach ($root in @(
-    @{ Type='bases'; Home=(Join-Path $home 'bases') },
-    @{ Type='tester-bases'; Home=(Join-Path $home 'Tester\bases') }
+    @{ Type='bases'; Home=(Join-Path $terminalHome 'bases') },
+    @{ Type='tester-bases'; Home=(Join-Path $terminalHome 'Tester\bases') }
 )) {
     $source = Join-Path $root.Home ('HFMarketsGlobal-Demo4\ticks\XAUUSD\'+$month+'.tkc')
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { continue }
