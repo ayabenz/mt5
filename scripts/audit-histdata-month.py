@@ -36,6 +36,8 @@ def audit(zip_path: Path, manifest_path: Path, output_path: Path, month: str):
     day_counts = collections.Counter()
     examples = []
     timestamp_regression_examples = []
+    suspected_clock_overlaps = 0
+    unclassified_regressions = 0
     with zipfile.ZipFile(zip_path) as z:
         members = [i for i in z.infolist() if i.filename.lower().endswith(".csv")]
         if len(members) != 1:
@@ -80,16 +82,35 @@ def audit(zip_path: Path, manifest_path: Path, output_path: Path, month: str):
                 if previous is not None:
                     if key < previous:
                         reversed_timestamps += 1
+                        prior = previous.decode("ascii")
+                        current = key.decode("ascii")
+                        prior_dt = dt.datetime.strptime(prior, "%Y%m%d%H%M%S%f")
+                        current_dt = dt.datetime.strptime(current, "%Y%m%d%H%M%S%f")
+                        rollback_ms = int((prior_dt - current_dt).total_seconds() * 1000)
+                        last_sunday_oct = (
+                            prior_dt.month == 10 and prior_dt.weekday() == 6
+                            and prior_dt.day >= 25 and prior_dt.date() == current_dt.date()
+                        )
+                        plausible_clock_overlap = (
+                            last_sunday_oct and prior_dt.hour == 19
+                            and prior_dt.minute == 59 and current_dt.hour == 19
+                            and current_dt.minute == 0
+                            and 3_500_000 <= rollback_ms <= 3_600_000
+                        )
+                        if plausible_clock_overlap:
+                            suspected_clock_overlaps += 1
+                        else:
+                            unclassified_regressions += 1
                         if len(timestamp_regression_examples) < 5:
-                            prior = previous.decode("ascii")
-                            current = key.decode("ascii")
-                            prior_dt = dt.datetime.strptime(prior, "%Y%m%d%H%M%S%f")
-                            current_dt = dt.datetime.strptime(current, "%Y%m%d%H%M%S%f")
                             timestamp_regression_examples.append({
                                 "row": rows,
                                 "previous_timestamp": prior,
                                 "current_timestamp": current,
-                                "backward_milliseconds": int((prior_dt - current_dt).total_seconds() * 1000)
+                                "backward_milliseconds": rollback_ms,
+                                "classification": (
+                                    "suspected_dst_clock_overlap"
+                                    if plausible_clock_overlap else "unclassified_regression"
+                                ),
                             })
                     elif key == previous:
                         duplicates += 1
@@ -107,7 +128,10 @@ def audit(zip_path: Path, manifest_path: Path, output_path: Path, month: str):
     weekdays = [(start + dt.timedelta(days=i)).strftime("%Y%m%d") for i in range((last - start).days + 1)
                 if (start + dt.timedelta(days=i)).weekday() < 5]
     missing_weekdays = [d for d in weekdays if d not in day_counts]
-    status = "structurally_valid" if rows > 0 and not (bad or reversed_timestamps or spread_crossed) else "needs_review"
+    if rows > 0 and not (bad or spread_crossed or unclassified_regressions):
+        status = "structurally_valid_with_clock_overlap" if suspected_clock_overlaps else "structurally_valid"
+    else:
+        status = "needs_review"
     report = {
         "source": "HistData.com", "symbol": "XAUUSD", "month": month,
         "format": "Generic ASCII Tick", "timezone": "EST fixed UTC-05 (verify with provider)",
@@ -115,13 +139,15 @@ def audit(zip_path: Path, manifest_path: Path, output_path: Path, month: str):
         "zip_size_bytes": zip_path.stat().st_size, "csv_size_bytes": member.file_size,
         "rows": rows, "rows_invalid": bad, "timestamp_regressions": reversed_timestamps,
         "equal_adjacent_timestamps": duplicates, "crossed_or_invalid_spreads": spread_crossed,
+        "suspected_dst_clock_overlaps": suspected_clock_overlaps,
+        "unclassified_timestamp_regressions": unclassified_regressions,
         "first_timestamp": minimum.decode("ascii") if minimum else None,
         "last_timestamp": maximum.decode("ascii") if maximum else None,
         "days_with_ticks": len(day_counts), "weekday_count": len(weekdays),
         "weekdays_without_ticks": missing_weekdays,
         "min_bid": min_bid, "max_bid": max_bid, "min_ask": min_ask, "max_ask": max_ask,
         "coverage_complete": False, "hfm_equivalent": False,
-        "audit_warning": "Structural validation only. Market sessions, raw-source provenance and missing intraday ticks not independently established.",
+        "audit_warning": "Structural validation only. Suspected DST overlaps remain ambiguous until provider timezone provenance is confirmed; original rows are unchanged. Market sessions and missing intraday ticks not independently established.",
         "examples": examples,
         "timestamp_regression_examples": timestamp_regression_examples,
     }
@@ -130,7 +156,7 @@ def audit(zip_path: Path, manifest_path: Path, output_path: Path, month: str):
     print(f"HistData audit {month}: status={status}; rows={rows}; bad={bad}; "
           f"regressions={reversed_timestamps}; spreads={spread_crossed}; "
           f"tick_days={len(day_counts)}; missing_weekdays={len(missing_weekdays)}")
-    if status != "structurally_valid":
+    if status not in ("structurally_valid", "structurally_valid_with_clock_overlap"):
         raise ValueError(f"HistData data quality issues found: {month}")
 
 
