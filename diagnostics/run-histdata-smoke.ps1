@@ -139,6 +139,8 @@ Visual=0
   if($preflightProcess -and -not $preflightProcess.HasExited){Stop-Process -Id $preflightProcess.Id -Force -ErrorAction SilentlyContinue}
   if($testerProcess -and -not $testerProcess.HasExited){Stop-Process -Id $testerProcess.Id -Force -ErrorAction SilentlyContinue}
   Get-Process -Name terminal64 -ErrorAction SilentlyContinue|Stop-Process -Force -ErrorAction SilentlyContinue
-  Remove-Item $config,$configTester,$reportHtml -Force -ErrorAction SilentlyContinue
+  foreach($tempPath in @($config,$configTester,$reportHtml)){
+    if(-not [string]::IsNullOrWhiteSpace($tempPath)){Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue}
+  }
   Remove-Item Env:\HFM_DEMO_LOGIN,Env:\HFM_DEMO_PASSWORD -ErrorAction SilentlyContinue
 }
