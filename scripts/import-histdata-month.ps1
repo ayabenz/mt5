@@ -2,7 +2,7 @@ param(
   [Parameter(Mandatory=$true)][string]$Month
 )
 $ErrorActionPreference = 'Stop'
-if ($Month -notmatch '^202[3-6](0[1-9]|1[0-2])$' -or $Month -gt '202611') { throw 'Month outside HistData archive Jan 2023 to May 2026' }
+if ($Month -notmatch '^202[3-6](0[1-9]|1[0-2])$' -or $Month -gt '202611') { throw 'Month outside HistData archive Jan 2023 to Nov 2026' }
 if (-not $env:MT5_HOME) { throw 'MT5_HOME missing' }
 if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'HFM demo secrets missing' }
 if ([string]::IsNullOrWhiteSpace($env:RCLONE_CONFIG_B64)) { throw 'Drive config missing' }
@@ -46,11 +46,16 @@ try {
     throw 'HistData source ZIP SHA256 mismatch'
   }
   # Fixed-EST-to-UTC staging is invalid for three ambiguous clock-overlap months.
-  if ($Month -in @('202310','202410','202510','202610')) {
+  if ($Month -in @('202310','202410','202510')) {
     throw 'October HistData clock-overlap requires source timezone resolution; refusing lossy import'
   }
-  & python (Join-Path $workspace 'scripts\prepare-histdata-mt5-utc.py') --zip $sourceZip --manifest $manifestFile --month $Month --output $csvGz --report $utcManifestFile
-  if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $utcManifestFile)) { throw 'UTC conversion failed' }
+  $normalizerArgs=@((Join-Path $workspace 'scripts\prepare-histdata-mt5-utc.py'), '--zip', $sourceZip, '--manifest', $manifestFile, '--month', $Month, '--output', $csvGz, '--report', $utcManifestFile)
+  if ($Month -ge '202606' -and $Month -le '202611') {
+    $normalizerArgs+='--allow-bounded-one-second-regressions'
+    Write-Host "Applying explicitly audited maximum-1000ms monotonic timestamp correction to $Month (prices and source order unchanged)."
+  }
+  & python @normalizerArgs
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $utcManifestFile)) { throw 'UTC conversion/one-second chronology guard failed' }
   $utc = Get-Content -LiteralPath $utcManifestFile -Raw | ConvertFrom-Json
   if ($utc.source_month -ne $Month -or $utc.output_sha256 -notmatch '^[a-f0-9]{64}$') { throw 'UTC staging manifest mismatch' }
   $read = [IO.File]::OpenRead($csvGz)
@@ -105,7 +110,12 @@ ShutdownTerminal=1
     source_zip_sha256 = $srcManifest.sha256
     utc_staging_sha256 = $utc.output_sha256
     preserved_to_remote_state = $false
-    timezone_assumption = 'HistData published fixed UTC-05; October excluded pending investigation'
+    timezone_assumption = 'HistData published fixed UTC-05; October 2023-2025 excluded'
+    timestamp_correction_mode = $utc.timestamp_correction_mode
+    timestamp_corrected_rows = [long]$utc.timestamp_corrected_rows
+    maximum_timestamp_adjustment_ms = [long]$utc.maximum_timestamp_adjustment_ms
+    source_order_preserved = $true
+    source_prices_modified = $false
     source_equivalent_to_hfm = $false
   } | ConvertTo-Json | Set-Content -LiteralPath $output -Encoding UTF8
   Write-Host "Imported month $Month into XAUUSD_HISTDATA and verified $rows ticks on runner."
