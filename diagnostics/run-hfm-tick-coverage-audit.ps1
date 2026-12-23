@@ -68,9 +68,22 @@ Period=M5
     if($proc.HasExited){break}
   }
   if($proc -and -not $proc.HasExited){Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue}
+  # MT5 can leave a child process holding a TKC handle after the starter exits.
+  # Dedicated one-job-per-runner: stop any remaining terminal64 before hashing.
+  Get-Process -Name terminal64 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  $rows=@()
   if(-not (Test-Path $csv)){throw 'No MT5 EA daily audit CSV; cannot claim coverage'}
   $rows=@(Import-Csv -LiteralPath $csv)
-  $hashAfter=(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
+  $hashAfter=$null
+  for($attempt=1;$attempt -le 20;$attempt++){
+    try {
+      $hashAfter=(Get-FileHash -LiteralPath $target -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+      break
+    }catch {
+      if($attempt -eq 20){throw 'MT5 retains exclusive TKC lock after terminal shutdown; source SHA256 cannot be verified'}
+      Start-Sleep -Seconds 2
+    }
+  }
   $sourceUnchanged=($original -ceq $hashAfter)
   $valid=($rows.Count -eq $days)
   $allDaily=@()
