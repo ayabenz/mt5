@@ -3,11 +3,11 @@ $last=$env:HISTDATA_LAST_MONTH
 if($last -and $last -notmatch '^202[3-6](0[1-9]|1[0-2])$') { throw 'Native MT5 checkpoint month is invalid' }
 $next=if($last){[datetime]::ParseExact($last,'yyyyMM',[Globalization.CultureInfo]::InvariantCulture).AddMonths(1)}else{[datetime]'2023-01-01'}
 $quarantined=@()
-while($next -le [datetime]'2026-05-01' -and $next.ToString('yyyyMM') -in @('202310','202410','202510')) {
+while($next -le [datetime]'2026-11-01' -and $next.ToString('yyyyMM') -in @('202310','202410','202510','202610')) {
   $quarantined+=$next.ToString('yyyyMM')
   $next=$next.AddMonths(1)
 }
-$complete=$next -gt [datetime]'2026-05-01'
+$complete=$next -gt [datetime]'2026-11-01'
 $month=if($complete){''}else{$next.ToString('yyyyMM')}
 if(-not $env:GITHUB_OUTPUT){throw 'GITHUB_OUTPUT missing'}
 "month=$month" >> $env:GITHUB_OUTPUT
