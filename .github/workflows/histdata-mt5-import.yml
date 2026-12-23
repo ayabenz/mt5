@@ -34,6 +34,7 @@ jobs:
           if($LASTEXITCODE -ne 0){throw 'Python syntax validation failed'}
           python scripts/test-histdata-2026-normalizer.py
           if($LASTEXITCODE -ne 0){throw 'Timestamp normalization regression test failed'}
+      # Rechecked importer script after resolving a generated PowerShell parsing error.
       - name: Validate PowerShell import scripts parse cleanly
         shell: pwsh
         run: |
