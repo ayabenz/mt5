@@ -27,6 +27,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Fail-closed selftest for <=1 second source timestamp normalization
+        shell: pwsh
+        run: |
+          python -m py_compile scripts/prepare-histdata-mt5-utc.py scripts/test-histdata-2026-normalizer.py
+          if($LASTEXITCODE -ne 0){throw 'Python syntax validation failed'}
+          python scripts/test-histdata-2026-normalizer.py
+          if($LASTEXITCODE -ne 0){throw 'Timestamp normalization regression test failed'}
       - name: Install HFM-branded MT5, non-trading only
         shell: pwsh
         run: ./scripts/setup-hfm-terminal.ps1
