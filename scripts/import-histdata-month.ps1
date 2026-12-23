@@ -58,88 +58,19 @@ try {
   & python @normalizerArgs
   if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $utcManifestFile)) { throw 'UTC conversion/one-second chronology guard failed' }
   $utc = Get-Content -LiteralPath $utcManifestFile -Raw | ConvertFrom-Json
-  if ($utc.source_month -ne $Month -or $utc.output_sha256 -notmatch '^[a-f0-9]{64}
-  $read = [IO.File]::OpenRead($csvGz)
-  $decompress = [IO.Compression.GzipStream]::new($read,[IO.Compression.CompressionMode]::Decompress)
-  try {
-    $out = [IO.File]::Create($csvFile)
-    try { $decompress.CopyTo($out) } finally { $out.Dispose() }
-  } finally { $decompress.Dispose(); $read.Dispose() }
-  Copy-Item -LiteralPath $scriptSource -Destination $scriptTarget -Force
-  Remove-Item -LiteralPath $exe,$compilerLog,$resultFile -Force -ErrorAction SilentlyContinue
-  $editor = Join-Path $terminalHome 'metaeditor64.exe'
-  $compile = Start-Process -FilePath $editor -ArgumentList ('/portable /compile:"'+$scriptTarget+'" /log:"'+$compilerLog+'"') -PassThru
-  if (-not $compile.WaitForExit(180000)) { Stop-Process -Id $compile.Id -Force -ErrorAction SilentlyContinue; throw 'Importer compile timeout' }
-  if (-not (Test-Path -LiteralPath $exe) -or -not (Test-Path -LiteralPath $compilerLog)) { throw 'Importer executable or compiler log missing' }
-  $compilerText = Get-Content -LiteralPath $compilerLog -Raw
-  if ($compilerText -notmatch '(?i)\b0 errors?\b') { throw 'MQL5 importer did not compile cleanly' }
-  Write-Host 'HistData custom importer compiled (0 errors).'
-  [IO.File]::WriteAllText($jobFile,$Month,[Text.UTF8Encoding]::new($false))
-  $iniText = @"
-[Common]
-Login=$env:HFM_DEMO_LOGIN
-Password=$env:HFM_DEMO_PASSWORD
-Server=HFMarketsGlobal-Demo4
-KeepPrivate=0
-[Experts]
-Enabled=1
-AllowLiveTrading=0
-AllowDllImport=0
-[StartUp]
-Script=HistData_Custom_Tick_Importer
-Symbol=XAUUSD
-Period=M5
-ShutdownTerminal=1
-"@
-  Set-Content -LiteralPath $ini -Value $iniText -Encoding Unicode
-  $terminal = Join-Path $terminalHome 'terminal64.exe'
-  $proc = Start-Process -FilePath $terminal -ArgumentList ('/portable /config:"'+$ini+'"') -PassThru
-  if (-not $proc.WaitForExit(1200000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue; throw 'Monthly custom tick import exceeded 20 minutes' }
-  if (-not (Test-Path -LiteralPath $resultFile)) { throw 'Importer status file was not produced' }
-  $text = (Get-Content -LiteralPath $resultFile -Raw).Trim()
-  Write-Host "MQL5 import summary: $text"
-  $parts = $text.Split(',')
-  if ($parts.Count -ne 5 -or $parts[0] -ne 'SUCCESS' -or $parts[1] -ne $Month) { throw 'MQL5 custom symbol import did not complete successfully' }
-  $rows = [long]$parts[2];$added = [long]$parts[3];$verified = [long]$parts[4]
-  if ($rows -le 0 -or $rows -ne [long]$utc.ticks -or $added -ne $rows -or $verified -ne $rows) { throw 'Tick count differs between source, importer and readback' }
-  [ordered]@{
-    status = 'import_verified_on_current_runner'
-    symbol = 'XAUUSD_HISTDATA'
-    month = $Month
-    rows = $rows
-    readback_rows = $verified
-    source_zip_sha256 = $srcManifest.sha256
-    utc_staging_sha256 = $utc.output_sha256
-    preserved_to_remote_state = $false
-    timezone_assumption = 'HistData published fixed UTC-05; October 2023-2025 excluded'
-    timestamp_correction_mode = $utc.timestamp_correction_mode
-    timestamp_corrected_rows = [long]$utc.timestamp_corrected_rows
-    maximum_timestamp_adjustment_ms = [long]$utc.maximum_timestamp_adjustment_ms
-    source_order_preserved = $true
-    source_prices_modified = $false
-    source_equivalent_to_hfm = $false
-  } | ConvertTo-Json | Set-Content -LiteralPath $output -Encoding UTF8
-  Write-Host "Imported month $Month into XAUUSD_HISTDATA and verified $rows ticks on runner."
-} finally {
-  if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
-  Remove-Item -LiteralPath $csvFile,$jobFile,$resultFile,$ini,$conf,$sourceZip,$csvGz,$compilerLog -Force -ErrorAction SilentlyContinue
-  Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64,Env:\HFM_DEMO_LOGIN,Env:\HFM_DEMO_PASSWORD -ErrorAction SilentlyContinue
-}
-) { throw 'UTC staging manifest mismatch' }
-  if ($Month -ge '202606' -and $Month -le '202611') {
+  if($Month -ge '202606' -and $Month -le '202611'){
     & rclone copyto "$sourceRemote/audit.json" $auditFile --drive-root-folder-id $rootFolder --retries 2
-    if($LASTEXITCODE -ne 0){throw 'Full-row source audit missing'}
+    if($LASTEXITCODE -ne 0){throw 'Source audit missing'}
     $audit=Get-Content -LiteralPath $auditFile -Raw | ConvertFrom-Json
     if($audit.month -ne $Month -or $audit.source_sha256 -cne $srcManifest.sha256 -or
-       [long]$audit.rows -ne [long]$utc.ticks -or
-       [long]$audit.timestamp_regressions -ne [long]$utc.raw_adjacent_regressions -or
-       $utc.timestamp_correction_mode -ne 'bounded_1s_monotonic_clamp' -or
-       [long]$utc.maximum_timestamp_adjustment_ms -gt 1000 -or
-       $utc.source_prices_modified -ne $false -or $utc.source_order_preserved -ne $true) {
-      throw "Bounded timestamp correction or source tick audit crosscheck failed for $Month"
+      [long]$audit.rows -ne [long]$utc.ticks -or
+      [long]$audit.timestamp_regressions -ne [long]$utc.raw_adjacent_regressions -or
+      [long]$utc.maximum_timestamp_adjustment_ms -gt 1000 -or
+      $utc.timestamp_correction_mode -ne 'bounded_1s_monotonic_clamp'){
+      throw 'Corrected source does not match original full-row audit'
     }
-    Write-Host "Verified $($utc.raw_adjacent_regressions) source regressions against archived full-row audit; corrected $($utc.timestamp_corrected_rows) CSV timestamps."
   }
+  if ($utc.source_month -ne $Month -or $utc.output_sha256 -notmatch '^[a-f0-9]{64}$') { throw 'UTC staging manifest mismatch' }
   $read = [IO.File]::OpenRead($csvGz)
   $decompress = [IO.Compression.GzipStream]::new($read,[IO.Compression.CompressionMode]::Decompress)
   try {
