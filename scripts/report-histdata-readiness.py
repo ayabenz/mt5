@@ -54,6 +54,7 @@ def build(directory, output):
             "weekdays_without_ticks":audit.get("weekdays_without_ticks") if audit else None,
             "clock_overlap_flag":ym in CLOCK_UNRESOLVED,
             "bounded_timestamp_correction":ym in BOUNDED_CORRECTED and present,
+            "historical_october_exact_duplicate_hour_dedup":ym in CLOCK_UNRESOLVED and present,
         }
         rows.append(observations)
     uncovered=[r["month"] for r in rows if r["native_status"]!="imported_in_native_snapshot"]
@@ -71,20 +72,21 @@ def build(directory, output):
         "missing_or_quarantined_months":uncovered,
         "missing_source_audits":missing_audits,
         "mismatched_source_audits":unverified,
+        "historical_october_replay_corrections_in_native":sum(m in included for m in CLOCK_UNRESOLVED),
         "june_nov_2026_timestamps_normalized":True,
         "normalization_caveat":"Jun-Nov 2026 tick timestamps adjusted by at most 1000ms to enforce order. Backtest execution timing is not raw-feed precise.",
         "november_2026_warning":"Last known source tick is November 13, 2026: month incomplete for a full-month validation.",
         "november_2026_days_with_ticks":nov.get("days_with_ticks"),
         "approved_for_entire_period_backtest":False,
-        "reason":"Three historical October months not imported; Nov 2026 truncated; source timezone/spread/execution comparability not independently certified.",
+        "reason":"Missing months or original provider timezone mismatch remain possible; November 2026 truncated; source spread/execution comparability not independently certified.",
         "notes":"Native state checkpoint is verified by original importer pipeline. This report checks metadata, not the entire native ZIP or each row again.",
         "months":rows,
     }
     output.parent.mkdir(parents=True,exist_ok=True)
     output.write_text(json.dumps(result,indent=2),encoding="utf-8")
     print(f"HistData readiness: native_imported={len(included)}/{len(expected)}, missing={uncovered}, missing_metadata={missing_audits}, mismatch={unverified}")
-    if len(included)!=44 or uncovered!=["202310","202410","202510"]:
-        raise ValueError("Expected imported-month checkpoint 44/47 with exactly three unresolved October months; manual review needed")
+    if len(included)<44 or len(included)>47 or any(m not in CLOCK_UNRESOLVED for m in uncovered) or len(included)+len(uncovered)!=47:
+        raise ValueError("Expected checkpoint between 44 and 47 months; only exact-repeat October months may be pending")
     if missing_audits or unverified:
         raise ValueError("Some source month metadata cannot be verified")
 if __name__=="__main__":
