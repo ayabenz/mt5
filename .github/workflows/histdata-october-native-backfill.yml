@@ -35,6 +35,7 @@ jobs:
           if($LASTEXITCODE -ne 0){throw 'Dedup Python source syntax failed'}
           python scripts/test-histdata-october-exact-dedup.py
           if($LASTEXITCODE -ne 0){throw 'Exact-byte October replay selftests failed'}
+      # Uses the previously successful September importer as a verified PowerShell baseline.
       - name: Validate Windows scripts before touching MT5
         shell: pwsh
         run: |
