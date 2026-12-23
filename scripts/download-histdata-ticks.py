@@ -77,7 +77,7 @@ def download(month, out):
                     decoded=line.decode("ascii",errors="strict").strip()
                     cols=decoded.split(",")
                     if len(cols)!=4 or not re.fullmatch(r"\\d{8} \\d{9}",cols[0]):
-                        raise RuntimeError("HistData ASCII tick schema mismatch")
+                        raise RuntimeError(f"HistData ASCII tick schema mismatch: member={member.filename!r}, first_line={decoded[:120]!r}")
                     if not cols[0].startswith(month):
                         raise RuntimeError("Tick timestamp does not match requested month")
                     bid,ask=float(cols[1]),float(cols[2])
