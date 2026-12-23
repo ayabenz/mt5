@@ -37,10 +37,12 @@ jobs:
               d=r['daily']
               empty=[x['date'] for x in d if x['ticks']==0 and 1<=x['day_of_week']<=5]
               weekend=[x['date'] for x in d if x['ticks']==0 and x['day_of_week'] in (0,6)]
+              if r['month']=='202611':
+                  print('HFM_NOVEMBER_24_CONTEXT',json.dumps([x for x in d if '2026-11-20'<=x['date']<='2026-11-27'],separators=(',',':')))
               print('HFM_FINAL_AUDIT',json.dumps({
                   'month':r['month'],'source_bytes':r['source_archive_bytes'],
                   'days':r['audited_days'],'positive_days':r['positive_days'],
-                  'total_ticks':r['total_timestamps_returned'],
+                  'total_ticks':sum(x['ticks'] for x in d),
                   'weekday_empty':empty,'weekend_empty':weekend,
                   'first_positive':r['earliest_positive_day'],
                   'last_positive':r['latest_positive_day'],
@@ -52,7 +54,7 @@ jobs:
           assert all(r['source_archive_unchanged_after_mt5'] and r['audited_days']==r['days_in_month'] and not r['errored_days'] for r in rows)
           with open('reports/coverage-overview.json','w') as out:
               json.dump({'source_workflow_run':51413214137,'months':[{
-                  'month':r['month'],'total_ticks':r['total_timestamps_returned'],
+                  'month':r['month'],'total_ticks':sum(x['ticks'] for x in r['daily']),
                   'first_positive':r['earliest_positive_day'],'last_positive':r['latest_positive_day'],
                   'empty_weekdays':r['weekday_zero_tick_days'],'audited_days':r['audited_days'],
                   'positive_days':r['positive_days'],'checksum_unchanged':r['source_archive_unchanged_after_mt5']
