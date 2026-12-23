@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: histdata-mt5-native-custom-history-ea-ci
@@ -78,6 +79,19 @@ jobs:
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
           MONTH: ${{ steps.next.outputs.month }}
         run: ./scripts/histdata-native-state.ps1 -Mode snapshot -Month $env:MONTH
+      - name: Queue the next month only after durable native state verification
+        if: success() && steps.next.outputs.complete != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A new workflow_dispatch event is permitted for GITHUB_TOKEN.
+          # The workflow concurrency group serializes runs; each restores
+          # the last verified A/B state before selecting the following month.
+          gh workflow run histdata-mt5-import.yml --ref ea-ci
+          if($LASTEXITCODE -ne 0){throw 'Failed to dispatch the next month; this checkpoint can be resumed manually'}
+          "Queued next checkpointed HistData month. Three ambiguous October months remain quarantined." >> $env:GITHUB_STEP_SUMMARY
+
       - name: Publish non-sensitive importer report
         if: always()
         uses: actions/upload-artifact@v4
