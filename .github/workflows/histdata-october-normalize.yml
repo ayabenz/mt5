@@ -1,0 +1,73 @@
+name: HistData October clock-overlap normalization validation
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-october-normalize.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  normalize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        month: [202310, 202410, 202510]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Install rclone
+        run: sudo apt-get install -y -qq rclone
+      - name: Download original ZIP and normalize each tick with exact rollback metadata
+        shell: bash
+        env:
+          MONTH: ${{ matrix.month }}
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$RCLONE_CONFIG_B64" || { echo 'Missing Google Drive secret' >&2; exit 1; }
+          mkdir -p stage
+          config="$RUNNER_TEMP/histdata-october.conf"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$config"
+          export RCLONE_CONFIG="$config"
+          echo "RCLONE_CONFIG=$config" >> "$GITHUB_ENV"
+          base="hfm-drive:HistData/XAUUSD/ticks/${MONTH:0:4}/$MONTH"
+          rclone copyto "$base/manifest.json" stage/source-manifest.json --drive-root-folder-id 1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c --retries 2
+          sha="$(python3 -c 'import json;print(json.load(open("stage/source-manifest.json"))["sha256"])')"
+          rclone copyto "$base/$sha.zip" stage/original.zip --drive-root-folder-id 1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c --retries 2
+          python3 scripts/prepare-histdata-mt5-utc.py --month "$MONTH" --october-overlap --zip stage/original.zip --manifest stage/source-manifest.json --output "stage/$MONTH.csv.gz" --report stage/utc-manifest.json
+          python3 - <<'PY'
+          import json,os,sys
+          m=json.load(open("stage/utc-manifest.json"))
+          assert m["source_month"]==os.environ["MONTH"] and len(m["observed_clock_rollbacks"])==1
+          assert m["ticks"]>0 and m["requires_cross_month_boundary_review"] is True
+          assert m["time_mapping_confidence"]=="provisional_not_broker_verified"
+          print("Validated provisional clock rollback:",m["observed_clock_rollbacks"][0])
+          PY
+          target="hfm-drive:HistData/XAUUSD/mt5-staging-october-provisional/$MONTH"
+          checksum="$(python3 -c 'import json;print(json.load(open("stage/utc-manifest.json"))["output_sha256"])')"
+          rclone copyto "stage/$MONTH.csv.gz" "$target/$checksum.csv.gz" --drive-root-folder-id 1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c --immutable --retries 2
+          rclone copyto "$target/$checksum.csv.gz" "$RUNNER_TEMP/readback-$MONTH.csv.gz" --drive-root-folder-id 1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c --retries 2
+          test "$(sha256sum "$RUNNER_TEMP/readback-$MONTH.csv.gz" | cut -d' ' -f1)" = "$checksum" || { echo 'SHA256 readback mismatch' >&2; exit 1; }
+          rclone copyto stage/utc-manifest.json "$target/manifest.json" --drive-root-folder-id 1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c --retries 2
+          echo "Provisional normalization $MONTH: all rows processed and staged; not imported to MT5." >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish audit metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-october-provisional-${{ matrix.month }}
+          path: stage/utc-manifest.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Remove temporary OAuth configuration
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/histdata-october.conf"
