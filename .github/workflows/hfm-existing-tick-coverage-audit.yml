@@ -1,0 +1,69 @@
+name: Audit existing HFM tick daily coverage May-Nov 2026
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/hfm-existing-tick-coverage-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hfm-demo4-existing-month-coverage-audit
+  cancel-in-progress: false
+
+jobs:
+  audit-month:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        month: [202605, 202606, 202607, 202608, 202609, 202610, 202611]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Parse-check audit runner
+        shell: pwsh
+        run: |
+          $tokens=$null
+          $errors=$null
+          [Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'diagnostics/run-hfm-tick-coverage-audit.ps1'),[ref]$tokens,[ref]$errors)|Out-Null
+          if(@($errors).Count -gt 0){$errors|ForEach-Object{Write-Host $_.ToString()};throw 'PowerShell audit source invalid'}
+      - name: Install signed HFM demo MT5
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Use existing cached rclone binary
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Verify portable rclone
+        shell: pwsh
+        run: |
+          $bin=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $bin)){throw 'Cached rclone binary missing'}
+          (Split-Path $bin -Parent) >> $env:GITHUB_PATH
+          & $bin version
+          if($LASTEXITCODE -ne 0){throw 'rclone check failed'}
+      - name: Restore existing archive and audit each day in MT5 (no bulk broker request)
+        shell: pwsh
+        env:
+          MONTH: ${{ matrix.month }}
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-hfm-tick-coverage-audit.ps1 -Month $env:MONTH
+      - name: Upload small daily coverage JSON, no TKC files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-existing-tick-coverage-${{ matrix.month }}
+          path: output/hfm-tick-coverage-${{ matrix.month }}.json
+          if-no-files-found: ignore
+          retention-days: 30
