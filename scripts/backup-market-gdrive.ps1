@@ -65,7 +65,14 @@ try {
             $expected = (Get-FileHash -LiteralPath $local -Algorithm SHA256).Hash.ToLowerInvariant()
             # Use immutable semantics. An existing changed archive is not silently overwritten.
             & rclone copyto $local $remote --drive-root-folder-id $folderId --immutable --retries 2 --low-level-retries 2 --timeout 90s --log-level ERROR
-            if ($LASTEXITCODE -ne 0) { throw 'Drive copy failed or archive differs from immutable backup' }
+            if ($LASTEXITCODE -ne 0) {
+                # A monthly .tkc can grow while the month is still open.
+                # Preserve its existing canonical snapshot and store a content-addressed revision.
+                $remote = "hfm-drive:HFM-Demo4/$symbol/market-data-cache/_revisions/$relative/$expected.tkc"
+                Write-Host 'Immutable canonical archive differs or cannot be written; attempting versioned backup without overwriting it.'
+                & rclone copyto $local $remote --drive-root-folder-id $folderId --immutable --retries 2 --low-level-retries 2 --timeout 90s --log-level ERROR
+                if ($LASTEXITCODE -ne 0) { throw 'Both canonical and versioned Drive archive uploads failed' }
+            }
             $testCopy = Join-Path $env:RUNNER_TEMP ('archive-verify-'+[guid]::NewGuid().ToString('N')+'.bin')
             try {
                 & rclone copyto $remote $testCopy --drive-root-folder-id $folderId --retries 2 --low-level-retries 2 --timeout 90s --log-level ERROR
