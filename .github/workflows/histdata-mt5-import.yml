@@ -5,6 +5,9 @@ on:
     branches: [ea-ci]
     paths:
       - '.github/workflows/histdata-mt5-import.yml'
+      - 'scripts/histdata-native-state.ps1'
+      - 'scripts/import-histdata-month.ps1'
+      - 'src/HistData_Custom_Tick_Importer.mq5'
   workflow_dispatch:
 
 permissions:
