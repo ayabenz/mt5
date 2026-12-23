@@ -1,0 +1,144 @@
+name: HFM XAUUSD resumable monthly backfill
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/hfm-history-backfill.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hfm-xauusd-backfill-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    name: XAUUSD month offset ${{ matrix.months_back }}
+    runs-on: windows-latest
+    timeout-minutes: 55
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        months_back: [0]
+    env:
+      MT5_SYMBOL: XAUUSD
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+          fetch-depth: 1
+
+      - name: Determine month from fixed December 2026 anchor
+        shell: pwsh
+        env:
+          MONTHS_BACK: ${{ matrix.months_back }}
+        run: |
+          $index = [int]$env:MONTHS_BACK
+          if ($index -lt 0 -or $index -gt 47) { throw 'Offset outside Dec 2026 through Jan 2023' }
+          $month = ([datetime]'2026-12-01').AddMonths(-$index).ToString('yyyyMM')
+          "MT5_ARCHIVE_PROBE_MONTH=$month" >> $env:GITHUB_ENV
+          Write-Host "Backfill month=$month; checkpoint and archive isolated to this month."
+
+      - name: Restore portable rclone binary cache
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+
+      - name: Use cached rclone or bootstrap only on cache miss
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:GITHUB_WORKSPACE '.tools/rclone'
+          $exe = Join-Path $dest 'rclone.exe'
+          if (-not (Test-Path -LiteralPath $exe)) {
+            choco install rclone --yes --no-progress --limit-output
+            if ($LASTEXITCODE -ne 0) { throw 'rclone bootstrap failed' }
+            $files = @(Get-ChildItem 'C:\ProgramData\chocolatey\lib\rclone.portable\tools' -Filter rclone.exe -Recurse -File)
+            if ($files.Count -eq 0) { throw 'rclone binary unavailable' }
+            New-Item -ItemType Directory -Force -Path $dest | Out-Null
+            Copy-Item -LiteralPath $files[0].FullName -Destination $exe -Force
+          } else {
+            Write-Host 'Using cached rclone.'
+          }
+          $dest >> $env:GITHUB_PATH
+          & $exe version | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'rclone executable check failed' }
+
+      - name: Skip month when a verified durable Drive manifest already exists
+        id: checkpoint
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/drive-month-checkpoint.ps1 -Mode check
+
+      - name: Validate HFM DEMO credentials for acquisition
+        if: steps.checkpoint.outputs.complete != 'true'
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: |
+          if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$') { throw 'Missing HFM demo login' }
+          if ([string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'Missing HFM demo password' }
+          Write-Host 'Verified demo credentials are available.'
+
+      - name: Install signed official HFM MetaTrader 5
+        if: steps.checkpoint.outputs.complete != 'true'
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+
+      - name: Request HFM monthly tick history without EA trading or backtest
+        id: acquire
+        if: steps.checkpoint.outputs.complete != 'true'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/acquire-month-ticks.ps1
+
+      - name: Stage only this month's .tkc files
+        id: stage
+        if: always() && steps.checkpoint.outputs.complete != 'true' && env.MT5_HOME != ''
+        shell: pwsh
+        run: ./scripts/stage-month-ticks.ps1
+
+      - name: SHA256 backup and persistent month manifest on Google Drive
+        if: always() && steps.checkpoint.outputs.complete != 'true' && steps.stage.conclusion == 'success'
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/drive-month-checkpoint.ps1 -Mode backup
+
+      - name: Report per-month outcome
+        if: always()
+        shell: pwsh
+        run: |
+          $month = $env:MT5_ARCHIVE_PROBE_MONTH
+          "### XAUUSD month $month" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($file in @('monthly-checkpoint-status.json','monthly-acquisition.json','monthly-backup-status.json')) {
+            $path = Join-Path $env:GITHUB_WORKSPACE ('output/' + $file)
+            if (Test-Path -LiteralPath $path) {
+              $value = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+              "Report $file : $($value.status)" >> $env:GITHUB_STEP_SUMMARY
+            }
+          }
+          'SHA-256 readback verifies file transfer integrity, not broker tick completeness.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Publish sanitized monthly status artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xauusd-month-offset-${{ matrix.months_back }}
+          path: |
+            output/monthly-checkpoint-status.json
+            output/monthly-acquisition.json
+            output/monthly-backup-status.json
+          if-no-files-found: ignore
+          retention-days: 14
