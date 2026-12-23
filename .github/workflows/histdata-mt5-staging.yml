@@ -31,6 +31,7 @@ jobs:
           test -n "$RCLONE_CONFIG_B64" || { echo 'Missing rclone configuration' >&2; exit 1; }
           config="$RUNNER_TEMP/histdata-rclone.conf"
           printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$config"
+          export RCLONE_CONFIG="$config"
           echo "RCLONE_CONFIG=$config" >> "$GITHUB_ENV"
           echo "MONTH=202301" >> "$GITHUB_ENV"
           mkdir -p stage
