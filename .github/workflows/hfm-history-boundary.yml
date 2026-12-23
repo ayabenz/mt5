@@ -1,0 +1,41 @@
+name: HFM historical tick retention boundary diagnostic
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/hfm-history-boundary.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  boundary:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+          fetch-depth: 1
+      - name: Install signed HFM MT5
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Compare direct real ticks against M1 bar availability
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/diagnose-hfm-history-boundary.ps1
+      - name: Publish no-credential diagnostic reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-tick-m1-boundary-report
+          path: |
+            output/hfm-history-boundary.csv
+            output/hfm-history-boundary-summary.json
+          if-no-files-found: ignore
+          retention-days: 14
