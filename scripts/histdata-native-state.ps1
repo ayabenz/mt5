@@ -40,7 +40,15 @@ try {
       if($LASTEXITCODE -ne 0){ throw 'Native custom history snapshot missing' }
       $sha=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
       if($sha -cne $previous.snapshot_sha256){ throw 'Native custom history snapshot SHA256 mismatch' }
-      if(Test-Path -LiteralPath $custom){ throw 'Custom history directory unexpectedly present; refuse merging unknown local state' }
+      if(Test-Path -LiteralPath $custom){
+        # A freshly installed MT5 may pre-create bases/Custom even on an empty runner.
+        # Never merge snapshot data into this directory: move it aside on the isolated runner.
+        if($env:GITHUB_ACTIONS -ne 'true'){throw 'Refuse moving existing desktop Custom history outside isolated CI'}
+        $quarantine=Join-Path $work 'preexisting-runner-custom'
+        if(Test-Path -LiteralPath $quarantine){throw 'Runner quarantine path is unexpectedly populated'}
+        Move-Item -LiteralPath $custom -Destination $quarantine
+        Write-Host 'Preserved default CI runner Custom directory separately before restoring verified snapshot.'
+      }
       Expand-Archive -LiteralPath $zip -DestinationPath $root -Force
       if(-not (Test-Path -LiteralPath $custom -PathType Container)){ throw 'Custom history archive did not restore a Custom directory' }
       Write-Host "Restored verified MT5 Custom history, checkpoint=$($previous.last_month); imported_months=$(@($previous.imported_months).Count)"
