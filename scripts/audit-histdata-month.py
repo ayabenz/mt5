@@ -35,6 +35,7 @@ def audit(zip_path: Path, manifest_path: Path, output_path: Path, month: str):
     min_bid, max_bid, min_ask, max_ask = None, None, None, None
     day_counts = collections.Counter()
     examples = []
+    timestamp_regression_examples = []
     with zipfile.ZipFile(zip_path) as z:
         members = [i for i in z.infolist() if i.filename.lower().endswith(".csv")]
         if len(members) != 1:
@@ -79,6 +80,17 @@ def audit(zip_path: Path, manifest_path: Path, output_path: Path, month: str):
                 if previous is not None:
                     if key < previous:
                         reversed_timestamps += 1
+                        if len(timestamp_regression_examples) < 5:
+                            prior = previous.decode("ascii")
+                            current = key.decode("ascii")
+                            prior_dt = dt.datetime.strptime(prior, "%Y%m%d%H%M%S%f")
+                            current_dt = dt.datetime.strptime(current, "%Y%m%d%H%M%S%f")
+                            timestamp_regression_examples.append({
+                                "row": rows,
+                                "previous_timestamp": prior,
+                                "current_timestamp": current,
+                                "backward_milliseconds": int((prior_dt - current_dt).total_seconds() * 1000)
+                            })
                     elif key == previous:
                         duplicates += 1
                 previous = key
@@ -111,6 +123,7 @@ def audit(zip_path: Path, manifest_path: Path, output_path: Path, month: str):
         "coverage_complete": False, "hfm_equivalent": False,
         "audit_warning": "Structural validation only. Market sessions, raw-source provenance and missing intraday ticks not independently established.",
         "examples": examples,
+        "timestamp_regression_examples": timestamp_regression_examples,
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
