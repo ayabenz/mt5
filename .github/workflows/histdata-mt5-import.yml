@@ -1,0 +1,88 @@
+name: HistData MT5 native custom symbol import (resumable)
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-mt5-import.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: histdata-mt5-native-custom-history-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  native-import:
+    runs-on: windows-latest
+    timeout-minutes: 80
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install HFM-branded MT5, non-trading only
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore cached portable rclone
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Ensure rclone binary
+        shell: pwsh
+        run: |
+          $dest=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone'
+          $exe=Join-Path $dest 'rclone.exe'
+          if (-not (Test-Path -LiteralPath $exe)) {
+            choco install rclone --yes --no-progress --limit-output
+            if ($LASTEXITCODE -ne 0) { throw 'rclone bootstrap failed' }
+            $binaries=@(Get-ChildItem 'C:\ProgramData\chocolatey\lib\rclone.portable\tools' -Filter rclone.exe -Recurse -File)
+            if ($binaries.Count -lt 1) { throw 'rclone portable executable not found' }
+            New-Item -ItemType Directory -Path $dest -Force | Out-Null
+            Copy-Item -LiteralPath $binaries[0].FullName -Destination $exe -Force
+          }
+          $dest >> $env:GITHUB_PATH
+          & $exe version | Out-Null
+          if($LASTEXITCODE -ne 0){throw 'rclone binary check failed'}
+      - name: Restore latest durable MT5 Custom history
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-native-state.ps1 -Mode restore
+      - name: Import January 2023 XAUUSD HistData into custom symbol and verify every tick
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: |
+          if($env:HISTDATA_LAST_MONTH -eq '202301'){
+            Write-Host 'January native state already checkpointed; importer not rerun.'
+          } else {
+            ./scripts/import-histdata-month.ps1 -Month 202301
+          }
+      - name: Save SHA256-verified two-slot Custom history snapshot
+        shell: pwsh
+        if: success()
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          if($env:HISTDATA_LAST_MONTH -eq '202301'){
+            Write-Host 'Verified existing January checkpoint; snapshot not overwritten.'
+          } else {
+            ./scripts/histdata-native-state.ps1 -Mode snapshot -Month 202301
+          }
+      - name: Publish non-sensitive importer report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-mt5-native-import-202301
+          path: output/histdata-import-202301.json
+          if-no-files-found: ignore
+          retention-days: 14
