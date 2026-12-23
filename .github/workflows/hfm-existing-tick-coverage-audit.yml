@@ -51,6 +51,7 @@ jobs:
           (Split-Path $bin -Parent) >> $env:GITHUB_PATH
           & $bin version
           if($LASTEXITCODE -ne 0){throw 'rclone check failed'}
+      # Verify source integrity only after all dedicated MT5 processes are closed.
       - name: Restore existing archive and audit each day in MT5 (no bulk broker request)
         shell: pwsh
         env:
