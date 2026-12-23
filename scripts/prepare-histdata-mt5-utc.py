@@ -101,8 +101,16 @@ def convert(archive, manifest_file, month, output, report, october_overlap=False
                 utc = naive + dt.timedelta(hours=current_offset_hours)
                 if clamp_one_second and previous is not None and utc < previous:
                     correction_ms = round((previous - utc).total_seconds() * 1000)
-                    if correction_ms > 1000 or utc.date() != previous.date():
-                        raise ValueError(f"UTC monotonic correction exceeds 1s/same-day limit, row={count+1}")
+                    # UTC midnight may fall inside one source-local date. A bounded
+                    # 1000ms rollback is acceptable across that UTC boundary; the
+                    # raw same-day check above still rejects true source-day resets.
+                    if correction_ms > 1000 or (
+                        source_previous is not None and naive.date() != source_previous.date()
+                    ):
+                        raise ValueError(
+                            f"UTC monotonic correction exceeds 1000ms or crosses source-local date, "
+                            f"row={count+1}, shift_ms={correction_ms}"
+                        )
                     maximum_correction_ms = max(maximum_correction_ms, correction_ms)
                     corrected_timestamps += 1
                     utc = previous
