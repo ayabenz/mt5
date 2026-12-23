@@ -58,34 +58,31 @@ jobs:
         env:
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
         run: ./scripts/histdata-native-state.ps1 -Mode restore
-      - name: Import January 2023 XAUUSD HistData into custom symbol and verify every tick
+      - name: Choose next month after durable checkpoint
+        id: next
+        shell: pwsh
+        run: ./scripts/select-histdata-import-next.ps1
+      - name: Import next HistData month into existing custom symbol and verify ticks
+        if: steps.next.outputs.complete != 'true'
         shell: pwsh
         env:
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
           HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
           HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
-        run: |
-          if($env:HISTDATA_LAST_MONTH -eq '202301'){
-            Write-Host 'January native state already checkpointed; importer not rerun.'
-          } else {
-            ./scripts/import-histdata-month.ps1 -Month 202301
-          }
+          MONTH: ${{ steps.next.outputs.month }}
+        run: ./scripts/import-histdata-month.ps1 -Month $env:MONTH
       - name: Save SHA256-verified two-slot Custom history snapshot
         shell: pwsh
-        if: success()
+        if: steps.next.outputs.complete != 'true'
         env:
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
-        run: |
-          if($env:HISTDATA_LAST_MONTH -eq '202301'){
-            Write-Host 'Verified existing January checkpoint; snapshot not overwritten.'
-          } else {
-            ./scripts/histdata-native-state.ps1 -Mode snapshot -Month 202301
-          }
+          MONTH: ${{ steps.next.outputs.month }}
+        run: ./scripts/histdata-native-state.ps1 -Mode snapshot -Month $env:MONTH
       - name: Publish non-sensitive importer report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: histdata-mt5-native-import-202301
-          path: output/histdata-import-202301.json
+          name: histdata-mt5-native-import-${{ github.run_id }}
+          path: output/histdata-import-*.json
           if-no-files-found: ignore
           retention-days: 14
