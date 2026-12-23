@@ -1,27 +1,27 @@
 $ErrorActionPreference = 'Stop'
-$home = $env:MT5_HOME
+$terminalHome = $env:MT5_HOME
 $month = $env:MT5_ARCHIVE_PROBE_MONTH
 if ($month -notmatch '^202[3-6](0[1-9]|1[0-2])$') { throw 'Invalid backfill YYYYMM' }
 if ($env:MT5_SYMBOL -ne 'XAUUSD') { throw 'Only XAUUSD supported' }
-if ([string]::IsNullOrWhiteSpace($home) -or -not (Test-Path (Join-Path $home 'terminal64.exe'))) { throw 'HFM MT5 missing' }
+if ([string]::IsNullOrWhiteSpace($terminalHome) -or -not (Test-Path (Join-Path $terminalHome 'terminal64.exe'))) { throw 'HFM MT5 missing' }
 if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'HFM demo secrets missing' }
 $out = Join-Path $env:GITHUB_WORKSPACE 'output'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $report = Join-Path $out 'monthly-acquisition.json'
-$src = Join-Path $home 'MQL5\Scripts\HFM_Monthly_Tick_Acquirer.mq5'
+$src = Join-Path $terminalHome 'MQL5\Scripts\HFM_Monthly_Tick_Acquirer.mq5'
 $ex5 = [IO.Path]::ChangeExtension($src,'.ex5')
 $compilerLog = Join-Path $env:RUNNER_TEMP 'monthly-acquirer-compile.log'
-$monthFile = Join-Path $home 'MQL5\Files\hfm-backfill-month.txt'
-$resultFile = Join-Path $home 'MQL5\Files\hfm-backfill-result.txt'
+$monthFile = Join-Path $terminalHome 'MQL5\Files\hfm-backfill-month.txt'
+$resultFile = Join-Path $terminalHome 'MQL5\Files\hfm-backfill-result.txt'
 $iniFile = Join-Path $env:RUNNER_TEMP 'hfm-monthly-backfill.ini'
-$terminal = Join-Path $home 'terminal64.exe'
+$terminal = Join-Path $terminalHome 'terminal64.exe'
 $proc = $null
 try {
     New-Item -ItemType Directory -Force -Path (Split-Path $src -Parent) | Out-Null
     New-Item -ItemType Directory -Force -Path (Split-Path $monthFile -Parent) | Out-Null
     Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'src\HFM_Monthly_Tick_Acquirer.mq5') -Destination $src -Force
     Remove-Item -LiteralPath $ex5,$compilerLog,$resultFile -Force -ErrorAction SilentlyContinue
-    $editor = Join-Path $home 'metaeditor64.exe'
+    $editor = Join-Path $terminalHome 'metaeditor64.exe'
     $compile = Start-Process -FilePath $editor -ArgumentList ('/portable /compile:"'+$src+'" /log:"'+$compilerLog+'"') -PassThru
     if (-not $compile.WaitForExit(180000)) {
         Stop-Process -Id $compile.Id -Force -ErrorAction SilentlyContinue
