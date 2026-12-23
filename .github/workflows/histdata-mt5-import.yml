@@ -10,6 +10,7 @@ on:
 permissions:
   contents: read
   actions: write
+  issues: write
 
 concurrency:
   group: histdata-mt5-native-custom-history-ea-ci
@@ -34,7 +35,7 @@ jobs:
           if($LASTEXITCODE -ne 0){throw 'Python syntax validation failed'}
           python scripts/test-histdata-2026-normalizer.py
           if($LASTEXITCODE -ne 0){throw 'Timestamp normalization regression test failed'}
-      # Rechecked importer script after resolving a generated PowerShell parsing error.
+      # Validate scripts before installation and before touching the MT5 database.
       - name: Validate PowerShell import scripts parse cleanly
         shell: pwsh
         run: |
@@ -119,3 +120,27 @@ jobs:
           path: output/histdata-import-*.json
           if-no-files-found: ignore
           retention-days: 14
+
+  notify-failure:
+    needs: native-import
+    if: ${{ always() && needs.native-import.result == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open or update GitHub issue with failed run information
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title='HistData MT5 importer failure (automatic incident)'
+          failed="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion=="failure") | {name: .name, steps: [.steps[] | select(.conclusion=="failure") | .name]}] | tostring' || true)"
+          body="$(printf 'Automatic importer failure detected.\n\nRun: %s\nFailed stages: %s\n\nLast verified MT5 snapshot stays intact. Investigate the failure without bypassing timestamp or source-integrity checks.\n' "$RUN_URL" "$failed")"
+          number="$(gh issue list --repo "$REPO" --state open --json number,title --jq '.[] | select(.title=="HistData MT5 importer failure (automatic incident)") | .number' | head -1)"
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$title" --body "$body"
+          fi
