@@ -8,7 +8,7 @@ $cfg=$null
 try {
   while($next -le [datetime]'2026-11-01') {
     $ym=$next.ToString('yyyyMM')
-    if($ym -in @('202310','202410','202510','202610')) {
+    if($ym -in @('202310','202410','202510')) {
       $quarantined+=$ym
       $next=$next.AddMonths(1)
       continue
@@ -34,12 +34,25 @@ try {
          $audit.zip_sha256_verified -ne $true -or [long]$audit.rows -le 0) {
         throw "Audit/manifest SHA256 or month validation failed for $ym"
       }
-      if($audit.status -ne 'structurally_valid' -or [long]$audit.timestamp_regressions -ne 0 -or
+      $clean=($audit.status -eq 'structurally_valid' -and [long]$audit.timestamp_regressions -eq 0)
+      $boundedOneSecondCandidate=(
+        $ym -ge '202606' -and $ym -le '202611' -and
+        $audit.status -eq 'needs_review' -and
+        [long]$audit.timestamp_regressions -gt 0 -and
+        [long]$audit.unclassified_timestamp_regressions -eq [long]$audit.timestamp_regressions -and
+        [long]$audit.suspected_dst_clock_overlaps -eq 0
+      )
+      # Importer independently verifies EVERY raw backward step is <=1000ms and
+      # in the same day, otherwise the month is rejected without state snapshot.
+      if((-not $clean -and -not $boundedOneSecondCandidate) -or
          [long]$audit.rows_invalid -ne 0 -or [long]$audit.crossed_or_invalid_spreads -ne 0) {
-        Write-Host "Quarantining ${ym}: source tick chronology failed full-row audit."
+        Write-Host "Quarantining ${ym}: tick audit does not meet correction policy."
         $quarantined+=$ym
         $next=$next.AddMonths(1)
         continue
+      }
+      if($boundedOneSecondCandidate){
+        Write-Host "Month $ym: provisional one-second correction selected; importer must enforce magnitude and same-day guard."
       }
     }
     break
