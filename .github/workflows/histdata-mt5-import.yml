@@ -1,6 +1,10 @@
 name: HistData MT5 native custom symbol import (resumable)
 
 on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-mt5-import.yml'
   workflow_dispatch:
 
 permissions:
