@@ -42,6 +42,7 @@ jobs:
             diagnostics
             configs
           sparse-checkout-cone-mode: true
+      # Fail early on parser errors before any binary or history downloads.
       - name: Validate PowerShell scripts before installing terminal
         shell: pwsh
         run: |
