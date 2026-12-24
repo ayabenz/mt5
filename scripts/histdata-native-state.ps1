@@ -37,10 +37,33 @@ try {
   if($Mode -eq 'restore') {
     if($existing) {
       $slot=if($previous.slot -eq 'a'){$remoteZipA}else{$remoteZipB}
-      & rclone copyto $slot $zip --drive-root-folder-id $driveId --retries 2
-      if($LASTEXITCODE -ne 0){ throw 'Native custom history snapshot missing' }
+      # Immutable workflow cache is optional. The Drive manifest remains the
+      # source of truth; cache MUST match its SHA256 before extraction.
+      $cachedZip=if($env:HISTDATA_SNAPSHOT_CACHE_PATH){$env:HISTDATA_SNAPSHOT_CACHE_PATH}else{''}
+      $cacheVerified=$false
+      if($cachedZip -and (Test-Path -LiteralPath $cachedZip -PathType Leaf)){
+        $candidateHash=(Get-FileHash -LiteralPath $cachedZip -Algorithm SHA256).Hash.ToLowerInvariant()
+        if($candidateHash -ceq $previous.snapshot_sha256){
+          Copy-Item -LiteralPath $cachedZip -Destination $zip -Force
+          $cacheVerified=$true
+          Write-Host 'HISTDATA_RESTORE_SOURCE=github-cache sha256_verified=true'
+        }else{
+          Write-Host 'HISTDATA_RESTORE_CACHE_REJECTED sha256_mismatch=true; using Drive'
+          Remove-Item -LiteralPath $cachedZip -Force -ErrorAction SilentlyContinue
+        }
+      }
+      if(-not $cacheVerified){
+        & rclone copyto $slot $zip --drive-root-folder-id $driveId --retries 2
+        if($LASTEXITCODE -ne 0){ throw 'Native custom history snapshot missing' }
+        Write-Host 'HISTDATA_RESTORE_SOURCE=drive'
+      }
       $sha=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
       if($sha -cne $previous.snapshot_sha256){ throw 'Native custom history snapshot SHA256 mismatch' }
+      if(-not $cacheVerified -and $cachedZip){
+        New-Item -ItemType Directory -Force -Path (Split-Path $cachedZip -Parent)|Out-Null
+        Copy-Item -LiteralPath $zip -Destination $cachedZip -Force
+        Write-Host 'HISTDATA_CACHE_POPULATED sha256_verified=true'
+      }
       if(Test-Path -LiteralPath $custom){
         # A freshly installed MT5 may pre-create bases/Custom even on an empty runner.
         # Never merge snapshot data into this directory: move it aside on the isolated runner.
