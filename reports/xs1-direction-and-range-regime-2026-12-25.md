@@ -28,7 +28,7 @@ Original EMA pullback was not used for entry, to avoid recycling the same weak t
 - Only fully completed candles and no future swing points; all original protective SL 1.5×M5 ATR, RR=1:2, BE/trailing, 1% equity risk, daily DD 3%, maximum DD 10%, spread max 0.50, fixed USDIDR 18,000 *risk bound*, one position/symbol are unchanged.
 - Technical-only tester: historical USD news filter exempted explicitly, not independently validated.
 
-Independent MT5 tester evidence for first run: https://github.com/ayabenz/mt5/actions/runs/51638973200 . Four MT5 jobs SUCCESS; comparator failed due to the artifact download loop requesting `breakout` instead of `mr`. **This was workflow artifact naming, not a failed trading test.** Corrected commit triggered rerun: https://github.com/ayabenz/mt5/actions/runs/51639635399 .
+Independent MT5 tester evidence for first run: https://github.com/ayabenz/mt5/actions/runs/51638973200 . Four MT5 jobs SUCCESS; comparator failed due to the artifact download loop requesting `breakout` instead of `mr`. **This was workflow artifact naming, not a failed trading test.** Corrected verification run https://github.com/ayabenz/mt5/actions/runs/51639635399 **SUCCESS**: four independent Windows MT5 jobs and market-input comparator passed.
 
 | Training | Mode | Trades | Net IDR | PF | Max equity DD |
 |---|---|---:|---:|---:|---:|
@@ -37,7 +37,9 @@ Independent MT5 tester evidence for first run: https://github.com/ayabenz/mt5/ac
 | Q4 2024 | EMA pullback baseline | 70 | -595,447.33 | 0.57 | 9.96% |
 | Q4 2024 | Range mean reversion | **36** | **-61,125.37** | **0.91** | **3.40%** |
 
-The Q4 range hypothesis **reduced losses and drawdown** substantially but did not generate net profit, and in February it performed much worse than baseline. It is not a robust profit edge, so **do not promote or tune threshold values to rescue a given month**. The trade sample remains far below 300 across these two windows.
+Additional **frozen March 2025** confirmation (https://github.com/ayabenz/mt5/actions/runs/51640314647 — 2 Windows MetaEditor+MT5 jobs and comparator SUCCESS): baseline 30 trades / **-IDR 337,738.21** / PF 0.52 / equity DD 7.13%; mean-reversion 6 trades / **+IDR 71,417.22** / PF 1.70 / equity DD 2.11%. The +71k positive March result is based on only 6 trades and is NOT evidence for daily +1% gains or a validated edge.
+
+The Q4 range hypothesis **reduced losses and drawdown** substantially but did not generate net profit, and in February it performed much worse than baseline. It is not a robust profit edge, so **do not promote or tune threshold values to rescue a given month**. The total of 49 trades across Q4, February and March individual experiments is still far below 300 and the tests are separate equity resets, not a single contiguous run.
 
 ## Decision and next evidence gate
 
