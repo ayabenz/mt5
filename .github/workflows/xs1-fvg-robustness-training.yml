@@ -1,0 +1,249 @@
+name: XAUUSD Strategy 1 frozen FVG training robustness February and Q4
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/xs1-fvg-robustness-training.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xs1-fvg-robustness-training-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  histdata-smoke:
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - period: feb2025
+            variant: baseline
+            from: '2025.02.01'
+            to: '2025.02.28'
+          - period: feb2025
+            variant: fvg
+            from: '2025.02.01'
+            to: '2025.02.28'
+          - period: q42024
+            variant: baseline
+            from: '2024.10.01'
+            to: '2024.12.31'
+          - period: q42024
+            variant: fvg
+            from: '2024.10.01'
+            to: '2024.12.31'
+    runs-on: windows-latest
+    timeout-minutes: 48
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            diagnostics
+            configs
+          sparse-checkout-cone-mode: true
+      # Fail early on parser errors before any binary or history downloads.
+      - name: Validate PowerShell scripts before installing terminal
+        shell: pwsh
+        run: |
+          foreach($script in @('scripts/histdata-native-state.ps1','scripts/histdata-cache-manifest.ps1','diagnostics/inventory-histdata-native.ps1','scripts/histdata-range-shard.ps1','diagnostics/run-xs1-pattern-lab.ps1')) {
+            $t=$null;$errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script),[ref]$t,[ref]$errors)|Out-Null
+            if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw "Invalid PowerShell script: $script"}
+          }
+      - name: Restore cached portable rclone
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Verify rclone executable
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $exe)){throw 'Portable rclone cache missing; fail closed'}
+          (Split-Path $exe -Parent) >> $env:GITHUB_PATH
+          & $exe version
+          if($LASTEXITCODE -ne 0){throw 'rclone unavailable'}
+      - name: Resolve authoritative snapshot checksum from small Drive manifest
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-cache-manifest.ps1
+      - name: Validate training dates and construct SHA-bound range cache key
+        shell: pwsh
+        env:
+          REQUEST_FROM: ${{ matrix.from }}
+          REQUEST_TO: ${{ matrix.to }}
+        run: |
+          $a=[datetime]::ParseExact($env:REQUEST_FROM,'yyyy.MM.dd',[Globalization.CultureInfo]::InvariantCulture)
+          $b=[datetime]::ParseExact($env:REQUEST_TO,'yyyy.MM.dd',[Globalization.CultureInfo]::InvariantCulture)
+          if($a -gt $b -or $a -lt [datetime]'2023-02-01' -or $b -gt [datetime]'2025-04-30'){throw 'Training-only dates required'}
+          if((($b.Year-$a.Year)*12+$b.Month-$a.Month+1) -gt 12){throw 'Split training into 12-month windows'}
+          "XS1_FROM_DATE=$env:REQUEST_FROM" >> $env:GITHUB_ENV
+          "XS1_TO_DATE=$env:REQUEST_TO" >> $env:GITHUB_ENV
+          $key="histdata-range-$($env:REQUEST_FROM.Replace('.',''))-$($env:REQUEST_TO.Replace('.',''))-$($env:HISTDATA_SNAPSHOT_SHA256)-v1"
+          "XS1_RANGE_CACHE_KEY=$key" >> $env:GITHUB_ENV
+      # Validate warm-cache path against the same immutable March tester baseline.
+      - name: Restore SHA256-pinned date-range shard if cached
+        id: shardcache
+        uses: actions/cache@v4
+        with:
+          path: .cache/histdata-range-shard
+          key: ${{ env.XS1_RANGE_CACHE_KEY }}
+      - name: Restore verified native HistData ZIP from GitHub cache when shard unavailable
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        id: historycache
+        uses: actions/cache@v4
+        with:
+          path: .cache/histdata/native-state.zip
+          key: ${{ env.HISTDATA_SNAPSHOT_CACHE_KEY }}
+      - name: Restore signed HFM installer binary cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/hfm-installer
+          key: hfm-demo4-signed-installer-2026-12-v1
+      - name: Install/reuse signed HFM MetaTrader 5 (no credentials cached)
+        shell: pwsh
+        env:
+          HFM_INSTALLER_CACHE_DIR: ${{ github.workspace }}\.cache\hfm-installer
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore SHA256 verified full history (first run only)
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_CACHE_PATH: ${{ github.workspace }}\.cache\histdata\native-state.zip
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-native-state.ps1 -Mode restore
+      # Repeat benchmark: immutable HistData cache can now be reused by SHA256.
+      - name: Inventory full native archive before sharding
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./diagnostics/inventory-histdata-native.ps1
+      - name: Build date-range shard from checksum-verified full native state
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_SHA256: ${{ env.HISTDATA_SNAPSHOT_SHA256 }}
+        run: ./scripts/histdata-range-shard.ps1 -Mode build -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+      - name: Restore only requested date-range history when shard cached
+        if: steps.shardcache.outputs.cache-hit == 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_SHA256: ${{ env.HISTDATA_SNAPSHOT_SHA256 }}
+        run: ./scripts/histdata-range-shard.ps1 -Mode restore -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+      - name: Require verified checkpoint when source is full snapshot
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          if($env:HISTDATA_LAST_MONTH -ne '202611'){throw 'Expected November 2026 HistData checkpoint'}
+      - name: Compile selected immutable experiment EA on same runner
+        shell: pwsh
+        env:
+          TEST_EA: XAUUSD_HistData_Scalper_PatternLab
+        run: |
+          $root=$env:MT5_HOME
+          if(-not $root){throw 'MT5_HOME missing'}
+          $name=$env:TEST_EA
+          if($name -ne 'XAUUSD_HistData_Scalper_PatternLab'){throw 'Unexpected research EA'}
+          $src=Join-Path $env:GITHUB_WORKSPACE ("src/$name.mq5")
+          $dest=Join-Path $root ("MQL5/Experts/$name.mq5")
+          $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
+          $log=Join-Path $env:RUNNER_TEMP 'histdata050-compile.log'
+          New-Item -ItemType Directory -Path (Split-Path $dest -Parent) -Force | Out-Null
+          Copy-Item $src $dest -Force
+          Remove-Item $ex5,$log -Force -ErrorAction SilentlyContinue
+          $p=Start-Process -FilePath (Join-Path $root 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dest+'" /log:"'+$log+'"') -PassThru
+          if(-not $p.WaitForExit(180000)){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue;throw 'HistData EA compile timeout'}
+          if(-not (Test-Path $ex5) -or -not (Test-Path $log) -or (Get-Content $log -Raw) -notmatch '(?i)\b0 errors?\b'){throw 'HistData EA compile not verified'}
+          Write-Host 'HISTDATA_IDR18000_COMPILE_SUCCESS errors=0'
+
+      - name: Run read-only technical training backtest with selected filter flags
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+          EXPERIMENT_VARIANT: ${{ matrix.variant }}
+        run: |
+          & ./diagnostics/run-xs1-pattern-lab.ps1 -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE -Variant $env:EXPERIMENT_VARIANT
+      - name: Save fixed-parameter FVG vs baseline training results
+        shell: pwsh
+        env:
+          EXPERIMENT_VARIANT: ${{ matrix.variant }}
+          EXPERIMENT_PERIOD: ${{ matrix.period }}
+        run: |
+          $file='output/histdata-xs1-pattern-lab-metrics.json'
+          if(-not (Test-Path $file)){throw 'No MT5 metrics'}
+          $m=(Get-Content $file -Raw|ConvertFrom-Json).metrics
+          $trades=[long]$m.total_trades
+          $ticks=[long]$m.ticks
+          $bars=[long]$m.bars
+          if($ticks -le 0 -or $bars -le 0){throw 'No real tick or M5 bars processed'}
+          $net=[double]::Parse(($m.total_net_profit -replace '[^0-9.-]',''),[Globalization.CultureInfo]::InvariantCulture)
+          [ordered]@{
+            period=$env:EXPERIMENT_PERIOD;variant=$env:EXPERIMENT_VARIANT
+            ticks=$ticks;bars=$bars;trades=$trades;net_profit_idr=$net
+            profit_factor=[string]$m.profit_factor
+            max_equity_dd=[string]$m.equity_drawdown_maximal
+            fixed_params='FVG gap 0.1 ATR, max age 18 M5 bars; risk 1%, RR 2, USDIDR risk 18000'
+            training_only=$true
+          }|ConvertTo-Json|Set-Content 'output/xs1-pattern-result.json' -Encoding UTF8
+          Write-Host "XS1_FVG_ROBUSTNESS period=$env:EXPERIMENT_PERIOD variant=$env:EXPERIMENT_VARIANT trades=$trades net_idr=$net PF=$($m.profit_factor) DD=$($m.equity_drawdown_maximal)"
+      - name: Publish safe metrics and preflight only, not account journals or raw reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xs1-fvg-${{ matrix.period }}-${{ matrix.variant }}-${{ github.run_id }}
+          path: |
+            output/xs1-pattern-result.json
+            output/histdata-xs1-pattern-lab-metrics.json
+            output/histdata-xs1-pattern-lab-filter-counters.json
+            output/histdata-xs1-pattern-lab-status.json
+          if-no-files-found: ignore
+          retention-days: 14
+  compare:
+    needs: [histdata-smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Retrieve fixed-hypothesis FVG and baseline summaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for p in feb2025 q42024; do
+            for v in baseline fvg; do
+              mkdir -p "$p/$v"
+              gh run download "${{ github.run_id }}" --repo "${{ github.repository }}" \
+                -n "xs1-fvg-$p-$v-${{ github.run_id }}" -D "$p/$v"
+            done
+          done
+      - name: Confirm equal market input and summarize profits without tuning
+        run: |
+          python3 - <<'PY'
+          import json
+          for period in ('feb2025','q42024'):
+              a=json.load(open(f'{period}/baseline/xs1-pattern-result.json',encoding='utf-8-sig'))
+              b=json.load(open(f'{period}/fvg/xs1-pattern-result.json',encoding='utf-8-sig'))
+              assert (a['ticks'],a['bars'])==(b['ticks'],b['bars']), 'Mismatched market data'
+              print('XS1_FVG_COMPARISON',json.dumps({
+                  'period':period,'ticks':a['ticks'],
+                  'baseline_trades':a['trades'],'fvg_trades':b['trades'],
+                  'baseline_net_idr':a['net_profit_idr'],'fvg_net_idr':b['net_profit_idr'],
+                  'net_change_idr':round(b['net_profit_idr']-a['net_profit_idr'],2),
+                  'baseline_pf':a['profit_factor'],'fvg_pf':b['profit_factor'],
+                  'baseline_dd':a['max_equity_dd'],'fvg_dd':b['max_equity_dd'],
+                  'training_only':True,
+              },separators=(',',':')))
+          PY
