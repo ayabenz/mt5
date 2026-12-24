@@ -154,7 +154,7 @@ jobs:
           $root=$env:MT5_HOME
           if(-not $root){throw 'MT5_HOME missing'}
           $name=$env:TEST_EA
-          if($name -ne 'XAUUSD_HistData_Scalper_IDR18000','XAUUSD_HistData_Scalper_PullbackConfirm') {throw 'Unexpected EA'}
+          if($name -notin @('XAUUSD_HistData_Scalper_IDR18000','XAUUSD_HistData_Scalper_PullbackConfirm')){throw 'Unexpected EA'}
           $src=Join-Path $env:GITHUB_WORKSPACE ("src/$name.mq5")
           $dest=Join-Path $root ("MQL5/Experts/$name.mq5")
           $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
