@@ -174,6 +174,12 @@ Visual=0
   }
   # Read only whitelisted aggregate EA diagnostics; no raw tester journal is shared.
   & (Join-Path $env:GITHUB_WORKSPACE 'scripts/extract-ea-counters.ps1') -TerminalHome $homePath -OutPath (Join-Path $env:GITHUB_WORKSPACE 'output\histdata-tripleema-pinbar-m1-march2025-filter-counters.json')
+  $countersPath=Join-Path $env:GITHUB_WORKSPACE 'output\histdata-tripleema-pinbar-m1-march2025-filter-counters.json'
+  if(Test-Path -LiteralPath $countersPath){
+    $counterReport=Get-Content -LiteralPath $countersPath -Raw | ConvertFrom-Json
+    $counterReport.counter_semantics='First rejection on each newly closed M1 bar; invalid_quote counted per tick.'
+    $counterReport | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $countersPath -Encoding UTF8
+  }
   $safe=[ordered]@{
     workflow='HistData dedicated EA M1 triple EMA pin bar March 2025 training backtest'
     custom_symbol='XAUUSD_HISTDATA'
