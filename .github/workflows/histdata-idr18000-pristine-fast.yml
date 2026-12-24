@@ -81,6 +81,7 @@ jobs:
         with:
           path: .cache/hfm-pristine
           key: hfm-demo4-pristine-binaries-2026-12-v1
+      # Robocopy success (1-7) is normalized before the next step.
       - name: Prepare isolated signed MT5 working copy outside cache
         shell: pwsh
         env:
