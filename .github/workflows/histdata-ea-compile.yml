@@ -1,0 +1,65 @@
+name: Compile HistData XAUUSD Scalper 5 percent spread
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-ea-compile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-histdata:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - uses: actions/cache@v4
+        with:
+          path: C:\Program Files\MetaTrader 5
+          key: mt5-win-hosted-2026-v1
+      - name: Install or reuse MT5 for MetaEditor
+        shell: pwsh
+        run: ./scripts/setup-mt5.ps1
+      - name: Check HistData variant inputs, isolation and original EA unchanged
+        shell: pwsh
+        run: |
+          $variant=Get-Content 'src/XAUUSD_HistData_Scalper_V1.mq5' -Raw
+          $original=Get-Content 'src/XAUUSD_Scalper_V1.mq5' -Raw
+          $set=Get-Content 'configs/histdata_5percent.set' -Raw
+          if($variant -notmatch 'input double MaxSpreadPercent=5\.0;' -or
+             $variant -notmatch '\(q\.ask-q\.bid\)/q\.bid\*100\.0>MaxSpreadPercent' -or
+             $variant -notmatch '_Symbol!="XAUUSD_HISTDATA"' -or
+             $variant -notmatch 'MQL_TESTER' -or
+             $original -notmatch 'input double MaxSpreadPrice=0\.30;' -or
+             $set -notmatch 'MaxSpreadPercent=5\.0' -or
+             $set -notmatch 'AllowTesterWithoutNews=true'){
+              throw 'HistData spread control, source isolation or news-override config invalid'
+          }
+          Write-Host 'HISTDATA_VARIANT_CHECKS_PASS original_EA_unchanged=true max_spread_percent=5'
+      - name: Compile isolated HistData EA with actual MetaEditor
+        shell: pwsh
+        run: |
+          $root=$env:MT5_HOME
+          if(-not $root){throw 'MT5_HOME missing'}
+          $editor=Join-Path $root 'metaeditor64.exe'
+          if(-not (Test-Path $editor)){throw 'MetaEditor missing'}
+          $dest=Join-Path $root 'MQL5\Experts\XAUUSD_HistData_Scalper_V1.mq5'
+          $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
+          $log=Join-Path $env:RUNNER_TEMP 'histdata-ea-compile.log'
+          New-Item -ItemType Directory -Force -Path (Split-Path $dest -Parent)|Out-Null
+          Copy-Item src/XAUUSD_HistData_Scalper_V1.mq5 $dest -Force
+          Remove-Item $ex5,$log -Force -ErrorAction SilentlyContinue
+          $p=Start-Process -FilePath $editor -ArgumentList ('/portable /compile:"'+$dest+'" /log:"'+$log+'"') -PassThru
+          if(-not $p.WaitForExit(180000)){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue;throw 'Compile exceeded deadline'}
+          if(-not (Test-Path $log) -or -not (Test-Path $ex5)){
+            throw 'Missing MetaEditor compiler log or EX5 output'
+          }
+          $out=Get-Content $log -Raw
+          if($out -notmatch '(?i)\b0 errors?\b'){throw 'HistData variant compile errors detected'}
+          Write-Host 'HISTDATA_VARIANT_COMPILE_SUCCESS compiler_errors=0 ex5=true'
+          '### HistData separate EA compiled: 0 errors; 5% of Bid spread threshold. Backtest not yet run.' >> $env:GITHUB_STEP_SUMMARY
