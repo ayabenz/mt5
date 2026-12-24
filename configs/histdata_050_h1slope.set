@@ -1,0 +1,10 @@
+; Research candidate: H1 EMA50 slope confirmation on closed bars.
+; Controls unchanged from histdata_050.set; news filter explicitly waived for technical-only test.
+MaxSpreadPrice=0.50
+RiskPercent=1.0
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+AllowTesterWithoutNews=true
+UseH1Slope=true
+H1SlopeLookback=3
