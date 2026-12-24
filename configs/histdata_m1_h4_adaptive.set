@@ -1,0 +1,10 @@
+; Isolated Strategy 1 H1/H4 regime training (technical-only news exemption)
+HigherTFMode=2
+H4StrongGapATR=0.25
+MaxSpreadPrice=0.50
+RiskPercent=1.0
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+FixedUSDIDRRate=18000.0
+AllowTesterWithoutNews=true
