@@ -42,13 +42,18 @@ foreach($file in ($files | Sort-Object FullName -Unique)){
      $seen[$signature]=$true
      $item=[ordered]@{}
      for($i=0;$i -lt $labels.Count;$i++){$item[$labels[$i]]=[long]$m.Groups[$i+1].Value}
+     # Optional candidate-only trailing counters. Baseline EA format stays valid.
+     foreach($name in @('h1_slope_block_buy','h1_slope_block_sell')){
+       $extra=[regex]::Match($payload,('(?:^|;)'+$name+'=(\d{1,12})(?:;|$)'))
+       $item[$name]=$(if($extra.Success){[long]$extra.Groups[1].Value}else{0})
+     }
      $found+=,$item
    }
  }catch{Write-Host 'Tester diagnostics: inaccessible journal ignored.'}
 }
 $out=[ordered]@{schema_version=1; source='EA OnDeinit tester counters'; counter_semantics='First rejection at new M5 bar; invalid_quote is per tick'; available=($found.Count -gt 0); instances=$found.Count; duplicate_records_ignored=$duplicates; counts=[ordered]@{}}
 if($found.Count -gt 0){
- foreach($k in $labels){
+ foreach($k in ($labels + @('h1_slope_block_buy','h1_slope_block_sell'))){
    if($k -in @('required_equity_min_idr','min_lot_loss_min_idr')){
      $values=@($found | ForEach-Object {$_[$k]} | Where-Object {$_ -gt 0})
      $out.counts[$k]= $(if($values.Count -gt 0){($values | Measure-Object -Minimum).Minimum}else{0})
