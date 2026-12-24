@@ -1,0 +1,16 @@
+; Strategy 1 exit-management ablation: fixed-exit; historical technical-only research
+; Initial SL and TP ALWAYS present. Daily and maximum drawdown unchanged.
+UseBE=false
+UseTrailing=false
+BE_R=0.75
+BE_OffsetPrice=0.03
+TrailStartR=1.0
+TrailDistanceR=0.75
+RiskPercent=1.0
+RewardRisk=2.0
+SL_ATR=1.5
+MaxSpreadPrice=0.50
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+FixedUSDIDRRate=18000.0
+AllowTesterWithoutNews=true
