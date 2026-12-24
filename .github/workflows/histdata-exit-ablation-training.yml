@@ -35,7 +35,7 @@ jobs:
           VARIANT: ${{ matrix.variant }}
           MONTH: ${{ matrix.month }}
         run: |
-          $paths=@('scripts/histdata-native-state.ps1',"diagnostics/run-histdata-$env:VARIANT-$env:MONTH"+'2025.ps1')
+          $paths=@('scripts/histdata-native-state.ps1',"diagnostics/run-histdata-${env:VARIANT}-${env:MONTH}2025.ps1")
           foreach($path in $paths) {
             $errors=$null;$tokens=$null
             [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path),[ref]$tokens,[ref]$errors)|Out-Null
