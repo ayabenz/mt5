@@ -28,8 +28,8 @@ jobs:
       - name: Verify HistData-only changes against original EA and safe inputs
         shell: pwsh
         run: |
-          $variant=Get-Content 'src/XAUUSD_HistData_Scalper_V1.mq5' -Raw
-          $original=Get-Content 'src/XAUUSD_Scalper_V1.mq5' -Raw
+          $variant=(Get-Content 'src/XAUUSD_HistData_Scalper_V1.mq5' -Raw).Replace("`r`n","`n")
+          $original=(Get-Content 'src/XAUUSD_Scalper_V1.mq5' -Raw).Replace("`r`n","`n")
           $set=Get-Content 'configs/histdata_050.set' -Raw
           $expected=$original.Replace('input ulong Magic=26122201;','input ulong Magic=26122202;')
           $expected=$expected.Replace('input double MaxSpreadPrice=0.30;','input double MaxSpreadPrice=0.50;')
