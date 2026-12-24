@@ -4,14 +4,14 @@ on:
   push:
     branches: [ea-ci]
     paths:
-      - '.github/workflows/xs1-adxdi-di-training.yml'
+      - '.github/workflows/xs1-adx-di-training.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: xs1-adxdi-di-training-ea-ci
+  group: xs1-adx-di-training-ea-ci
   cancel-in-progress: false
 
 jobs:
@@ -56,7 +56,7 @@ jobs:
       - name: Validate PowerShell scripts before installing terminal
         shell: pwsh
         run: |
-          foreach($script in @('scripts/histdata-native-state.ps1','scripts/histdata-cache-manifest.ps1','diagnostics/inventory-histdata-native.ps1','scripts/histdata-range-shard.ps1','diagnostics/run-xs1-adxdi-di.ps1')) {
+          foreach($script in @('scripts/histdata-native-state.ps1','scripts/histdata-cache-manifest.ps1','diagnostics/inventory-histdata-native.ps1','scripts/histdata-range-shard.ps1','diagnostics/run-xs1-adx-di.ps1')) {
             $t=$null;$errors=$null
             [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script),[ref]$t,[ref]$errors)|Out-Null
             if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw "Invalid PowerShell script: $script"}
@@ -177,7 +177,7 @@ jobs:
           if($env:EXPERIMENT_VARIANT -eq 'baseline'){
             & ./diagnostics/run-histdata-idr18000-range.ps1 -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
           }elseif($env:EXPERIMENT_VARIANT -eq 'adxdi'){
-            & ./diagnostics/run-xs1-adxdi-di.ps1 -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+            & ./diagnostics/run-xs1-adx-di.ps1 -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
           }else{throw 'Unknown EA variant'}
       - name: Compare tester metrics for isolated closed-candle confirmation
         shell: pwsh
