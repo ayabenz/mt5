@@ -1,0 +1,21 @@
+; Triple EMA 8/21/125 + closed bullish/bearish pin bar, M1, HistData only.
+; Input spread is XAUUSD absolute Ask-Bid price units.
+; News filter remains enabled, but technical-only MT5 tester explicitly bypasses historical news calendar.
+EMAShort=8
+EMAMedium=21
+EMALong=125
+ATRPeriod=14
+PinWickBodyRatio=2.0
+PinWickRangeRatio=0.55
+MinBodyRangeRatio=0.08
+MaxSpreadPrice=0.50
+RiskPercent=1.0
+SL_ATR=1.5
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+UseSession=true
+SessionStartHour=8
+SessionEndHour=21
+UseNews=true
+AllowTesterWithoutNews=true
