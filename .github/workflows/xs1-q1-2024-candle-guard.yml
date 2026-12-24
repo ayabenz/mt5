@@ -52,7 +52,7 @@ jobs:
       - name: Validate PowerShell scripts before installing terminal
         shell: pwsh
         run: |
-          foreach($script in @('scripts/histdata-native-state.ps1','scripts/histdata-cache-manifest.ps1','diagnostics/inventory-histdata-native.ps1','scripts/histdata-range-shard.ps1','diagnostics/run-xs1-candleguard-range.ps1','diagnostics/run-histdata-idr18000-range.ps1')) {
+          foreach($script in @('scripts/histdata-native-state.ps1','scripts/histdata-cache-manifest.ps1','diagnostics/inventory-histdata-native.ps1','scripts/histdata-range-shard.ps1','diagnostics/run-xs1-candle-guard-range.ps1','diagnostics/run-histdata-idr18000-range.ps1')) {
             $t=$null;$errors=$null
             [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script),[ref]$t,[ref]$errors)|Out-Null
             if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw "Invalid PowerShell script: $script"}
@@ -171,7 +171,7 @@ jobs:
           HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
           TEST_RUNNER: ${{ matrix.runner }}
         run: |
-          if($env:TEST_RUNNER -notin @('diagnostics/run-xs1-candleguard-range.ps1','diagnostics/run-histdata-idr18000-range.ps1')){throw 'Unexpected runner'}
+          if($env:TEST_RUNNER -notin @('diagnostics/run-xs1-candle-guard-range.ps1','diagnostics/run-histdata-idr18000-range.ps1')){throw 'Unexpected runner'}
           & (Join-Path $env:GITHUB_WORKSPACE $env:TEST_RUNNER) -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
       - name: Export strictly comparable training metrics
         shell: pwsh
