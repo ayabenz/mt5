@@ -1,0 +1,10 @@
+; Research candidate only: strong H1 trend separation (EMA20 vs EMA50 >= 1 M5 ATR).
+; Other parameters identical to fixed USDIDR18000 Strategy 1 baseline.
+MaxSpreadPrice=0.50
+RiskPercent=1.0
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+FixedUSDIDRRate=18000.0
+MinH1GapATR=1.0
+AllowTesterWithoutNews=true
