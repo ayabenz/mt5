@@ -20,7 +20,7 @@ Research EA: `src/XAUUSD_HistData_Scalper_TradeAudit_V2.mq5`. Transcript: `XS1_T
 - **37/70 trades did not achieve MFE >= 0.75R, and every one of these 37 deals lost**. Their combined official-position ledger net was around **-IDR 1,387,087.87**.
 - 33 trades with MFE >= 0.75R had positive total net roughly **+IDR 791,640.54**. This is *post-entry realized price path segmentation*, not a valid trading filter available at the time of entry. Do not use MFE as an ex-ante predictive signal.
 - For trades with observed MAE >= 0.75R, 38 cases generated approximately -IDR 1,316,096.49. Large adverse movement appears before favorable movement in many losers.
-- Another 70-trade Q4 dataset has 63 exits with DEAL_REASON_SL, 6 with DEAL_REASON_TP and 1 with DEAL_REASON_SO, requiring continued review of protective exits and potential profit/stop asymmetry.
+- Another 70-trade Q4 dataset has 63 exits with DEAL_REASON_SL, 6 with DEAL_REASON_TP and 1 with DEAL_REASON_EXPERT (EA-initiated closure), requiring continued review of protective exits and potential profit/stop asymmetry.
 - Count of transactions and net parity passed in CI. Historical news exclusion remains explicit; $18,000 USDIDR is a *risk bound only*, not guaranteed MT5 P/L settlement FX.
 
 ## Experiment: high-range signal-candle guard
