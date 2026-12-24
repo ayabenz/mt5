@@ -1,0 +1,12 @@
+; XAUUSD HistData Strategy 1 fixed-rate IDR risk sensitivity scenario.
+; This is a research assumption, not historical FX. Tester settlement still MT5 internal.
+MaxSpreadPrice=0.50
+RiskPercent=1.0
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+FixedUSDIDRRate=18000.0
+AllowTesterWithoutNews=true
+
+; Direction-only controlled research scenario
+DirectionMode=0
