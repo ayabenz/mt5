@@ -93,7 +93,7 @@ ShutdownTerminal=1
   if(@(Get-Process terminal64 -ErrorAction SilentlyContinue).Count -gt 0){
     throw 'Preflight terminal still alive; refuse to run tester concurrently'
   }
-  Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'configs\histdata_m1_h4_$Variant.set') $testSet -Force
+  Copy-Item (Join-Path $env:GITHUB_WORKSPACE "configs\histdata_m1_h4_$Variant.set") $testSet -Force
   $setContent=Get-Content $testSet -Raw
   $expectedMode=if($Variant -eq 'strict'){'1'}else{'2'}
   if($setContent -notmatch ('(?m)^HigherTFMode='+$expectedMode+'\s*$') -or
