@@ -1,0 +1,73 @@
+name: HistData March 2025 M5 spread-only audit
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-spread-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: histdata-march-spread-audit-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  spread-audit:
+    runs-on: windows-latest
+    timeout-minutes: 24
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Validate scripts before modifying isolated runner
+        shell: pwsh
+        run: |
+          foreach($script in @('diagnostics/run-histdata-spread-audit.ps1','scripts/histdata-native-state.ps1')){
+            $tokens=$null
+            $errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script),[ref]$tokens,[ref]$errors)|Out-Null
+            if(@($errors).Count -gt 0){$errors|ForEach-Object{Write-Host $_.ToString()};throw "Invalid script: $script"}
+          }
+      - name: Install signed MT5 HFM demo terminal (no order execution)
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore cached portable rclone
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Verify rclone
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $exe)){throw 'Portable rclone cache missing; fail closed'}
+          (Split-Path $exe -Parent) >> $env:GITHUB_PATH
+          & $exe version
+          if($LASTEXITCODE -ne 0){throw 'rclone unavailable'}
+      - name: Restore verified original 47-month HistData native snapshot
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-native-state.ps1 -Mode restore
+      - name: Confirm checkpoint and source period
+        shell: pwsh
+        run: |
+          if($env:HISTDATA_LAST_MONTH -ne '202611'){throw 'Missing verified HistData source checkpoint'}
+      - name: Audit Bid Ask spread at first tick of each M5 bar (03-09 Mar 2025)
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-histdata-spread-audit.ps1
+      - name: Publish safe spread distributions only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-march-spread-${{ github.run_id }}
+          path: output/histdata-march-spread-audit.json
+          if-no-files-found: ignore
+          retention-days: 14
