@@ -79,6 +79,7 @@ jobs:
           HISTDATA_SNAPSHOT_CACHE_PATH: ${{ github.workspace }}\.cache\histdata\native-state.zip
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
         run: ./scripts/histdata-native-state.ps1 -Mode restore
+      # Repeat benchmark: immutable HistData cache can now be reused by SHA256.
       - name: Inventory native archive layout for safe per-month sharding
         shell: pwsh
         run: ./diagnostics/inventory-histdata-native.ps1
