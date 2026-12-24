@@ -41,6 +41,17 @@ Additional **frozen March 2025** confirmation (https://github.com/ayabenz/mt5/ac
 
 The Q4 range hypothesis **reduced losses and drawdown** substantially but did not generate net profit, and in February it performed much worse than baseline. It is not a robust profit edge, so **do not promote or tune threshold values to rescue a given month**. The total of 49 trades across Q4, February and March individual experiments is still far below 300 and the tests are separate equity resets, not a single contiguous run.
 
+## Contiguous Feb-Apr 2025: decisive path-dependent training check
+
+GitHub Actions https://github.com/ayabenz/mt5/actions/runs/51640829045 — two Windows MetaEditor/MT5 jobs and market-input comparator **SUCCESS** using an uninterrupted account/equity simulation (not sum of reset months). Processed **17,123,261 ticks**, **16,804 tester M5 bars** in both models.
+
+| Range | Variant | Trades | Net IDR | Profit Factor | Max equity drawdown |
+|---|---|---:|---:|---:|---:|
+| Contiguous Feb-Apr 2025 | Original EMA pullback | 59 | -498,428.15 | 0.64 | 9.98% |
+| Contiguous Feb-Apr 2025 | Fixed M5 range MR | **14** | **-323,607.28** | **0.28** | **6.26%** |
+
+While the MR model **reduced drawdown** versus the baseline, the contiguous PF **worsened significantly**, and losses persisted. This confirms the March 6-trade profit **was not a reliable performance improvement** when tested as one continuous account path. Both models fail +1% net daily target and PF>=1.5 research criterion. **Do not promote MR model**.
+
 ## Decision and next evidence gate
 
 Both alternatives failed to establish reliable positive expectancy. Historical calendar news, true broker fill/slippage/commission and account-conversion uncertainty also remain. Do not merge to `main`, force daily trades, increase 1% risk, or claim +1% net every day.
