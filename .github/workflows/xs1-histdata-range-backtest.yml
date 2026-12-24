@@ -157,7 +157,7 @@ jobs:
         env:
           HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
           HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
-        run: ./diagnostics/run-histdata-idr18000-march2025.ps1
+        run: ./diagnostics/run-histdata-idr18000-range.ps1 -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
       - name: Validate tester results and enforce March known full-snapshot parity
         shell: pwsh
         env:
@@ -198,7 +198,7 @@ jobs:
             output/histdata-idr18000-range-status.json
             output/histdata-native-file-inventory.json
             output/histdata-range-parity.json
-            output/histdata-idr18000-march2025-metrics.json
+            output/histdata-idr18000-range-metrics.json
             output/histdata-idr18000-range-filter-counters.json
           if-no-files-found: ignore
           retention-days: 14
