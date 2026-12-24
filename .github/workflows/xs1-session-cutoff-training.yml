@@ -209,9 +209,10 @@ jobs:
           name: xs1-session-${{ matrix.period }}-${{ matrix.variant }}-${{ github.run_id }}
           path: |
             output/xs1-session-result.json
-            output/histdata-xs1-pattern-lab-metrics.json
-            output/histdata-xs1-pattern-lab-filter-counters.json
-            output/histdata-xs1-pattern-lab-status.json
+            output/histdata-session-end18-metrics.json
+            output/histdata-idr18000-range-metrics.json
+            output/histdata-session-end18-status.json
+            output/histdata-idr18000-range-status.json
           if-no-files-found: ignore
           retention-days: 14
   compare:
@@ -239,7 +240,7 @@ jobs:
           import json
           for period in ('feb2025','q42024'):
               a=json.load(open(f'{period}/baseline/xs1-session-result.json',encoding='utf-8-sig'))
-              b=json.load(open(f'{period}/end18/xs1-pattern-result.json',encoding='utf-8-sig'))
+              b=json.load(open(f'{period}/end18/xs1-session-result.json',encoding='utf-8-sig'))
               assert (a['ticks'],a['bars'])==(b['ticks'],b['bars']), 'Mismatched market data'
               print('XS1_SESSION_COMPARISON',json.dumps({
                   'period':period,'ticks':a['ticks'],
