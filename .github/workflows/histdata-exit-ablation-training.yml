@@ -1,0 +1,105 @@
+name: HistData exit ablation BE-only vs trailing-only training 2025
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-exit-ablation-training.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: histdata-exit-ablation-training-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  exit-ablation:
+    runs-on: windows-latest
+    timeout-minutes: 48
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        variant: [be_only, trailing_only]
+        month: [february, march, april]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Validate exactly selected PowerShell runner
+        shell: pwsh
+        env:
+          VARIANT: ${{ matrix.variant }}
+          MONTH: ${{ matrix.month }}
+        run: |
+          $paths=@('scripts/histdata-native-state.ps1',"diagnostics/run-histdata-$env:VARIANT-$env:MONTH"+'2025.ps1')
+          foreach($path in $paths) {
+            $errors=$null;$tokens=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path),[ref]$tokens,[ref]$errors)|Out-Null
+            if(@($errors).Count -gt 0){throw "PowerShell parser rejected $path"}
+          }
+      - name: Setup signed demo MT5 terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore cached portable rclone
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Confirm rclone
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $exe)){throw 'Portable rclone cache missing'}
+          (Split-Path $exe -Parent) >> $env:GITHUB_PATH
+          & $exe version
+          if($LASTEXITCODE -ne 0){throw 'rclone unavailable'}
+      - name: Restore SHA256 verified HistData snapshot
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-native-state.ps1 -Mode restore
+      - name: Confirm restored source checkpoint
+        shell: pwsh
+        run: |
+          if($env:HISTDATA_LAST_MONTH -ne '202611'){throw 'Expected Nov 2026 checkpoint'}
+      - name: Compile original, unchanged HistData strategy EA
+        shell: pwsh
+        run: |
+          $root=$env:MT5_HOME
+          if(-not $root){throw 'MT5_HOME missing'}
+          $src=Join-Path $env:GITHUB_WORKSPACE 'src/XAUUSD_HistData_Scalper_V1.mq5'
+          $dest=Join-Path $root 'MQL5/Experts/XAUUSD_HistData_Scalper_V1.mq5'
+          $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
+          $log=Join-Path $env:RUNNER_TEMP 'histdata-ablation-compile.log'
+          New-Item -ItemType Directory -Path (Split-Path $dest -Parent) -Force|Out-Null
+          Copy-Item $src $dest -Force
+          Remove-Item $ex5,$log -Force -ErrorAction SilentlyContinue
+          $p=Start-Process -FilePath (Join-Path $root 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dest+'" /log:"'+$log+'"') -PassThru
+          if(-not $p.WaitForExit(180000)){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue;throw 'EA compile timeout'}
+          if(-not (Test-Path $ex5) -or -not (Test-Path $log) -or (Get-Content $log -Raw) -notmatch '(?i)\b0 errors?\b'){throw 'EA compile not proven'}
+          Write-Host 'HISTDATA_ABLATION_COMPILE_SUCCESS errors=0'
+      - name: Run fixed training-month real ticks with selected exit ablation
+        shell: pwsh
+        env:
+          VARIANT: ${{ matrix.variant }}
+          MONTH: ${{ matrix.month }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: |
+          $runner="diagnostics/run-histdata-$env:VARIANT-$env:MONTH"+'2025.ps1'
+          & (Resolve-Path $runner)
+      - name: Publish only anonymous summary and filter counters
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-exit-${{ matrix.variant }}-${{ matrix.month }}-2025-${{ github.run_id }}
+          path: |
+            output/histdata-050-${{ matrix.variant }}-${{ matrix.month }}2025-status.json
+            output/histdata-050-${{ matrix.variant }}-${{ matrix.month }}2025-metrics.json
+            output/histdata-050-${{ matrix.variant }}-${{ matrix.month }}2025-filter-counters.json
+          if-no-files-found: ignore
+          retention-days: 14
