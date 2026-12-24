@@ -36,7 +36,7 @@ long minLotLossMin=0,minLotLossMax=0;
 void CountDiag(const int idx){if(tester && idx>=0 && idx<D_COUNT)diag[idx]++;}
 void FlushDiag(){
  if(!tester)return;
- Print("TM1_DIAG_V1;bars=",diag[D_NEW_BAR],";invalid_quote=",diag[D_INVALID_QUOTE],
+ Print("XS1_DIAG_V1;bars=",diag[D_NEW_BAR],";invalid_quote=",diag[D_INVALID_QUOTE],
  ";risk_lock=",diag[D_RISK_LOCK],";session=",diag[D_SESSION],
  ";spread=",diag[D_SPREAD],";position=",diag[D_POSITION],
  ";news=",diag[D_NEWS],";no_signal=",diag[D_NO_SIGNAL],
