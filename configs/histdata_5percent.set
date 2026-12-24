@@ -1,0 +1,8 @@
+; HistData-only technical smoke input overrides (never news-filter validation).
+; MT5 parses input variable names, preserve capitalisation.
+MaxSpreadPercent=5.0
+RiskPercent=1.0
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+AllowTesterWithoutNews=true
