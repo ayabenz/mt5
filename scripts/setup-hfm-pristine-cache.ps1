@@ -45,3 +45,5 @@ if($LASTEXITCODE -ge 8){throw "MT5 isolated working copy failed $LASTEXITCODE"}
 if(-not (Validate-Clean $work)){throw 'Working terminal failed signed binary validation'}
 "MT5_HOME=$work" >> $env:GITHUB_ENV
 Write-Host 'HFM_ISOLATED_MT5_READY separate_working_copy=true credentials_not_cached=true'
+# robocopy exit code 1-7 means successful copy; prevent pwsh from propagating it.
+$global:LASTEXITCODE=0
