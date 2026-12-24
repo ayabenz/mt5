@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: xs1-feb2025-parity-ea-ci
@@ -164,7 +165,7 @@ jobs:
           if(-not (Test-Path $file)){throw 'No tester metrics'}
           $r=Get-Content $file -Raw|ConvertFrom-Json
           $m=$r.metrics
-          $fields=@('bars','ticks','total_trades','total_net_profit','profit_factor','max_equity_drawdown')
+          $fields=@('bars','ticks','total_trades','total_net_profit','profit_factor','equity_drawdown_maximal')
           $summary=[ordered]@{mode=$env:TEST_MODE;period='2025.02.01-2025.02.28';symbol='XAUUSD_HISTDATA'}
           foreach($key in $fields){
             $value=$m.$key
@@ -204,7 +205,7 @@ jobs:
           import json
           a=json.load(open('full/xs1-feb-parity-metrics.json',encoding='utf-8-sig'))
           b=json.load(open('shard/xs1-feb-parity-metrics.json',encoding='utf-8-sig'))
-          fields=['bars','ticks','total_trades','total_net_profit','profit_factor','max_equity_drawdown']
+          fields=['bars','ticks','total_trades','total_net_profit','profit_factor','equity_drawdown_maximal']
           for k in fields:
               if a[k]!=b[k]:
                   raise SystemExit(f'PARITY FAILED field={k} full={a[k]} shard={b[k]}')
