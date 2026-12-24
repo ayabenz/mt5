@@ -122,13 +122,13 @@ jobs:
         shell: pwsh
         env:
           HISTDATA_SNAPSHOT_SHA256: ${{ env.HISTDATA_SNAPSHOT_SHA256 }}
-        run: ./scripts/histdata-march-shard.ps1 -Mode build
+        run: ./scripts/histdata-range-shard.ps1 -Mode build -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
       - name: Restore only requested date-range history when shard cached
         if: steps.shardcache.outputs.cache-hit == 'true'
         shell: pwsh
         env:
           HISTDATA_SNAPSHOT_SHA256: ${{ env.HISTDATA_SNAPSHOT_SHA256 }}
-        run: ./scripts/histdata-march-shard.ps1 -Mode restore
+        run: ./scripts/histdata-range-shard.ps1 -Mode restore -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
       - name: Require verified checkpoint when source is full snapshot
         if: steps.shardcache.outputs.cache-hit != 'true'
         shell: pwsh
