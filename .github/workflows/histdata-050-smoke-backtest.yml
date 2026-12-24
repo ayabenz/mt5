@@ -80,7 +80,7 @@ jobs:
         env:
           HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
           HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
-        run: ./diagnostics/run-histdata-smoke.ps1
+        run: ./diagnostics/run-histdata-050-smoke.ps1
       - name: Publish safe metrics and preflight only, not account journals or raw reports
         if: always()
         uses: actions/upload-artifact@v4
