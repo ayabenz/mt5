@@ -88,7 +88,7 @@ if(Test-Path $custom){
 }
 Expand-Archive $zip -DestinationPath $root -Force
 foreach($p in $relative){
- if(-not (Test-Path (Join-Path $custom ($p -replace '/','\'))){throw "Restored file missing: $p"}
+ if(-not (Test-Path -LiteralPath (Join-Path $custom ($p -replace '/','\')) -PathType Leaf)){throw "Restored file missing: $p"}
 }
 'HISTDATA_RESTORE_MODE=verified-range-shard' >> $env:GITHUB_ENV
 Write-Host "HISTDATA_RANGE_RESTORED files=$($relative.Count) from=$FromDate to=$ToDate source_sha256_matched=true"
