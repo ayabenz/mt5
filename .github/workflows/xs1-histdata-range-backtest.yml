@@ -173,13 +173,21 @@ jobs:
           $ticks=[long]$m.ticks
           $trades=[long]$m.total_trades
           if($ticks -le 0 -or $bars -le 0){throw 'No processed historical ticks/bars'}
-          $isMarch=($env:XS1_FROM_DATE -eq '2025.03.01' -and $env:XS1_TO_DATE -eq '2025.03.31')
+          # Pinned independent full-snapshot parity tests for three training months.
+          # Any other range is diagnostic until compared with a full snapshot.
+          $window="$($env:XS1_FROM_DATE)|$($env:XS1_TO_DATE)"
+          $expected=@{
+            '2025.02.01|2025.02.28'=@{bars=5226;ticks=5516739;trades=27;net=-103626.30}
+            '2025.03.01|2025.03.31'=@{bars=5532;ticks=5129028;trades=30;net=-337738.21}
+            '2025.04.01|2025.04.30'=@{bars=5518;ticks=5919077;trades=1;net=38211.11}
+          }
           $parity=$false
-          if($isMarch){
+          if($expected.ContainsKey($window)){
+            $target=$expected[$window]
             $net=[double]::Parse(($m.total_net_profit -replace '[^0-9.-]',''),[Globalization.CultureInfo]::InvariantCulture)
-            $parity=($bars -eq 5532 -and $ticks -eq 5129028 -and $trades -eq 30 -and
-                     [math]::Abs($net-(-337738.21)) -lt 0.02)
-            if(-not $parity){throw 'March parity regression against source full history'}
+            $parity=($bars -eq $target.bars -and $ticks -eq $target.ticks -and
+                     $trades -eq $target.trades -and [math]::Abs($net-$target.net) -lt 0.02)
+            if(-not $parity){throw 'Range parity regression against independently tested full snapshot'}
           }
           [ordered]@{
             from_date=$env:XS1_FROM_DATE;to_date=$env:XS1_TO_DATE
@@ -187,7 +195,7 @@ jobs:
             shard_cache_hit=($env:SHARD_CACHE_HIT -eq 'true')
             tester_bars=$bars;tester_ticks=$ticks;tester_trades=$trades
             full_snapshot_parity_verified=$parity
-            other_months_require_independent_parity=(-not $isMarch)
+            other_months_require_independent_parity=(-not $expected.ContainsKey($window))
             strategy_parameters_modified=$false
           }|ConvertTo-Json|Set-Content 'output/histdata-range-parity.json' -Encoding utf8
           Write-Host "HISTDATA_RANGE_VALIDATED bars=$bars ticks=$ticks trades=$trades parity=$parity"
