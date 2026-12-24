@@ -57,6 +57,7 @@ jobs:
         env:
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
         run: ./scripts/histdata-cache-manifest.ps1
+      # Warm-cache parity test: this run should restore four native files, not 47 months.
       - name: Restore immutable month shard (March plus February warmup) if cached
         id: shardcache
         uses: actions/cache@v4
