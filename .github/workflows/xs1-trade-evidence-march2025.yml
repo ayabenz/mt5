@@ -148,7 +148,7 @@ jobs:
         env:
           HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
           HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
-        run: ./diagnostics/run-histdata-idr18000-range.ps1 -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+        run: ./diagnostics/run-xs1-trade-audit.ps1 -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
       - name: Verify unchanged Strategy 1 closed-trade results and sanitized trace
         shell: pwsh
         env:
