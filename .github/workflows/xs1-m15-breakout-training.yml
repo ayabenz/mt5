@@ -1,0 +1,263 @@
+name: XAUUSD Strategy 1 M15 structure breakout entry research
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/xs1-m15-breakout-training.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: xs1-m15-breakout-training-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  histdata-smoke:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - period: feb2025
+            variant: baseline
+            from: '2025.02.01'
+            to: '2025.02.28'
+            ea: 'XAUUSD_HistData_Scalper_IDR18000'
+            runner: 'diagnostics/run-histdata-idr18000-range.ps1'
+            report: 'histdata-idr18000-range'
+          - period: feb2025
+            variant: breakout
+            from: '2025.02.01'
+            to: '2025.02.28'
+            ea: 'XAUUSD_HistData_Scalper_M15Breakout'
+            runner: 'diagnostics/run-xs1-m15-breakout.ps1'
+            report: 'histdata-m15-breakout'
+          - period: q42024
+            variant: baseline
+            from: '2024.10.01'
+            to: '2024.12.31'
+            ea: 'XAUUSD_HistData_Scalper_IDR18000'
+            runner: 'diagnostics/run-histdata-idr18000-range.ps1'
+            report: 'histdata-idr18000-range'
+          - period: q42024
+            variant: breakout
+            from: '2024.10.01'
+            to: '2024.12.31'
+            ea: 'XAUUSD_HistData_Scalper_M15Breakout'
+            runner: 'diagnostics/run-xs1-m15-breakout.ps1'
+            report: 'histdata-m15-breakout'
+    runs-on: windows-latest
+    timeout-minutes: 48
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            diagnostics
+            configs
+          sparse-checkout-cone-mode: true
+      # Fail early on parser errors before any binary or history downloads.
+      - name: Validate PowerShell scripts before installing terminal
+        shell: pwsh
+        run: |
+          foreach($script in @('scripts/histdata-native-state.ps1','scripts/histdata-cache-manifest.ps1','diagnostics/inventory-histdata-native.ps1','scripts/histdata-range-shard.ps1','diagnostics/run-xs1-m15-breakout.ps1','diagnostics/run-histdata-idr18000-range.ps1')) {
+            $t=$null;$errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script),[ref]$t,[ref]$errors)|Out-Null
+            if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw "Invalid PowerShell script: $script"}
+          }
+      - name: Restore cached portable rclone
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Verify rclone executable
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $exe)){throw 'Portable rclone cache missing; fail closed'}
+          (Split-Path $exe -Parent) >> $env:GITHUB_PATH
+          & $exe version
+          if($LASTEXITCODE -ne 0){throw 'rclone unavailable'}
+      - name: Resolve authoritative snapshot checksum from small Drive manifest
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-cache-manifest.ps1
+      - name: Validate training dates and construct SHA-bound range cache key
+        shell: pwsh
+        env:
+          REQUEST_FROM: ${{ matrix.from }}
+          REQUEST_TO: ${{ matrix.to }}
+        run: |
+          $a=[datetime]::ParseExact($env:REQUEST_FROM,'yyyy.MM.dd',[Globalization.CultureInfo]::InvariantCulture)
+          $b=[datetime]::ParseExact($env:REQUEST_TO,'yyyy.MM.dd',[Globalization.CultureInfo]::InvariantCulture)
+          if($a -gt $b -or $a -lt [datetime]'2023-02-01' -or $b -gt [datetime]'2025-04-30'){throw 'Training-only dates required'}
+          if((($b.Year-$a.Year)*12+$b.Month-$a.Month+1) -gt 12){throw 'Split training into 12-month windows'}
+          "XS1_FROM_DATE=$env:REQUEST_FROM" >> $env:GITHUB_ENV
+          "XS1_TO_DATE=$env:REQUEST_TO" >> $env:GITHUB_ENV
+          $key="histdata-range-$($env:REQUEST_FROM.Replace('.',''))-$($env:REQUEST_TO.Replace('.',''))-$($env:HISTDATA_SNAPSHOT_SHA256)-v1"
+          "XS1_RANGE_CACHE_KEY=$key" >> $env:GITHUB_ENV
+      # Validate warm-cache path against the same immutable March tester baseline.
+      - name: Restore SHA256-pinned date-range shard if cached
+        id: shardcache
+        uses: actions/cache@v4
+        with:
+          path: .cache/histdata-range-shard
+          key: ${{ env.XS1_RANGE_CACHE_KEY }}
+      - name: Restore verified native HistData ZIP from GitHub cache when shard unavailable
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        id: historycache
+        uses: actions/cache@v4
+        with:
+          path: .cache/histdata/native-state.zip
+          key: ${{ env.HISTDATA_SNAPSHOT_CACHE_KEY }}
+      - name: Restore signed HFM installer binary cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/hfm-installer
+          key: hfm-demo4-signed-installer-2026-12-v1
+      - name: Install/reuse signed HFM MetaTrader 5 (no credentials cached)
+        shell: pwsh
+        env:
+          HFM_INSTALLER_CACHE_DIR: ${{ github.workspace }}\.cache\hfm-installer
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore SHA256 verified full history (first run only)
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_CACHE_PATH: ${{ github.workspace }}\.cache\histdata\native-state.zip
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-native-state.ps1 -Mode restore
+      # Repeat benchmark: immutable HistData cache can now be reused by SHA256.
+      - name: Inventory full native archive before sharding
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./diagnostics/inventory-histdata-native.ps1
+      - name: Build date-range shard from checksum-verified full native state
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_SHA256: ${{ env.HISTDATA_SNAPSHOT_SHA256 }}
+        run: ./scripts/histdata-range-shard.ps1 -Mode build -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+      - name: Restore only requested date-range history when shard cached
+        if: steps.shardcache.outputs.cache-hit == 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_SHA256: ${{ env.HISTDATA_SNAPSHOT_SHA256 }}
+        run: ./scripts/histdata-range-shard.ps1 -Mode restore -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+      - name: Require verified checkpoint when source is full snapshot
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          if($env:HISTDATA_LAST_MONTH -ne '202611'){throw 'Expected November 2026 HistData checkpoint'}
+      - name: Compile selected immutable experiment EA on same runner
+        shell: pwsh
+        env:
+          TEST_EA: ${{ matrix.ea }}
+        run: |
+          $root=$env:MT5_HOME
+          if(-not $root){throw 'MT5_HOME missing'}
+          $name=$env:TEST_EA
+          if($name -notin @('XAUUSD_HistData_Scalper_IDR18000','XAUUSD_HistData_Scalper_M15Breakout')){throw 'Unknown experiment EA'}
+          $src=Join-Path $env:GITHUB_WORKSPACE ("src/$name.mq5")
+          $dest=Join-Path $root ("MQL5/Experts/$name.mq5")
+          $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
+          $log=Join-Path $env:RUNNER_TEMP 'histdata050-compile.log'
+          New-Item -ItemType Directory -Path (Split-Path $dest -Parent) -Force | Out-Null
+          Copy-Item $src $dest -Force
+          Remove-Item $ex5,$log -Force -ErrorAction SilentlyContinue
+          $p=Start-Process -FilePath (Join-Path $root 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dest+'" /log:"'+$log+'"') -PassThru
+          if(-not $p.WaitForExit(180000)){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue;throw 'HistData EA compile timeout'}
+          if(-not (Test-Path $ex5) -or -not (Test-Path $log) -or (Get-Content $log -Raw) -notmatch '(?i)\b0 errors?\b'){throw 'HistData EA compile not verified'}
+          Write-Host 'HISTDATA_IDR18000_COMPILE_SUCCESS errors=0'
+
+      # Close MT5 normally after custom-symbol registration before starting separate tester process.
+      - name: Preflight requested dates and execute Strategy 1 training backtest
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+          TEST_RUNNER: ${{ matrix.runner }}
+        run: |
+          if($env:TEST_RUNNER -notin @('diagnostics/run-xs1-m15-breakout.ps1','diagnostics/run-histdata-idr18000-range.ps1')){throw 'Unexpected runner'}
+          & (Join-Path $env:GITHUB_WORKSPACE $env:TEST_RUNNER) -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+      - name: Export independent source/entry metrics and fail on missing bars
+        shell: pwsh
+        env:
+          TEST_VARIANT: ${{ matrix.variant }}
+          TEST_PERIOD: ${{ matrix.period }}
+          REPORT_PREFIX: ${{ matrix.report }}
+        run: |
+          if($env:TEST_VARIANT -notin @('baseline','breakout')){throw 'Unexpected variant'}
+          if($env:REPORT_PREFIX -notin @('histdata-idr18000-range','histdata-m15-breakout')){throw 'Unexpected MT5 prefix'}
+          $file="output/$($env:REPORT_PREFIX)-metrics.json"
+          if(-not (Test-Path $file)){throw 'MT5 report missing'}
+          $m=(Get-Content $file -Raw|ConvertFrom-Json).metrics
+          $ticks=[long]$m.ticks;$bars=[long]$m.bars;$trades=[long]$m.total_trades
+          if($ticks -le 0 -or $bars -le 0){throw 'Missing backtest ticks or bars'}
+          $net=[double]::Parse(($m.total_net_profit -replace '[^0-9.-]',''),[Globalization.CultureInfo]::InvariantCulture)
+          if($env:TEST_VARIANT -eq 'baseline'){
+            if($env:TEST_PERIOD -eq 'feb2025' -and ($ticks -ne 5516739 -or $bars -ne 5226 -or $trades -ne 27 -or [math]::Abs($net+103626.30) -gt 0.02)){throw 'Feb baseline parity regression'}
+            if($env:TEST_PERIOD -eq 'q42024' -and ($ticks -ne 16421720 -or $bars -ne 17555 -or $trades -ne 70 -or [math]::Abs($net+595447.33) -gt 0.02)){throw 'Q4 baseline parity regression'}
+          }
+          [ordered]@{
+            period=$env:TEST_PERIOD;variant=$env:TEST_VARIANT
+            bars=$bars;ticks=$ticks;trades=$trades;net_idr=$net
+            pf=[string]$m.profit_factor;max_equity_dd=[string]$m.equity_drawdown_maximal
+            risk=1;daily_dd=3;maximum_dd=10;rr=2
+            original_SL_and_TP_retained=$true
+            historical_news_tested=$false
+          }|ConvertTo-Json|Set-Content 'output/xs1-breakout-result.json' -Encoding UTF8
+          Write-Host "XS1_M15_BREAKOUT_RESULT period=$env:TEST_PERIOD variant=$env:TEST_VARIANT trades=$trades net=$net PF=$($m.profit_factor) DD=$($m.equity_drawdown_maximal)"
+      - name: Publish safe metrics and preflight only, not account journals or raw reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xs1-breakout-${{ matrix.period }}-${{ matrix.variant }}-${{ github.run_id }}
+          path: |
+            output/xs1-breakout-result.json
+            output/histdata-m15-breakout-metrics.json
+            output/histdata-idr18000-range-metrics.json
+            output/histdata-m15-breakout-status.json
+            output/histdata-idr18000-range-status.json
+          if-no-files-found: ignore
+          retention-days: 14
+  compare:
+    needs: [histdata-smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download sanitized summaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for period in feb2025 q42024; do
+            for variant in baseline breakout; do
+              mkdir -p "$period/$variant"
+              gh run download "${{ github.run_id }}" --repo "${{ github.repository }}" -n "xs1-breakout-$period-$variant-${{ github.run_id }}" -D "$period/$variant"
+            done
+          done
+      - name: Compare identical tick inputs and fixed performance
+        run: |
+          python3 - <<'PY'
+          import json
+          for period in ('feb2025','q42024'):
+              r={}
+              for variant in ('baseline','breakout'):
+                  with open(f'{period}/{variant}/xs1-breakout-result.json',encoding='utf-8-sig') as f:
+                      r[variant]=json.load(f)
+              assert (r['baseline']['ticks'],r['baseline']['bars'])==(r['breakout']['ticks'],r['breakout']['bars']),'Different market input'
+              print('XS1_BREAKOUT_COMPARISON',json.dumps({'period':period,'results':r},separators=(',',':')))
+          PY
