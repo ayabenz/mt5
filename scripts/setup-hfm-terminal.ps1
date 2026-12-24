@@ -2,7 +2,9 @@ $ErrorActionPreference='Stop'
 # HFM-branded MT5 installer linked by the official HFM platform page.
 # Use only in an isolated demo login-check job; no account session is cached.
 $installerUrl='https://download.terminal.free/cdn/web/12018/mt5/hfmarketsglobal5setup.exe'
-$installer=Join-Path $env:RUNNER_TEMP 'hfmarketsglobal5setup.exe'
+# Cache only the signed installer; a GitHub-hosted runner still starts fresh.
+$cachedInstaller=if($env:HFM_INSTALLER_CACHE_DIR){Join-Path $env:HFM_INSTALLER_CACHE_DIR 'hfmarketsglobal5setup.exe'}else{''}
+$installer=if($cachedInstaller){$cachedInstaller}else{Join-Path $env:RUNNER_TEMP 'hfmarketsglobal5setup.exe'}
 function Find-HfmTerminal {
   if(!(Test-Path -LiteralPath $env:ProgramFiles)){ return $null }
   foreach($dir in (Get-ChildItem -LiteralPath $env:ProgramFiles -Directory -ErrorAction SilentlyContinue |
@@ -15,7 +17,18 @@ function Find-HfmTerminal {
 $homePath=Find-HfmTerminal
 if(!$homePath){
   Write-Host 'Installing official HFM-branded MT5 into isolated login runner.'
-  Invoke-WebRequest -Uri $installerUrl -OutFile $installer
+  if($cachedInstaller){New-Item -ItemType Directory -Force -Path (Split-Path $installer -Parent)|Out-Null}
+  $reuse=(Test-Path -LiteralPath $installer -PathType Leaf)
+  if($reuse -and (Get-AuthenticodeSignature -LiteralPath $installer).Status -ne 'Valid'){
+    Remove-Item -LiteralPath $installer -Force
+    $reuse=$false
+  }
+  if(-not $reuse){
+    Write-Host 'Fetching signed HFM installer (no verified cache entry).'
+    Invoke-WebRequest -Uri $installerUrl -OutFile $installer
+  }else{
+    Write-Host 'Reusing HFM installer binary from workflow cache.'
+  }
   if((Get-AuthenticodeSignature -LiteralPath $installer).Status -ne 'Valid'){
     throw 'HFM MT5 installer signature is invalid; refusing execution'
   }
