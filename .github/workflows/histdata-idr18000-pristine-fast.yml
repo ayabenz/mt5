@@ -1,10 +1,8 @@
 name: HistData XAUUSD pristine MT5 and month shard fast parity
 
+# Experimental pristine-terminal copy currently fails preflight startup on Windows.
+# Manual-only; the validated monthly-shard workflow remains the default.
 on:
-  push:
-    branches: [ea-ci]
-    paths:
-      - '.github/workflows/histdata-idr18000-pristine-fast.yml'
   workflow_dispatch:
 
 permissions:
