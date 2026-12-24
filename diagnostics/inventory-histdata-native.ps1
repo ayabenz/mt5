@@ -8,7 +8,7 @@ $summary=@()
 foreach($f in $files){
   $rel=$f.FullName.Substring($root.Length).TrimStart('\','/')
   $ym=[regex]::Match($f.Name,'(?<!\d)(20\d{4})(?!\d)')
-  $summary+=[ordered]@{
+  $summary+=[pscustomobject][ordered]@{
     relative_path=$rel
     name=$f.Name
     bytes=[long]$f.Length
