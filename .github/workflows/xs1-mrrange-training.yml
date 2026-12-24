@@ -244,7 +244,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for period in feb2025 q42024; do
-            for variant in baseline breakout; do
+            for variant in baseline mr; do
               mkdir -p "$period/$variant"
               gh run download "${{ github.run_id }}" --repo "${{ github.repository }}" -n "xs1-mrrange-$period-$variant-${{ github.run_id }}" -D "$period/$variant"
             done
