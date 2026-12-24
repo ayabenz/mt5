@@ -26,7 +26,7 @@ $config=Join-Path $env:RUNNER_TEMP 'histdata-smoke-start.ini'
 $report=Join-Path $env:GITHUB_WORKSPACE 'output\histdata-xs1-pattern-lab-status.json'
 $reportHtml=Join-Path $homePath 'histdata-xs1-pattern-lab.htm'
 $ea=Join-Path $homePath 'MQL5\Experts\XAUUSD_HistData_Scalper_PatternLab.ex5'
-$testSet=Join-Path $homePath 'MQL5\Profiles\Tester\histdata_patterns_$Variant.set'
+$testSet=Join-Path $homePath "MQL5\Profiles\Tester\histdata_patterns_$Variant.set"
 $preflightProcess=$null
 $testerProcess=$null
 New-Item -ItemType Directory -Force (Split-Path $target -Parent),(Split-Path $report -Parent),(Split-Path $testSet -Parent) | Out-Null
@@ -93,7 +93,7 @@ ShutdownTerminal=1
   if(@(Get-Process terminal64 -ErrorAction SilentlyContinue).Count -gt 0){
     throw 'Preflight terminal still alive; refuse to run tester concurrently'
   }
-  Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'configs\histdata_patterns_$Variant.set') $testSet -Force
+  Copy-Item (Join-Path $env:GITHUB_WORKSPACE "configs\histdata_patterns_$Variant.set") $testSet -Force
   $setContent=Get-Content $testSet -Raw
   $flags=@{
     baseline=@('false','false','false')
