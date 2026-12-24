@@ -81,6 +81,7 @@ jobs:
           HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
           HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
         run: ./diagnostics/run-histdata-h1slope-march2025.ps1
+      # Include H1 slope reject counts in the safe counters; zero means no candidate signals were blocked.
       - name: Publish safe metrics and preflight only, not account journals or raw reports
         if: always()
         uses: actions/upload-artifact@v4
