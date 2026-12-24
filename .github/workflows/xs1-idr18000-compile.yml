@@ -1,0 +1,60 @@
+name: Compile XAUUSD HistData fixed USDIDR 18000 risk scenario
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/xs1-idr18000-compile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - uses: actions/cache@v4
+        with:
+          path: C:\Program Files\MetaTrader 5
+          key: mt5-win-hosted-2026-v1
+      - name: Install or reuse MT5 MetaEditor
+        shell: pwsh
+        run: ./scripts/setup-mt5.ps1
+      - name: Validate isolated risk scenario and fixed 18000 rate
+        shell: pwsh
+        run: |
+          $ea=Get-Content 'src/XAUUSD_HistData_Scalper_IDR18000.mq5' -Raw
+          $base=Get-Content 'src/XAUUSD_HistData_Scalper_V1.mq5' -Raw
+          $set=Get-Content 'configs/histdata_idr18000.set' -Raw
+          foreach($s in @('FixedUSDIDRRate=18000.0','RiskPercent=1.0',
+              'RewardRisk=2.0','MaxSpreadPrice=0.50','DailyDDPercent=3.0',
+              'MaxDDPercent=10.0','AllowTesterWithoutNews=true')){
+            if(-not $set.Contains($s)){throw "Missing required fixed-rate input: $s"}
+          }
+          foreach($s in @('MathMax(-loss,fixedLoss)','FixedUSDIDRRate',
+              'OrderCalcProfit(type,_Symbol,v,entry,sl,boundedLoss)','SYMBOL_TRADE_TICK_SIZE')){
+            if(-not $ea.Contains($s)){throw "Missing fail-closed risk bound: $s"}
+          }
+          if($base.Contains('FixedUSDIDRRate')){throw 'Original HistData EA was modified'}
+          Write-Host 'XS1_IDR18000_STATIC_CHECKS_PASS'
+      - name: Compile isolated HistData fixed-rate EA using MetaEditor
+        shell: pwsh
+        run: |
+          $root=$env:MT5_HOME
+          if(-not $root){throw 'MT5_HOME missing'}
+          $dest=Join-Path $root 'MQL5/Experts/XAUUSD_HistData_Scalper_IDR18000.mq5'
+          $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
+          $log=Join-Path $env:RUNNER_TEMP 'xs1-idr18000-compile.log'
+          New-Item -ItemType Directory -Force -Path (Split-Path $dest -Parent)|Out-Null
+          Copy-Item 'src/XAUUSD_HistData_Scalper_IDR18000.mq5' $dest -Force
+          Remove-Item $ex5,$log -Force -ErrorAction SilentlyContinue
+          $p=Start-Process -FilePath (Join-Path $root 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dest+'" /log:"'+$log+'"') -PassThru
+          if(-not $p.WaitForExit(180000)){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue;throw 'MetaEditor timeout'}
+          if(-not (Test-Path $ex5) -or -not (Test-Path $log)){throw 'Missing compiled EX5 or compiler log'}
+          if((Get-Content $log -Raw) -notmatch '(?i)\b0 errors?\b'){throw 'Compilation errors in fixed-rate EA'}
+          Write-Host 'XS1_IDR18000_COMPILE_SUCCESS errors=0'
