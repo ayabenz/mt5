@@ -83,6 +83,7 @@ jobs:
           "XS1_TO_DATE=$env:REQUEST_TO" >> $env:GITHUB_ENV
           $key="histdata-range-$($env:REQUEST_FROM.Replace('.',''))-$($env:REQUEST_TO.Replace('.',''))-$($env:HISTDATA_SNAPSHOT_SHA256)-v1"
           "XS1_RANGE_CACHE_KEY=$key" >> $env:GITHUB_ENV
+      # Validate warm-cache path against the same immutable March tester baseline.
       - name: Restore SHA256-pinned date-range shard if cached
         id: shardcache
         uses: actions/cache@v4
