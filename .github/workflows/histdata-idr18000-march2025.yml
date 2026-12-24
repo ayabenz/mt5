@@ -23,18 +23,23 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ea-ci
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            diagnostics
+            configs
+          sparse-checkout-cone-mode: true
       - name: Validate PowerShell scripts before installing terminal
         shell: pwsh
         run: |
-          foreach($script in @('scripts/histdata-native-state.ps1','diagnostics/run-histdata-idr18000-march2025.ps1')) {
+          foreach($script in @('scripts/histdata-native-state.ps1','scripts/histdata-cache-manifest.ps1','diagnostics/inventory-histdata-native.ps1','scripts/histdata-march-shard.ps1','diagnostics/run-histdata-idr18000-march2025.ps1')) {
             $t=$null;$errors=$null
             [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script),[ref]$t,[ref]$errors)|Out-Null
             if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw "Invalid PowerShell script: $script"}
           }
-      - name: Install signed HFM MetaTrader 5 (demo only; no order execution)
-        shell: pwsh
-        run: ./scripts/setup-hfm-terminal.ps1
-      - name: Restore portable rclone binary
+      - name: Restore cached portable rclone
         uses: actions/cache@v4
         with:
           path: .tools/rclone
@@ -47,13 +52,61 @@ jobs:
           (Split-Path $exe -Parent) >> $env:GITHUB_PATH
           & $exe version
           if($LASTEXITCODE -ne 0){throw 'rclone unavailable'}
-      - name: Restore SHA256 verified 47-month HistData custom-symbol snapshot
+      - name: Resolve authoritative snapshot checksum from small Drive manifest
         shell: pwsh
         env:
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
-        run: |
-          ./scripts/histdata-native-state.ps1 -Mode restore
-      - name: Require November 2026 restored checkpoint
+        run: ./scripts/histdata-cache-manifest.ps1
+      # Warm-cache parity test: this run should restore four native files, not 47 months.
+      - name: Restore immutable month shard (March plus February warmup) if cached
+        id: shardcache
+        uses: actions/cache@v4
+        with:
+          path: .cache/histdata-march-shard
+          key: histdata-march2025-shard-${{ env.HISTDATA_SNAPSHOT_SHA256 }}-v1
+      - name: Restore verified native HistData ZIP from GitHub cache when shard unavailable
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        id: historycache
+        uses: actions/cache@v4
+        with:
+          path: .cache/histdata/native-state.zip
+          key: ${{ env.HISTDATA_SNAPSHOT_CACHE_KEY }}
+      - name: Restore signed HFM installer binary cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/hfm-installer
+          key: hfm-demo4-signed-installer-2026-12-v1
+      - name: Install/reuse signed HFM MetaTrader 5 (no credentials cached)
+        shell: pwsh
+        env:
+          HFM_INSTALLER_CACHE_DIR: ${{ github.workspace }}\.cache\hfm-installer
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore SHA256 verified full history (first run only)
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_CACHE_PATH: ${{ github.workspace }}\.cache\histdata\native-state.zip
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-native-state.ps1 -Mode restore
+      # Repeat benchmark: immutable HistData cache can now be reused by SHA256.
+      - name: Inventory full native archive before sharding
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./diagnostics/inventory-histdata-native.ps1
+      - name: Build four-file month shard from checksum-verified full native state
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_SHA256: ${{ env.HISTDATA_SNAPSHOT_SHA256 }}
+        run: ./scripts/histdata-march-shard.ps1 -Mode build
+      - name: Restore only February and March 2025 ticks when shard cache hit
+        if: steps.shardcache.outputs.cache-hit == 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_SHA256: ${{ env.HISTDATA_SNAPSHOT_SHA256 }}
+        run: ./scripts/histdata-march-shard.ps1 -Mode restore
+      - name: Require verified checkpoint when source is full snapshot
+        if: steps.shardcache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           if($env:HISTDATA_LAST_MONTH -ne '202611'){throw 'Expected November 2026 HistData checkpoint'}
@@ -81,6 +134,33 @@ jobs:
           HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
           HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
         run: ./diagnostics/run-histdata-idr18000-march2025.ps1
+      - name: Enforce tester result parity with original 47-month snapshot
+        shell: pwsh
+        env:
+          SHARD_CACHE_HIT: ${{ steps.shardcache.outputs.cache-hit }}
+        run: |
+          $file='output/histdata-idr18000-march2025-metrics.json'
+          if(-not (Test-Path $file)){throw 'No tester metrics evidence'}
+          $r=Get-Content $file -Raw | ConvertFrom-Json
+          $m=$r.metrics
+          $net=([double]::Parse(($m.total_net_profit -replace '[^0-9.-]',''),[Globalization.CultureInfo]::InvariantCulture))
+          $same=([int]$m.bars -eq 5532 -and [int]$m.ticks -eq 5129028 -and
+                 [int]$m.total_trades -eq 30 -and [math]::Abs($net-(-337738.21)) -lt 0.02)
+          if(-not $same){throw 'Training tester parity regression against original verified full native snapshot'}
+          $result=[ordered]@{
+            month='2025-03'
+            source_snapshot='HistData checksum pinned in Drive manifest'
+            month_shard_used=($env:SHARD_CACHE_HIT -eq 'true')
+            expected_training_metrics_run=51558181025
+            tester_bars=[int]$m.bars
+            tester_ticks=[int]$m.ticks
+            tester_trades=[int]$m.total_trades
+            tester_net_idr=$net
+            parity_verified=$true
+            no_strategy_changes=$true
+          }
+          $result|ConvertTo-Json|Set-Content 'output/histdata-shard-parity.json' -Encoding UTF8
+          Write-Host "HISTDATA_SHARD_PARITY_PASS cached=$($env:SHARD_CACHE_HIT) ticks=$($m.ticks) trades=$($m.total_trades)"
       - name: Publish safe metrics and preflight only, not account journals or raw reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -88,6 +168,8 @@ jobs:
           name: histdata-idr18000-march2025-${{ github.run_id }}
           path: |
             output/histdata-idr18000-march2025-status.json
+            output/histdata-native-file-inventory.json
+            output/histdata-shard-parity.json
             output/histdata-idr18000-march2025-metrics.json
             output/histdata-idr18000-march2025-filter-counters.json
           if-no-files-found: ignore
