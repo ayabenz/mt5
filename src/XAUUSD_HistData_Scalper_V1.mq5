@@ -1,13 +1,13 @@
+// HistData-only copy of XAUUSD_Scalper_V1; native spread threshold is in price units.
 #property strict
-#property version "1.10"
-#property description "HistData custom symbol technical backtest only; spread percentage based on Bid."
+#property version "1.00"
 #include <Trade/Trade.mqh>
 CTrade trade;
-input ulong Magic=26122202; // HistData EA independent position isolation
+input ulong Magic=26122202;
 input double RiskPercent=1.0;
 input int FastEMA=20, SlowEMA=50, RSIPeriod=14, ATRPeriod=14;
 input double SL_ATR=1.5, RewardRisk=2.0;
-input double MaxSpreadPercent=5.0; // max Ask-Bid as % of Bid; deliberately permissive
+input double MaxSpreadPrice=0.50;
 input int DeviationPoints=20;
 input bool UseBE=true, UseTrailing=true;
 input double BE_R=0.75, BE_OffsetPrice=0.03, TrailStartR=1.0, TrailDistanceR=0.75;
@@ -51,12 +51,7 @@ void Save(string n,double v){if(!tester) GlobalVariableSet(key+n,v);}
 double Load(string n,double fallback){if(!tester && GlobalVariableCheck(key+n)) return GlobalVariableGet(key+n); return fallback;}
 int DateId(datetime t){MqlDateTime d; TimeToStruct(t,d); return d.year*10000+d.mon*100+d.day;}
 int OnInit(){
- // Isolate the HistData variant from broker symbols and live trading.
- if(_Symbol!="XAUUSD_HISTDATA" || !(bool)MQLInfoInteger(MQL_TESTER)){
-   Print("HistData EA is restricted to Strategy Tester and XAUUSD_HISTDATA.");
-   return INIT_PARAMETERS_INCORRECT;
- }
- if(RiskPercent<=0 || RiskPercent>1.0 || SL_ATR<=0 || RewardRisk<=0 || FastEMA<=0 || SlowEMA<=FastEMA || RSIPeriod<2 || ATRPeriod<2 || DailyDDPercent<=0 || DailyDDPercent>3.0 || MaxDDPercent<=0 || MaxDDPercent>10.0 || MaxDDPercent<DailyDDPercent || SessionStartHour<0 || SessionStartHour>23 || SessionEndHour<0 || SessionEndHour>23 || NewsBeforeMinutes<0 || NewsAfterMinutes<0 || MaxSpreadPercent<=0 || MaxSpreadPercent>5.0 || BE_R<0 || BE_OffsetPrice<0 || TrailStartR<0 || TrailDistanceR<=0 || EstimatedRoundTurnCommissionPerLot<0 || DeviationPoints<0) return INIT_PARAMETERS_INCORRECT;
+ if(_Symbol!="XAUUSD_HISTDATA" || RiskPercent<=0 || RiskPercent>1.0 || SL_ATR<=0 || RewardRisk<=0 || FastEMA<=0 || SlowEMA<=FastEMA || RSIPeriod<2 || ATRPeriod<2 || DailyDDPercent<=0 || DailyDDPercent>3.0 || MaxDDPercent<=0 || MaxDDPercent>10.0 || MaxDDPercent<DailyDDPercent || SessionStartHour<0 || SessionStartHour>23 || SessionEndHour<0 || SessionEndHour>23 || NewsBeforeMinutes<0 || NewsAfterMinutes<0 || MaxSpreadPrice<=0 || BE_R<0 || BE_OffsetPrice<0 || TrailStartR<0 || TrailDistanceR<=0 || EstimatedRoundTurnCommissionPerLot<0 || DeviationPoints<0) return INIT_PARAMETERS_INCORRECT;
  tester=(bool)MQLInfoInteger(MQL_TESTER);
  if(tester && UseNews && !AllowTesterWithoutNews){Print("Calendar unavailable in tester. Explicitly set AllowTesterWithoutNews=true for technical-only backtest.");return INIT_PARAMETERS_INCORRECT;}
  key="XS1."+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"."+IntegerToString((long)Magic)+"."+_Symbol+".";
@@ -120,8 +115,7 @@ void OnTick(){
  lastBar=bar;CountDiag(D_NEW_BAR);
  if(dailyLock||totalLock){CountDiag(D_RISK_LOCK);return;}
  if(!SessionOK()){CountDiag(D_SESSION);return;}
- // Spread is a percentage of Bid (price), not points/pips or % of ATR.
- if((q.ask-q.bid)/q.bid*100.0>MaxSpreadPercent){CountDiag(D_SPREAD);return;}
+ if(q.ask-q.bid>MaxSpreadPrice){CountDiag(D_SPREAD);return;}
  // Preserve exactly one position per symbol, including manual positions.
  if(PositionSelect(_Symbol)){CountDiag(D_POSITION);return;}
  if(!NewsOK()){CountDiag(D_NEWS);return;}
@@ -136,7 +130,7 @@ void OnTick(){
  ENUM_ORDER_TYPE type=buy?ORDER_TYPE_BUY:ORDER_TYPE_SELL;
  double lot=Lots(type,entry,sl);
  if(lot<=0){CountDiag(D_LOT);return;}
- bool ok=buy?trade.Buy(lot,_Symbol,entry,sl,tp,"XS1-HISTDATA"):trade.Sell(lot,_Symbol,entry,sl,tp,"XS1-HISTDATA");
+ bool ok=buy?trade.Buy(lot,_Symbol,entry,sl,tp,"XS1"):trade.Sell(lot,_Symbol,entry,sl,tp,"XS1");
  if(!ok||!Accepted()){CountDiag(D_ORDER_FAILED);Print("Entry failed: ",trade.ResultRetcodeDescription());}
  else CountDiag(D_ORDER_ACCEPTED);
 }
