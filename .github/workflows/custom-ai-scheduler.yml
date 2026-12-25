@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APPROVED_SOURCE_SHA: '12ef5cf813033f64f33fd8abcab9488fdd124ba6561de787d6adc1f16c003870'
+  APPROVED_SOURCE_SHA: '31a1031209680235ca6c848cfac3c47a1ba12068fd3f5e0723b90f12790ba04d'
 
 jobs:
   bootstrap-smoke:
@@ -185,7 +185,7 @@ jobs:
           retention-days: 14
 
   journal:
-    needs: [preflight, planner, propose, publish-proposal]
+    needs: [preflight, planner, propose, publish-proposal, experiment]
     if: always() && needs.preflight.outputs.run_research == 'true' && github.ref == 'refs/heads/main' && vars.AI_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -217,6 +217,12 @@ jobs:
         with:
           name: pinned-ai-patch-proposal
           path: proposal
+      - name: Download optional training dispatch audit
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: pinned-experiment-action
+          path: agent-output
       - name: Append real step outcomes
         env:
           GH_TOKEN: ${{ github.token }}
@@ -224,6 +230,7 @@ jobs:
           RETRY_RESULT: skipped
           RETRY_STEP: ''
           PROPOSE_RESULT: ${{ needs.propose.result }}
+          EXPERIMENT_RESULT: ${{ needs.experiment.result }}
           PUBLISH_PROPOSAL_RESULT: ${{ needs.publish-proposal.result }}
           CONFIG_STEP: ${{ needs.planner.outputs.config_step }}
           MODEL_STEP: ${{ needs.planner.outputs.model_step }}
@@ -292,3 +299,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python research/ai_agent/publish_proposal.py
+
+  experiment:
+    needs: planner
+    if: needs.planner.result == 'success' && vars.AI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Fetch immutable approved experiment dispatcher
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - name: Dispatch training only for reviewed V3 code changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python research/ai_agent/autopilot_executor.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pinned-experiment-action
+          path: agent-output/experiment-action.json
+          retention-days: 14
