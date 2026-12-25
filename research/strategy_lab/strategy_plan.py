@@ -75,7 +75,8 @@ def inventory():
         "trades":r["candidate_result"].get("trades"),"profit_factor":r["candidate_result"].get("profit_factor"),
         "max_drawdown":r["candidate_result"].get("max_equity_drawdown_estimate"),
         "net_pnl":r["candidate_result"].get("net_closed_pnl_idr"),
-        "diagnosis":r.get("diagnosis")} for r in (prev+current)]
+        "diagnosis":r.get("diagnosis"),
+        "shadow":r.get("low_risk_diagnostic")} for r in (prev+current)]
     return generation,current_hist,set(ids),previous_audit
 
 def generate_options():
@@ -120,6 +121,21 @@ def compact_diagnosis(diagnosis,trades):
         "risk_events":diagnosis.get("risk_events",{}),
         "rejected":diagnosis.get("rejected",{})}
 
+def compact_shadow(shadow):
+    """Read-only full-training diagnostic; NEVER a promotion signal."""
+    if not isinstance(shadow,dict):
+        return {"coverage":"not_available_in_legacy_report"}
+    result=shadow.get("result",{})
+    return {"coverage":"full_training_0.1pct_shadow",
+        "untradeable_fractional_lots":True,
+        "not_for_strategy_promotion":True,
+        "trades":result.get("trades"),
+        "profit_factor":result.get("profit_factor"),
+        "maximum_drawdown":result.get("max_equity_drawdown_estimate"),
+        "eligible_signals":result.get("eligible_signals"),
+        "avg_realized_r":shadow.get("diagnosis",{}).get("realized_r",{}).get("mean"),
+        "observation":shadow.get("diagnosis",{}).get("primary_observation")}
+
 def propose_with_ai(history,key,allowed=None):
     import time
     endpoint,model,_=settings()
@@ -127,7 +143,8 @@ def propose_with_ai(history,key,allowed=None):
     prior=[{"candidate":x["candidate"],"pf":x["profit_factor"],
             "trades":x["trades"],"dd":x["max_drawdown"],
             "net_pnl":x.get("net_pnl"),
-            "trade_diagnosis":compact_diagnosis(x.get("diagnosis"),x.get("trades"))}
+            "trade_diagnosis":compact_diagnosis(x.get("diagnosis"),x.get("trades")),
+            "shadow_diagnostic":compact_shadow(x.get("shadow"))}
             for x in history]
     # The provider's advertised context window is NOT verified here. Stream
     # meaningful bounded research evidence rather than imposing an old 8-item
@@ -167,6 +184,9 @@ def propose_with_ai(history,key,allowed=None):
       "Terms can reference indicator IDs plus open,high,low,close,volume,atr14. "
       "Exit specifies sl_atr from [.75,1,1.5,2,2.5,3] and "
       "reward_risk from [1,1.25,1.5,2,2.5,3]. "
+      "Distinguish primary 2 percent risk-controlled trading results from "
+      "non-executable full-period 0.1 percent shadow diagnostic evidence. "
+      "The latter is for signal analysis only and never counts as validation. "
       "A hypothesis must explain why a signal may improve net expectancy. "
       "All signals must rely on CLOSED candles; no lookahead or repaint. "
       "Immutable risk is 2 percent per trade, 5 percent daily DD and "
