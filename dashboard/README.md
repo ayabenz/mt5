@@ -4,11 +4,11 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Install fixed research dependencies**
+**Sedang berjalan: queued**
 
-- Run terakhir: [#51832262832](https://github.com/ayabenz/mt5/actions/runs/51832262832) — `in\_progress` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T18:53:09Z` (UTC).
-- Generasi saat ini: **4**, progress **3 / 12**; selesai pada generasi sebelumnya: **36**.
+- Run terakhir: [#51833536925](https://github.com/ayabenz/mt5/actions/runs/51833536925) — `pending` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T19:03:45Z` (UTC).
+- Generasi saat ini: **4**, progress **8 / 12**; selesai pada generasi sebelumnya: **36**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
@@ -18,13 +18,18 @@
 | [1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_840515774a34ca5c4cd5.json) | ai | trend\_retest | 0.154 | -644.631 | 10.74% | 9 | DD stop |
 | [2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_6f1233cbc51d9b77dc56.json) | bounded\_fallback | trend\_retest | 0.000 | -608.819 | 10.15% | 6 | DD stop |
 | [3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_b0698c48345a4b901f60.json) | bounded\_fallback | trend\_retest | 0.000 | -661.870 | 11.03% | 7 | DD stop |
+| [4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_4207770f1200f7868183.json) | bounded\_fallback | trend\_impulse | 0.205 | -515.205 | 10.56% | 7 | DD stop |
+| [5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_350f167de1c74cdddc86.json) | bounded\_fallback | trend\_retest | 0.112 | -620.971 | 10.35% | 8 | DD stop |
+| [6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_67b71e000986b16650a3.json) | bounded\_fallback | channel\_breakout\_6 | 0.602 | -502.541 | 10.15% | 19 | DD stop |
+| [7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_fb11e67b21b090515f48.json) | bounded\_fallback | channel\_breakout\_12 | 0.256 | -608.897 | 10.15% | 11 | DD stop |
+| [8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_e625f9448707fb9aa945.json) | bounded\_fallback | channel\_breakout\_12 | 0.558 | -485.838 | 10.65% | 16 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_b0698c48345a4b901f60.json) — `trend\_retest`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_e625f9448707fb9aa945.json) — `channel\_breakout\_12`.
 
 - BUY RSI: **56–72**; SELL RSI: **28–44**.
-- Minimum body: **0.6**; relative volume: **0.0**; trend separation/ATR: **0.25**.
+- Minimum body: **0.6**; relative volume: **1.0**; trend separation/ATR: **0.1**.
 - Asal proposal: `bounded\_fallback`.
 - Hipotesis: Deterministic bounded candidate after AI outage; training-only.
 
@@ -32,8 +37,8 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 
 ## Performance — kualitas riset
 
-- PF tertinggi **pada training**: **0.154**, eksperimen [#1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_840515774a34ca5c4cd5.json).
-- Kandidat PF tertinggi: **9 transaksi**, net **Rp-644.631**, max DD **10.74%**.
+- PF tertinggi **pada training**: **0.602**, eksperimen [#6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_67b71e000986b16650a3.json).
+- Kandidat PF tertinggi: **19 transaksi**, net **Rp-502.541**, max DD **10.15%**.
 - Status promosi EA: **BELUM DISETUJUI**. Profit factor tinggi pada training saja tidak membuktikan kelayakan.
 - Data: Dukascopy XAUUSD M1 bid/ask OHLCV; **training Januari 2023–April 2025**.
 - Belum ada pengujian independen terhadap historis berita USD, parity real-tick MT5, maupun forward demo untuk kandidat Strategy Lab.
@@ -45,7 +50,6 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 ## Errors — kegagalan dan pemulihan
 
 - [Run #51831489050](https://github.com/ayabenz/mt5/actions/runs/51831489050) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
-- [Run #51828052859](https://github.com/ayabenz/mt5/actions/runs/51828052859) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
 - Watchdog: hanya mengulang satu kali kegagalan infrastruktur sementara yang diizinkan; kegagalan validasi strategi tidak diulang otomatis.
 
 ## Links
