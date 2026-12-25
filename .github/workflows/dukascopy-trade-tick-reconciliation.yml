@@ -5,6 +5,9 @@ on:
     branches: [ea-ci]
     paths:
       - '.github/workflows/dukascopy-trade-tick-reconciliation.yml'
+      - 'research/dukascopy/trade_tick_reconciliation.py'
+      - 'research/dukascopy/test_trade_tick_reconciliation.py'
+      - 'research/dukascopy/select_tick_trade_days.py'
 permissions:
   contents: read
 concurrency:
