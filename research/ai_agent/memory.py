@@ -118,11 +118,14 @@ def prepare():
 def publish():
     # Only controller outputs; never publish raw logs or credentials.
     tasks = json.loads((ROOT/"TASKS.json").read_text())
+    freshness=read_json(OUT/"freshness-audit.json")
     proposal=read_json(Path("proposal/patch-proposal.json"))
     proposal_summary=({"action":proposal.get("action"),"target_file":proposal.get("target_file")} if proposal else None)
     record = {"run_id":int(os.environ["GITHUB_RUN_ID"]),
               "attempt":int(os.environ["GITHUB_RUN_ATTEMPT"]),
               "sha":os.environ["GITHUB_SHA"],
+              "evidence_sha256":freshness.get("evidence_sha256") if freshness else None,
+              "freshness_audit":freshness,
               "active_task":tasks["active_task"],
               "task_snapshot":tasks,
               "planned":["policy tests","collect training evidence","read journal",

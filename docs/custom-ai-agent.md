@@ -38,3 +38,6 @@ Numerical targets PF>=1.5, 300 trades and DD<=10% are assessed against the immut
 
 ## Scheduled operation deployment gate
 custom-ai-scheduler.yml is staged on ea-ci, not active on main. Native schedule requires workflow file on default branch, and workflow_dispatch of custom-ai-agent.yml may also require its default-branch definition. Before enabling, review and deploy both definitions plus dependencies through a dedicated PR to main. This task does not grant authority to merge main. Default cadence one dispatch daily (00:13 UTC); no live trading or automatically authorized retries. If the repo cannot enable Actions write or workflow-created PRs, planner output remains available via artifacts and journal.
+
+## Duplicate-run suppression
+The controller hashes current allowlisted training evidence and compares it with successful journaled model calls at the exact same ea-ci source SHA. When identical, both the model and proposal jobs skip and a new journal record still captures the execution; a changed commit, new training evidence or previously failed model invocation permits reevaluation. This reduces token usage but does not guarantee all data-dependent updates are seen beyond the allowlisted evidence.

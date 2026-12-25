@@ -27,6 +27,7 @@ jobs:
       evidence_step: ${{ steps.evidence.outcome }}
       performance_step: ${{ steps.performance.outcome }}
       memory_step: ${{ steps.memory.outcome }}
+      evidence_changed: ${{ steps.freshness.outputs.changed }}
     if: github.ref == 'refs/heads/ea-ci'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -66,9 +67,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python research/ai_agent/memory.py prepare
+      - name: Check whether source and research evidence changed
+        id: freshness
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_OUTPUT: ${{ github.output }}
+        run: python research/ai_agent/staleness_gate.py
       - name: Query custom endpoint if enabled
         id: model
-        if: steps.config.outputs.ready == 'true'
+        if: steps.config.outputs.ready == 'true' && steps.freshness.outputs.changed == 'true'
         env:
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
         run: python research/ai_agent/agent.py
@@ -83,6 +90,7 @@ jobs:
             agent-output/config-audit.json
             agent-output/scope-audit.json
             agent-output/performance-audit.json
+            agent-output/freshness-audit.json
           if-no-files-found: ignore
           retention-days: 14
   retry:
@@ -169,7 +177,7 @@ jobs:
         run: python research/ai_agent/memory.py publish
   propose:
     needs: planner
-    if: github.ref == 'refs/heads/ea-ci' && needs.planner.result == 'success' && vars.AI_ENABLED == 'true'
+    if: github.ref == 'refs/heads/ea-ci' && needs.planner.result == 'success' && needs.planner.outputs.evidence_changed == 'true' && vars.AI_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
