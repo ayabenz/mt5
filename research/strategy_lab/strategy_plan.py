@@ -17,7 +17,7 @@ from strategy_lab import validate,candidate_id,MAX_EXPERIMENTS
 from api_resilience import active_cooldown,safe_retry_after,retry_wait,classify_http
 
 REPO="repos/ayabenz/mt5"
-BASE="https://api.apisfreellm.com/v1/chat/completions"
+from ai_provider import settings,NoRedirect
 DEFAULT={"entry":"trend_pullback","rsi_floor_buy":52,"rsi_ceiling_buy":70,
          "rsi_floor_sell":30,"rsi_ceiling_sell":48,
          "min_body":0.0,"min_relative_volume":0.0,"min_trend_atr":0.0}
@@ -102,6 +102,7 @@ def fallback(history,allowed=None,used_global=None):
 
 def propose_with_ai(history,key,allowed=None):
     import time
+    endpoint,model,_=settings()
     from api_resilience import MAX_ATTEMPTS
     prior=[{"candidate":x["candidate"],"pf":x["profit_factor"],
             "trades":x["trades"],"dd":x["max_drawdown"]} for x in history[-8:]]
@@ -115,15 +116,15 @@ def propose_with_ai(history,key,allowed=None):
       "min_relative_volume 0,1,1.2; min_trend_atr 0,0.1,0.25. "
       "All risk parameters immutable. Use previous results to avoid repeats. "
       "No parameter optimization on validation/holdout or profit claim.")
-    payload={"model":"free-ai","messages":[{"role":"system","content":system},
+    payload={"model":model,"messages":[{"role":"system","content":system},
              {"role":"user","content":json.dumps({"prior":prior,
                      "next_number":len(history)+1,
                      "training":"2023-01 to 2025-04",
                      "goal":"hypothesis, not profit guarantee"})}],
              "max_tokens":600}
-    req=urllib.request.Request(BASE,data=json.dumps(payload).encode(),
+    req=urllib.request.Request(endpoint,data=json.dumps(payload).encode(),
         headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"},method="POST")
-    opener=urllib.request.build_opener()
+    opener=urllib.request.build_opener(NoRedirect())
     for attempt in range(1,MAX_ATTEMPTS+1):
         category="other"; retry_after=None
         try:
@@ -159,7 +160,7 @@ def main():
     current_count=len(history)-MAX_EXPERIMENTS
     if current_count>=MAX_EXPERIMENTS:
         raise ValueError("Campaign inventory unexpectedly full")
-    key=os.environ.get("AI_API_KEY","")
+    key=os.environ.get("QUOTUM_API_KEY","")
     proposal=None
     if key:
         # Reuse the model circuit breaker state from the persistent research journal.
@@ -168,7 +169,11 @@ def main():
             cooldown=active_cooldown(load_records())
         except (RuntimeError,subprocess.CalledProcessError):
             cooldown={"category":"unknown"}
-        if cooldown is None: proposal=propose_with_ai(history,key,permitted_entries(generation))
+        if cooldown is None:
+            try:
+                proposal=propose_with_ai(history,key,permitted_entries(generation))
+            except ValueError:
+                print("Quotum provider variables unavailable or invalid; deterministic research fallback")
     if proposal:
         candidate,hypothesis,origin=proposal
         if candidate["entry"] not in permitted_entries(generation) or candidate_id(candidate) in used:

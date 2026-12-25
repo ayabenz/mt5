@@ -8,14 +8,9 @@ from pathlib import Path
 from memory import build_context, OUTPUT_TOKENS, current_evidence
 from scope_guard import validate_scope, safe_report
 
-BASE = "https://api.apisfreellm.com/v1"
-MODEL = "free-ai"
+from ai_provider import settings,NoRedirect
 ALLOWED = {"dukascopy-v3-training.yml", "dukascopy-training-ablation.yml",
            "dukascopy-trade-tick-reconciliation.yml"}
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
 
 def decide(raw, runs):
     obj = json.loads(raw)
@@ -44,11 +39,12 @@ def call_model(evidence, key, records):
     import time
     from api_resilience import (MAX_ATTEMPTS,retry_wait,safe_retry_after,
                                 classify_http,audit)
+    endpoint,model,_ = settings()
     system, context = build_context(evidence, records)
-    payload = {"model": MODEL, "messages": [{"role":"system","content":system},
+    payload = {"model": model, "messages": [{"role":"system","content":system},
                {"role":"user","content":json.dumps(context, allow_nan=False)}],
                "max_tokens": OUTPUT_TOKENS}
-    req = urllib.request.Request(BASE + "/chat/completions",
+    req = urllib.request.Request(endpoint,
         data=json.dumps(payload).encode(), headers={"Authorization":"Bearer "+key,
         "Content-Type":"application/json"}, method="POST")
     opener=urllib.request.build_opener(NoRedirect())
@@ -86,7 +82,7 @@ def main():
     out=Path("agent-output")
     out.mkdir(exist_ok=True)
     health=out/"api-health.json"
-    key=os.environ.get("AI_API_KEY","")
+    key=os.environ.get("QUOTUM_API_KEY","")
     if not key:
         health.write_text(json.dumps(audit("unavailable","auth"),indent=2))
         print("AI endpoint unavailable: key not configured")
