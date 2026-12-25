@@ -23,7 +23,7 @@ def summarize_trades(trades, seed=20261225):
         reason=t.get("reason")
         if type(x) not in (int,float) or not math.isfinite(x):
             raise ValueError("Invalid profit value")
-        if not isinstance(ts,str) or len(ts)<4 or not ts[:4].isdigit() or ts[:4] not in {"2023","2024","2025"}:
+        if not isinstance(ts,str) or len(ts)<10 or not ("2023-01-01" <= ts[:10] < "2025-05-01"):
             raise ValueError("Out-of-training trade year")
         if not isinstance(reason,str) or len(reason)>64:
             raise ValueError("Invalid exit reason")
