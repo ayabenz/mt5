@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from strategy_lab import candidate_id,validate,MAX_EXPERIMENTS
 from research_manager import directory,audit,permitted_entries
+from trade_diagnosis import check_diagnosis
 
 REPO="repos/ayabenz/mt5"
 
@@ -38,6 +39,7 @@ def check(plan,report):
         raise ValueError("Missing data provenance")
     if report["training_m1_bars"]<500000 or set(report["independent_training_years"])!={"2023","2024","2025"}:
         raise ValueError("Inadequate training evidence")
+    check_diagnosis(report)
     if plan["experiment_budget"]!=MAX_EXPERIMENTS or not 1<=plan["experiment_sequence"]<=MAX_EXPERIMENTS:
         raise ValueError("Experiment budget exceeded")
     if report["technical_only_no_historical_news"] is not True or report["no_mt5_tick_parity"] is not True:
@@ -52,6 +54,7 @@ def check(plan,report):
        "training_end_exclusive":"2025-05-01",
        "risk_policy":report["risk_policy"],
        "data_sha256":report["data_sha256"],
+       "diagnosis":report["diagnosis"],
        "baseline":report["baseline"],"candidate_result":report["candidate_result"],
        "independent_training_years":report["independent_training_years"],
        "limitations":report["research_note"]}

@@ -73,12 +73,13 @@ def inventory():
     current_hist=[{"candidate":r["candidate"],"candidate_id":r["candidate_id"],
         "trades":r["candidate_result"].get("trades"),"profit_factor":r["candidate_result"].get("profit_factor"),
         "max_drawdown":r["candidate_result"].get("max_equity_drawdown_estimate"),
-        "net_pnl":r["candidate_result"].get("net_closed_pnl_idr")} for r in (prev+current)]
+        "net_pnl":r["candidate_result"].get("net_closed_pnl_idr"),
+        "diagnosis":r.get("diagnosis")} for r in (prev+current)]
     return generation,current_hist,set(ids),previous_audit
 
 def generate_options():
     """Large typed hypothesis space, not a hard-coded finite list of three studies."""
-    for entry in ("trend_pullback","trend_breakout","trend_retest","channel_breakout_6","channel_breakout_12","trend_impulse"):
+    for entry in ("trend_pullback","trend_breakout","trend_retest","channel_breakout_6","channel_breakout_12","trend_impulse","volatility_squeeze_breakout","liquidity_sweep_reversal"):
         for low_buy,high_buy,low_sell,high_sell in ((52,70,30,48),(54,68,32,46),(56,72,28,44)):
             for body in (0.0,0.4,0.6):
                 for volume in (0.0,1.0,1.2):
@@ -100,17 +101,36 @@ def fallback(history,allowed=None,used_global=None):
             return x,"Deterministic bounded candidate after AI outage; training-only"
     raise ValueError("No candidates left")
 
+def compact_diagnosis(diagnosis,trades):
+    """Bounded evidence, never model-executable text or raw trade ledger."""
+    if not isinstance(diagnosis,dict):
+        return {"coverage":"legacy_summary_only","trades":trades}
+    return {"coverage":"trade_aggregates_v1",
+        "observation":diagnosis.get("primary_observation"),
+        "hypotheses":diagnosis.get("hypotheses_not_proven_causes",[])[:5],
+        "avg_r":diagnosis.get("realized_r",{}).get("mean"),
+        "exit_reasons":diagnosis.get("exit_reasons",{}),
+        "direction":diagnosis.get("by_direction",{}),
+        "entry_bar_exits":diagnosis.get("entry_bar_exit_count",0),
+        "rejected":diagnosis.get("rejected",{})}
+
 def propose_with_ai(history,key,allowed=None):
     import time
     endpoint,model,_=settings()
     from api_resilience import MAX_ATTEMPTS
     prior=[{"candidate":x["candidate"],"pf":x["profit_factor"],
-            "trades":x["trades"],"dd":x["max_drawdown"]} for x in history[-8:]]
+            "trades":x["trades"],"dd":x["max_drawdown"],
+            "net_pnl":x.get("net_pnl"),
+            "trade_diagnosis":compact_diagnosis(x.get("diagnosis"),x.get("trades"))}
+            for x in history[-8:]]
     system=("Act as quantitative strategy developer. Return EXACTLY JSON object "
       "{\"candidate\":{entry,rsi_floor_buy,rsi_ceiling_buy,rsi_floor_sell,"
       "rsi_ceiling_sell,min_body,min_relative_volume,min_trend_atr},"
       "\"hypothesis\":\"...\",\"reason\":\"...\"}. "
-      "One new falsifiable TRAINING ONLY XAUUSD candidate. No source code. "
+      "One NEW falsifiable TRAINING ONLY XAUUSD strategy. No source code. "
+      "Explicitly examine transaction-level diagnosis and root-cause uncertainty. "
+      "Prefer a structurally distinct approved entry family over tiny RSI optimization. "
+      "Never claim diagnosis is causal proof. "
       "Entries from this allowed list only: "+", ".join(allowed or ("trend_retest","channel_breakout_6"))+"; RSI buy floor 50-60 and ceiling 61-75, "
       "sell floor 25-49 and ceiling up to 50; min_body 0,0.4,0.6; "
       "min_relative_volume 0,1,1.2; min_trend_atr 0,0.1,0.25. "

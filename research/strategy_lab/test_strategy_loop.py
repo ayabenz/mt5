@@ -2,6 +2,7 @@ import unittest
 from strategy_plan import DEFAULT,generate_options,fallback
 from strategy_lab import validate,candidate_id,MAX_EXPERIMENTS
 from strategy_publish import check
+from strategy_plan import compact_diagnosis
 
 class PlannerTests(unittest.TestCase):
     def test_candidate_search_space_not_static_study_catalog(self):
@@ -13,6 +14,15 @@ class PlannerTests(unittest.TestCase):
         self.assertNotEqual(candidate_id(x),candidate_id(y))
         g,_=fallback([{"candidate_id":candidate_id(x)}],("trend_retest",),{candidate_id(x)})
         self.assertEqual(g["entry"],"trend_retest")
+    def test_model_receives_diagnostic_evidence_not_raw_trades(self):
+        d=compact_diagnosis({"primary_observation":"total_drawdown_halt",
+                             "realized_r":{"mean":-0.4},
+                             "exit_reasons":{"stop":8,"take":1},
+                             "by_direction":{"buy":{"trades":5,"avg_r":-0.5}},
+                             "trade_ledger":[{"secret":"never"}]},9)
+        self.assertEqual(d["avg_r"],-0.4)
+        self.assertNotIn("trade_ledger",d)
+
     def test_publish_training_gate(self):
         c=validate({**DEFAULT,"entry":"trend_retest"})
         plan={"candidate_id":candidate_id(c),"candidate":c,"hypothesis":"Test baseline",
@@ -26,7 +36,10 @@ class PlannerTests(unittest.TestCase):
              "risk_policy":{"risk_per_trade_pct":2.0,"daily_dd_pct":5.0,"max_total_dd_pct":10.0},
              "training_m1_bars":800000,"independent_training_years":{str(y):{} for y in (2023,2024,2025)},
              "technical_only_no_historical_news":True,"no_mt5_tick_parity":True,
-             "baseline":{},"candidate_result":{},"research_note":"Research only"}
+             "baseline":{},"candidate_result":{"trades":0},
+             "diagnosis":{"schema_version":1,"trade_count":0,"training_only":True,
+                          "cannot_establish_causality":True},
+             "research_note":"Research only"}
         self.assertFalse(check(plan,report)["strategy_approved"])
         report["risk_policy"]["risk_per_trade_pct"]=1.0
         with self.assertRaises(ValueError):check(plan,report)
