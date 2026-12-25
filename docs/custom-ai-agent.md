@@ -35,3 +35,6 @@ The journal now waits for proposal/publisher job results and records proposal ac
 
 ## Conservative training performance gate
 Numerical targets PF>=1.5, 300 trades and DD<=10% are assessed against the immutable baseline. All arms remain NOT APPROVED regardless of numeric results because cost/news/tick/OOS proof is absent. It is a diagnostic gate, not a deployment or strategy promotion mechanism; artifact performance-audit.json and journal record preserve the result. Missing/nonfinite metrics fail closed.
+
+## Scheduled operation deployment gate
+custom-ai-scheduler.yml is staged on ea-ci, not active on main. Native schedule requires workflow file on default branch, and workflow_dispatch of custom-ai-agent.yml may also require its default-branch definition. Before enabling, review and deploy both definitions plus dependencies through a dedicated PR to main. This task does not grant authority to merge main. Default cadence one dispatch daily (00:13 UTC); no live trading or automatically authorized retries. If the repo cannot enable Actions write or workflow-created PRs, planner output remains available via artifacts and journal.

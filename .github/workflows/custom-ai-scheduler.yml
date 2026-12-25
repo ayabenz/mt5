@@ -1,0 +1,26 @@
+name: Custom AI research scheduler
+on:
+  workflow_dispatch:
+  schedule:
+    # GitHub schedules run on default branch only. Inert while this file exists only on ea-ci.
+    - cron: '13 0 * * *'
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: custom-ai-research-scheduler
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    if: github.repository == 'ayabenz/mt5' && vars.AI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch restricted development-branch research
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/custom-ai-agent.yml/dispatches" \
+            -f ref=ea-ci -f "inputs[allow_retry]=false"
+          echo "Dispatched custom-ai-agent on ea-ci; no automatic retry, merge or trading."
