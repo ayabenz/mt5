@@ -116,7 +116,7 @@ def summarize(experiments,runs,jobs,generation=1,previous_count=0):
     else:
         now="Tidak ada job aktif pada pemeriksaan terakhir."
     if count>=BUDGET:
-        next_task="Audit expectancy dan robustness, lalu mulai generasi berikutnya pada tanggal UTC selanjutnya bila ada hipotesis baru yang diizinkan."
+        next_task="Audit expectancy dan robustness, lalu segera mulai generasi berikutnya jika hipotesis baru yang valid tersedia; tidak ada batas satu kampanye per hari."
     elif active:
         next_task="Selesaikan job berjalan, verifikasi hasil, lalu lanjut hanya jika masih ada slot."
     elif latest.get("conclusion")=="failure":
