@@ -129,7 +129,7 @@ jobs:
           subprocess.run(["gh","run","rerun",str(rid),"--failed","--repo","ayabenz/mt5"],check=True,timeout=30)
           PY
   journal:
-    needs: [planner, retry, propose, publish-proposal]
+    needs: [planner, retry, propose, validate-patch, publish-proposal]
     if: always() && github.ref == 'refs/heads/ea-ci'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -205,16 +205,49 @@ jobs:
           name: custom-ai-patch-proposal
           path: agent-output/patch-proposal.json
           retention-days: 14
-  publish-proposal:
+  validate-patch:
     needs: propose
     if: github.ref == 'refs/heads/ea-ci' && needs.propose.outputs.proposed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - name: Fetch pinned sources without credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: custom-ai-patch-proposal
+          path: proposal
+      - name: Stage exact allowlisted diff, run unprivileged regression tests
+        run: |
+          set -euo pipefail
+          python research/ai_agent/validate_patch.py
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3' 'pyarrow>=17,<24'
+          python -m unittest discover -s research/dukascopy -p 'test_*.py' -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-ai-repair-hash
+          path: validation/validated-source-sha256.txt
+          retention-days: 7
+
+  publish-proposal:
+    needs: [propose, validate-patch]
+    if: github.ref == 'refs/heads/ea-ci' && needs.propose.outputs.proposed == 'true' && needs.validate-patch.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
-      pull-requests: write
     steps:
-      - name: Fetch pinned controller without API credentials
+      - name: Fetch pinned publisher without model or data secrets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -226,7 +259,11 @@ jobs:
         with:
           name: custom-ai-patch-proposal
           path: proposal
-      - name: Publish unapplied diff as draft PR to ea-ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-ai-repair-hash
+          path: validation
+      - name: Direct commit validated research-only fix to ea-ci (no PR)
         env:
           GH_TOKEN: ${{ github.token }}
         run: python research/ai_agent/publish_proposal.py

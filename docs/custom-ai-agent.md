@@ -59,3 +59,6 @@ The latest controller prioritizes active CI failures (AI-003); otherwise, when b
 
 ## Automatic training ledger examination
 The agent runs a fail-closed, read-only training ledger audit on the frozen four-arm Dukascopy V3 artifact: ledger reconciliation, net/mean trade PnL, longest losing streak, exit reasons, per-year aggregates, and fixed-seed descriptive IID bootstrap interval. Invalid/out-of-period data stops the audit, missing artifacts produce unavailable status; no trading approval or candidate selection is implied. Current model context and journal receive the bounded analysis for the next evidence-based hypothesis.
+
+## PR-free direct repairs on ea-ci
+For an unsuperseded current CI failure affecting one allowlisted Python research module only, model may suggest a single bounded diff. A separate read-only no-secret validation job stages the exact patch and runs the Dukascopy Python regression suite. A separate write-only publisher revalidates patch applicability and digest, checks GitHub branch SHA against source, and updates **ea-ci** using a non-force Git ref update. It never modifies main, EA source, workflows, risk controls, tests or the untouched holdout. No PR is created. Validation failure or a moved branch means no write. This is not an autonomous trading strategy editor and no model code runs in a credentialed job.
