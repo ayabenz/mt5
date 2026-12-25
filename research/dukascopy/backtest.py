@@ -163,6 +163,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("inputs", nargs="+", type=Path)
     p.add_argument("--output", required=True, type=Path)
+    p.add_argument("--start", required=True)
+    p.add_argument("--end", required=True)
     p.add_argument("--commission-per-lot-side-usd", required=True, type=float)
     p.add_argument("--slippage-usd-per-oz", required=True, type=float)
     p.add_argument("--technical-only-no-news", action="store_true")
@@ -178,12 +180,21 @@ def main():
         raise ValueError("Period validation failed")
     if (df.ask_open < df.bid_open).any():
         raise ValueError("Crossed prices")
+    start = pd.Timestamp(a.start, tz="UTC")
+    end = pd.Timestamp(a.end, tz="UTC")
+    if not start < end or start < pd.Timestamp("2021-12-25",tz="UTC") or end > pd.Timestamp("2026-12-25",tz="UTC"):
+        raise ValueError("Invalid research window")
+    # Slice BEFORE indicator construction to prohibit training from seeing validation/holdout bars.
+    df = df.loc[(df.index >= start) & (df.index < end)]
+    if len(df) < 1000:
+        raise ValueError("Insufficient window data")
     signals = build_signals(df)
     result = run(df, signals, a.commission_per_lot_side_usd, a.slippage_usd_per_oz,
                  6000000., 18000., .01)
     result.update({"bars_m1": len(df), "signals_m5": int((signals.signal != 0).sum()),
                    "first_utc": df.index[0].isoformat(), "last_utc": df.index[-1].isoformat(),
                    "data_source": "Dukascopy M1 bid/ask; no ticks",
+                   "research_window_start": a.start, "research_window_end_exclusive": a.end,
                    "commission_usd_per_lot_side": a.commission_per_lot_side_usd,
                    "slippage_usd_per_oz": a.slippage_usd_per_oz})
     a.output.parent.mkdir(parents=True, exist_ok=True)
