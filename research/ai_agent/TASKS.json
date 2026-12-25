@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "scope": "XAUUSD research only; current agent read-only planning and manually authorized bounded retry",
-  "active_task": "AI-003",
+  "scope": "XAUUSD training research, reproducible CI diagnosis, direct independently-tested allowlisted Python CI fixes on ea-ci only; no live trading or automatic EA/risk edits",
+  "active_task": "AI-004",
   "tasks": [
     {
       "id": "AI-001",
@@ -23,33 +23,34 @@
     },
     {
       "id": "AI-003",
-      "status": "active",
+      "status": "blocked",
       "title": "Sanitized CI failure diagnosis and isolated patch proposal",
       "acceptance": [
         "Classify failed CI stages using trusted job/step metadata",
         "Distinguish superseded failures from current blockers",
         "Model proposes evidence-linked next diagnostic test without repeating completed config checks",
-        "No raw logs exported, model-generated code execution or direct modification of ea-ci/main",
+        "No raw logs exported; never run model-generated research code in a job holding AI/model/broker secrets",
         "Extract fixed exception signatures locally without exporting raw logs",
         "Reject stale configuration proposals and superseded retries deterministically",
-        "If a current failure occurs, produce a bounded diff proposal and review-only draft PR; no auto-apply"
+        "When a new current allowlisted CI failure occurs, validate one bounded Python research patch in a separate no-secret job, then allow direct non-force commit to ea-ci only if the source SHA is unchanged"
       ],
       "blockers": [
-        "Real-source draft PR path has only mock tests; no current qualifying failed CI run exists for live PR validation.",
-        "Independent regression tests on model-proposed source changes must run before any merge."
+        "Publisher direct-commit path has mocked API and regression tests, but no unsuperseded qualifying CI failure to validate a real auto-commit end-to-end.",
+        "Never manufacture a CI failure to complete acceptance; resume only on actual new failure."
       ],
-      "evidence": "Run 51774699183: planner, proposal and journal all succeeded; source-staging PR publisher mock tests passed. Actual proposal returned no_change because failed training runs were superseded. Earlier run 51773850779 confirmed fixed log signatures (stop/take assertion and missing audit JSON). Controller rejected stale config recommendation in 51773605984."
+      "evidence": "CI agent success 51790303976 and main event-driven scheduler success 51790458543. Historic CI failures are superseded; no real qualifying model fix yet. One failed planner regression caused by SHA fixture was corrected and tested."
     },
     {
       "id": "AI-004",
-      "status": "pending",
+      "status": "active",
       "title": "Bounded autonomous training experiments and baseline comparison",
       "acceptance": [
         "Compare training candidates with immutable baseline and numeric gate without trading approval",
         "No validation/holdout optimization",
-        "Bound new experiments and archive evidence"
+        "Bound new experiments and archive evidence",
+        "Verify training source coverage and per-year signal/filter counts before parameter search; no optimization based on 2023-only trade sample"
       ],
-      "evidence": "Run 51774184500 passed training-only conservative performance gate. All four Dukascopy V3 arms fail numeric targets; historical news and cost verification unresolved. No strategy approved."
+      "evidence": "Main run 51790458543: training-ledger audit available; baseline 53 trades, net PnL -620025.07 IDR; all four arms have trades only in 2023 within training through April 2025. Missing 2024-25 trades require coverage/filter diagnostic before selecting an experiment. No strategy approved."
     },
     {
       "id": "AI-005",
@@ -58,13 +59,10 @@
     },
     {
       "id": "AI-006",
-      "status": "pending",
-      "title": "Scheduler and reviewed pull request automation",
-      "evidence": "Default-branch PR #4 merged 79e2a304; scheduler active with immutable approved commit, bootstrap run 51775472282 passed. Next iteration supports event-driven reactivity and duplicate-evidence suppression; activation pending separate reviewed PR.",
-      "blockers": [
-        "Current main schedule is daily until event-driven PR is reviewed and merged.",
-        "Default-branch model and journal jobs have not yet been exercised in a manual run."
-      ]
+      "status": "done",
+      "title": "Event-driven pinned autonomous scheduler and persistent journal (no PR workflow)",
+      "evidence": "PR #5 merged at 16207f43; default-branch workflow_run success 51782604023 and recovery success 51790458543 verified planner, model, proposal and journal. Fallback fingerprint watchdog every 15m. Direct no-PR research CI fix publisher is separately tracked by AI-003.",
+      "blockers": []
     }
   ]
 }
