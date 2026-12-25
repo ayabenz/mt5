@@ -29,6 +29,7 @@ def api(path):
 def safe_text(s,limit=160):
     """Never inject untrusted AI/model markdown or multiline instructions."""
     s=str(s).replace("\r"," ").replace("\n"," ").strip()[:limit]
+    s=s.replace("<","&lt;").replace(">","&gt;")
     return re.sub(r"([\\`*_{}\[\]()<>|#~!])",r"\\\1",s)
 
 def number(n):
