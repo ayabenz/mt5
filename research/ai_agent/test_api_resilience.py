@@ -1,5 +1,10 @@
 import datetime as dt
 import unittest
+import io
+import json
+import urllib.error
+from unittest.mock import patch,MagicMock
+from agent import call_model
 from api_resilience import (safe_retry_after, classify_http, retry_wait,
   cooldown_until, active_cooldown, audit)
 
@@ -31,6 +36,45 @@ class ApiResilienceTests(unittest.TestCase):
         self.assertEqual(set(a),{"status","category","attempts","secret_exposed","cooldown_until"})
         self.assertFalse(a["secret_exposed"])
         self.assertEqual(a["cooldown_until"],cooldown_until("auth",T))
+
+class EndpointRetryTests(unittest.TestCase):
+    def test_429_with_long_retry_after_opens_circuit_without_busy_retry(self):
+        error=urllib.error.HTTPError("https://example.invalid",429,"rate",{"Retry-After":"3600"},None)
+        opener=MagicMock()
+        opener.open.side_effect=error
+        with patch("agent.build_context",return_value=("policy",{"runs":[]})), \\
+             patch("agent.urllib.request.build_opener",return_value=opener), \\
+             patch("time.sleep") as sleep:
+            raw,state=call_model({"runs":[]},"TEST_TOKEN",[])
+        self.assertIsNone(raw)
+        self.assertEqual(state["category"],"rate_limit")
+        self.assertEqual(state["attempts"],1)
+        self.assertFalse(sleep.called)
+        self.assertEqual(opener.open.call_count,1)
+    def test_503_retries_then_succeeds(self):
+        error=urllib.error.HTTPError("https://example.invalid",503,"unavailable",{},None)
+        success=io.BytesIO(json.dumps({"choices":[{"message":{"content":"ok"}}]}).encode())
+        opener=MagicMock()
+        opener.open.side_effect=[error,success]
+        with patch("agent.build_context",return_value=("policy",{})), \\
+             patch("agent.urllib.request.build_opener",return_value=opener), \\
+             patch("time.sleep") as sleep:
+            raw,state=call_model({"runs":[]},"TEST_TOKEN",[])
+        self.assertEqual(raw,"ok")
+        self.assertEqual(state["status"],"success")
+        self.assertEqual(state["attempts"],2)
+        sleep.assert_called_once_with(30)
+    def test_401_never_retries(self):
+        error=urllib.error.HTTPError("https://example.invalid",401,"auth",{},None)
+        opener=MagicMock();opener.open.side_effect=error
+        with patch("agent.build_context",return_value=("policy",{})), \\
+             patch("agent.urllib.request.build_opener",return_value=opener), \\
+             patch("time.sleep") as sleep:
+            raw,state=call_model({"runs":[]},"TEST_TOKEN",[])
+        self.assertIsNone(raw)
+        self.assertEqual(state["category"],"auth")
+        self.assertEqual(state["attempts"],1)
+        self.assertFalse(sleep.called)
 
 if __name__=="__main__":
     unittest.main()
