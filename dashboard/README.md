@@ -6,9 +6,9 @@
 
 **Sedang berjalan: queued**
 
-- Run terakhir: [#51836432385](https://github.com/ayabenz/mt5/actions/runs/51836432385) — `pending` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T19:27:40Z` (UTC).
-- Generasi saat ini: **5**, progress **3 / 12**; selesai pada generasi sebelumnya: **48**.
+- Run terakhir: [#51836698877](https://github.com/ayabenz/mt5/actions/runs/51836698877) — `pending` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T19:30:03Z` (UTC).
+- Generasi saat ini: **5**, progress **4 / 12**; selesai pada generasi sebelumnya: **48**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
@@ -18,13 +18,14 @@
 | [1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_9e0d48930b41def2c298.json) | bounded\_fallback | volatility\_squeeze\_breakout | 0.573 | -281.387 | 10.33% | 9 | DD stop |
 | [2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_3c7a20271b1ed02c1f5a.json) | bounded\_fallback | volatility\_squeeze\_breakout | 0.795 | -138.053 | 10.30% | 10 | DD stop |
 | [3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_dd2c5a8b01df5369ee4f.json) | bounded\_fallback | volatility\_squeeze\_breakout | 0.747 | -329.741 | 10.82% | 20 | DD stop |
+| [4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_97fa9e910d32b8d4dd28.json) | bounded\_fallback | liquidity\_sweep\_reversal | 0.548 | -643.818 | 10.73% | 21 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_dd2c5a8b01df5369ee4f.json) — `volatility\_squeeze\_breakout`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_97fa9e910d32b8d4dd28.json) — `liquidity\_sweep\_reversal`.
 
-- BUY RSI: **54–68**; SELL RSI: **32–46**.
-- Minimum body: **0.0**; relative volume: **0.0**; trend separation/ATR: **0.1**.
+- BUY RSI: **52–70**; SELL RSI: **30–48**.
+- Minimum body: **0.4**; relative volume: **1.2**; trend separation/ATR: **0.25**.
 - Asal proposal: `bounded\_fallback`.
 - Hipotesis: Deterministic bounded candidate after AI outage; training-only.
 
@@ -33,11 +34,11 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 ## Failure diagnosis — bukti transaksi (training)
 
 - Observasi utama: `total\_drawdown\_halt`.
-- Realized average R: **-0.173**; transaksi: **20**.
-- Exit: stop **13**; take **7**.
-- Exit pada entry bar: **0**; gap stop: **0**.
-- Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered.
-- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.619**, net **Rp-494.040**.
+- Realized average R: **-0.329**; transaksi: **21**.
+- Exit: stop **15**; take **6**.
+- Exit pada entry bar: **2**; gap stop: **0**.
+- Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered, entry\_minute\_exit\_microstructure\_sensitive.
+- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.365**, net **Rp-499.705**.
 
 ## Performance — kualitas riset
 
