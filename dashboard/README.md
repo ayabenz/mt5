@@ -4,11 +4,11 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Fetch exact ea-ci source**
+**Sedang berjalan: queued**
 
-- Run terakhir: [#51839352514](https://github.com/ayabenz/mt5/actions/runs/51839352514) — `in\_progress` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T19:52:36Z` (UTC).
-- Generasi saat ini: **6**, progress **1 / 12**; selesai pada generasi sebelumnya: **60**.
+- Run terakhir: [#51840498761](https://github.com/ayabenz/mt5/actions/runs/51840498761) — `pending` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T20:02:28Z` (UTC).
+- Generasi saat ini: **6**, progress **5 / 12**; selesai pada generasi sebelumnya: **60**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
@@ -16,13 +16,17 @@
 | # | Origin | Entry | PF | Net PnL (IDR) | Max DD | Trades | Hasil |
 |---:|---|---|---:|---:|---:|---:|---|
 | [1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_e738aed34c85d467fcf1.json) | bounded\_fallback | volatility\_squeeze\_breakout | 0.763 | -204.001 | 10.18% | 13 | DD stop |
+| [2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_2807bdae6b90aca72b56.json) | bounded\_fallback | trend\_impulse | 0.596 | -551.755 | 11.58% | 19 | DD stop |
+| [3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_b2f77a9db55a1994690e.json) | bounded\_fallback | channel\_breakout\_6 | 0.149 | -676.722 | 11.32% | 9 | DD stop |
+| [4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_9fb8053b8e27b2417c41.json) | bounded\_fallback | channel\_breakout\_12 | 0.144 | -648.672 | 10.81% | 9 | DD stop |
+| [5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_8ae598605b2560eed544.json) | bounded\_fallback | liquidity\_sweep\_reversal | 0.359 | -539.653 | 11.40% | 10 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_e738aed34c85d467fcf1.json) — `volatility\_squeeze\_breakout`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_8ae598605b2560eed544.json) — `liquidity\_sweep\_reversal`.
 
-- BUY RSI: **52–70**; SELL RSI: **30–48**.
-- Minimum body: **0.4**; relative volume: **1.0**; trend separation/ATR: **0.1**.
+- BUY RSI: **54–68**; SELL RSI: **32–46**.
+- Minimum body: **0.0**; relative volume: **1.2**; trend separation/ATR: **0.1**.
 - Asal proposal: `bounded\_fallback`.
 - Hipotesis: Deterministic bounded candidate after AI outage; training-only.
 
@@ -31,17 +35,17 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 ## Failure diagnosis — bukti transaksi (training)
 
 - Observasi utama: `total\_drawdown\_halt`.
-- Realized average R: **-0.091**; transaksi: **13**.
-- Exit: stop **8**; take **5**.
+- Realized average R: **-0.538**; transaksi: **10**.
+- Exit: stop **8**; take **2**.
 - Exit pada entry bar: **0**; gap stop: **0**.
 - Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered.
-- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.605**, net **Rp-361.534**.
+- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.285**, net **Rp-519.176**.
 
 ### Full-period shadow diagnostics — NOT for EA promotion
 
 - Risk: **0.1%/transaksi** dengan lot pecahan sintetis; ambang DD dicatat, bukan penghenti trading.
-- Full-training trades: **284**; PF: **0.503**; average realized R: **-0.365**.
-- Observed max drawdown: **10.28%**; final open position: **False**.
+- Full-training trades: **21**; PF: **0.319**; average realized R: **-0.552**.
+- Observed max drawdown: **1.29%**; final open position: **False**.
 - Hasil shadow bukan estimasi eksekusi broker dan **tidak dipakai** untuk meloloskan kandidat ke validation.
 
 ## Performance — kualitas riset
@@ -59,7 +63,6 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 ## Errors — kegagalan dan pemulihan
 
 - [Run #51838400137](https://github.com/ayabenz/mt5/actions/runs/51838400137) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
-- [Run #51836148452](https://github.com/ayabenz/mt5/actions/runs/51836148452) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
 - Watchdog: hanya mengulang satu kali kegagalan infrastruktur sementara yang diizinkan; kegagalan validasi strategi tidak diulang otomatis.
 
 ## Links
