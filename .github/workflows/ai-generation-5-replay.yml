@@ -1,0 +1,94 @@
+name: AI generation 5 — full replay 2pct versus 0.1pct shadow
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - 'research/strategy_lab/replay_generation.py'
+      - 'research/strategy_lab/test_replay_generation.py'
+      - '.github/workflows/ai-generation-5-replay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: generation-5-shadow-replay
+  cancel-in-progress: false
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment: hfm-demo-testing
+    env:
+      PYTHONPATH: research/strategy_lab:research/ai_agent:research/dukascopy
+      EVIDENCE_REF: 9c0b41d4c8861beea6d70e78d7c4d9845ec8baeadbc54b7c7a01e4d7d270e0c9
+    steps:
+      - name: Fetch exact source via GitHub archive, no git checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > src.tar.gz
+          tar -xzf src.tar.gz --strip-components=1
+          rm src.tar.gz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install locked research runtime
+        run: |
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3' 'pyarrow>=17,<24'
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+      - name: Test replay integrity, risk boundaries and synthetic execution
+        env:
+          GH_TOKEN: ''
+          QUOTUM_API_KEY: ''
+          RCLONE_CONFIG_B64: ''
+        run: |
+          python -m unittest discover -s research/strategy_lab -p 'test_replay_generation.py' -v
+          python -m unittest discover -s research/dukascopy -p 'test_backtest_v3.py' -v
+      - name: Fetch fixed 2023–April 2025 training Dukascopy market shards
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_B64:-}"
+          umask 077
+          config="$RUNNER_TEMP/replay-rclone.conf"
+          trap 'rm -f "$config"; unset RCLONE_CONFIG_B64' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$config"
+          mkdir -p input
+          for year in 2023 2024 2025; do
+            for ext in parquet manifest.json; do
+              rclone --config "$config" copyto "hfm-drive:XAUUSD/M1/$year.$ext" "input/$year.$ext" \
+                --drive-root-folder-id '13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M' --retries 3 --log-level ERROR
+            done
+          done
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          for year in (2023,2024,2025):
+              path=Path(f"input/{year}.parquet")
+              manifest=json.loads(Path(f"input/{year}.manifest.json").read_text())
+              assert manifest["symbol"]=="XAUUSD" and manifest["source_has_bid_ask_volume"] is True
+              assert hashlib.sha256(path.read_bytes()).hexdigest()==manifest["parquet_sha256"]
+          print("TRAINING_MARKET_DATA_VERIFIED")
+          PY
+      - name: Replay 12 frozen strategies with 2pct and 0.1pct comparisons
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUOTUM_API_KEY: ''
+          RCLONE_CONFIG_B64: ''
+        run: |
+          python research/strategy_lab/replay_generation.py --generation 5 \
+            --evidence-ref "$EVIDENCE_REF" --output-dir replay-output \
+            input/2023.parquet input/2024.parquet input/2025.parquet
+      - name: Upload auditable replay comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generation-5-replay-diagnostic-comparison
+          path: replay-output/
+          if-no-files-found: ignore
+          retention-days: 60
+      - name: Clean temporary market shards
+        if: always()
+        run: rm -rf input
