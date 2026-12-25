@@ -210,7 +210,9 @@ jobs:
     if: github.ref == 'refs/heads/ea-ci' && needs.propose.outputs.proposed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions: {}
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Fetch pinned sources without credentials
         env:
@@ -228,6 +230,10 @@ jobs:
           name: custom-ai-patch-proposal
           path: proposal
       - name: Stage exact allowlisted diff, run unprivileged regression tests
+        env:
+          GH_TOKEN: ''
+          AI_API_KEY: ''
+          RCLONE_CONFIG_B64: ''
         run: |
           set -euo pipefail
           python research/ai_agent/validate_patch.py
