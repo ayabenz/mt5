@@ -12,12 +12,13 @@ import numpy as np
 import pandas as pd
 
 from backtest_v3 import closed_bars, indicator_bars, signals, simulate
+from trade_diagnosis import analyze
 
 START=pd.Timestamp("2023-01-01",tz="UTC")
 END=pd.Timestamp("2025-05-01",tz="UTC")
 CANDIDATE_KEYS={"entry","rsi_floor_buy","rsi_ceiling_buy","rsi_floor_sell",
                 "rsi_ceiling_sell","min_body","min_relative_volume","min_trend_atr"}
-ENTRIES={"trend_pullback","trend_breakout","trend_retest","channel_breakout_6","channel_breakout_12","trend_impulse"}
+ENTRIES={"trend_pullback","trend_breakout","trend_retest","channel_breakout_6","channel_breakout_12","trend_impulse","volatility_squeeze_breakout","liquidity_sweep_reversal"}
 MAX_EXPERIMENTS=12
 
 def validate(candidate):
@@ -82,6 +83,26 @@ def strategy_signals(frame,candidate):
             impulse=candle_move.ge(m5.atr14*0.8)
             buy &= impulse
             sell &= impulse
+    elif c["entry"]=="volatility_squeeze_breakout":
+        # Break a preceding 12-bar channel after PRIOR ATR compression.
+        prev_atr=m5.groupby("segment").atr14.shift(1)
+        compression=prev_atr.le(m5.groupby("segment").atr14.transform(
+            lambda x:x.shift(1).rolling(60,min_periods=60).quantile(.3)))
+        upper=m5.groupby("segment").bid_high.transform(
+            lambda x:x.shift(1).rolling(12,min_periods=12).max())
+        lower=m5.groupby("segment").bid_low.transform(
+            lambda x:x.shift(1).rolling(12,min_periods=12).min())
+        buy=compression & m5.bid_close.gt(upper)
+        sell=compression & m5.bid_close.lt(lower)
+    elif c["entry"]=="liquidity_sweep_reversal":
+        # Current completed M5 candle sweeps a PRIOR 12-bar extreme and
+        # closes back inside that channel, with opposing H1 direction.
+        prior_low=m5.groupby("segment").bid_low.transform(
+            lambda x:x.shift(1).rolling(12,min_periods=12).min())
+        prior_high=m5.groupby("segment").bid_high.transform(
+            lambda x:x.shift(1).rolling(12,min_periods=12).max())
+        buy=m5.bid_low.lt(prior_low)&m5.bid_close.gt(prior_low)
+        sell=m5.bid_high.gt(prior_high)&m5.bid_close.lt(prior_high)
     elif c["entry"]=="trend_retest":
         # Prior completed retest then current completed confirmation candle.
         pclose=m5.groupby("segment").bid_close.shift(1)
@@ -102,6 +123,10 @@ def strategy_signals(frame,candidate):
     common=body.ge(c["min_body"])&sep.ge(c["min_trend_atr"])
     if c["min_relative_volume"]>0:
         common &= relative.ge(c["min_relative_volume"])
+    if c["entry"]=="liquidity_sweep_reversal":
+        # Deliberately countertrend on H1, with M15 reversal confirmation.
+        bull=(m5.h1_ema20<m5.h1_ema50)&(m5.m15_ema20>m5.m15_ema50)
+        bear=(m5.h1_ema20>m5.h1_ema50)&(m5.m15_ema20<m5.m15_ema50)
     buy &= bull&common&(m5.bid_close>m5.bid_open)&m5.rsi14.between(
         c["rsi_floor_buy"],c["rsi_ceiling_buy"])
     sell &= bear&common&(m5.bid_close<m5.bid_open)&m5.rsi14.between(
@@ -124,7 +149,9 @@ def training_report(frame,candidate,files):
     import hashlib
     entry=strategy_signals(frame,c)
     baseline=signals(frame)
-    candidate_result=simulate(frame,entry,3.5,.05)
+    candidate_result=simulate(frame,entry,3.5,.05,include_trades=True)
+    diagnosis=analyze(candidate_result)
+    candidate_result.pop("trade_ledger",None)
     base_result=simulate(frame,baseline,3.5,.05)
     annual={}
     for year,lo,hi in [("2023","2023-01-01","2024-01-01"),
@@ -151,6 +178,7 @@ def training_report(frame,candidate,files):
             "training_m1_bars":len(frame),
             "candidate_m5_signals":int(entry.signal.ne(0).sum()),
             "baseline_m5_signals":int(baseline.signal.ne(0).sum()),
+            "diagnosis":diagnosis,
             "baseline":{k:base_result.get(k) for k in fields},
             "candidate_result":{k:candidate_result.get(k) for k in fields},
             "independent_training_years":annual,
