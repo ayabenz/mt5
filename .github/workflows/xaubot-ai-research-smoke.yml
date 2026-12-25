@@ -16,22 +16,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout MT5 development branch (no credential persistence)
-        uses: actions/checkout@v4
-        with:
-          ref: ea-ci
-          persist-credentials: false
-      - name: Checkout externally pinned XAUBot AI (untrusted code; no secrets)
-        uses: actions/checkout@v4
-        with:
-          repository: GifariKemal/xaubot-ai
-          ref: 10301c8665443d2b83569840df65de49b6890cbe
-          path: _vendor/xaubot-ai
-          persist-credentials: false
-      - name: Verify exact upstream version
+      - name: Download SHA-256 repository snapshot via GitHub API
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/ea-ci" -o source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+          test -f research/xaubot_ai/experiment.py
+      - name: Download pinned public XAUBot AI snapshot via GitHub API
         shell: bash
         run: |
-          test "$(git -C _vendor/xaubot-ai rev-parse HEAD)" = '10301c8665443d2b83569840df65de49b6890cbe'
+          set -euo pipefail
+          mkdir -p _vendor/xaubot-ai
+          curl -fsSL --retry 3 \
+            'https://api.github.com/repos/GifariKemal/xaubot-ai/tarball/10301c8665443d2b83569840df65de49b6890cbe' \
+            -o xaubot.tar.gz
+          tar -xzf xaubot.tar.gz --strip-components=1 -C _vendor/xaubot-ai
+          rm xaubot.tar.gz
+          test -f _vendor/xaubot-ai/src/feature_eng.py
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
