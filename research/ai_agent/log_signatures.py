@@ -24,15 +24,24 @@ def classify_log(raw):
 def fetch_signatures(job_id):
     if type(job_id) is not int or job_id<=0:
         raise ValueError("Invalid job id")
-    # Bound stdout and timeout; subprocess stderr is suppressed.
-    with subprocess.Popen(["gh","api",f"repos/ayabenz/mt5/actions/jobs/{job_id}/logs"],
-                          stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as proc:
-        try:
-            raw,_=proc.communicate(timeout=30)
+    # gh run view resolves the job-log redirect, unlike gh api on some runners.
+    # Read a bounded chunk; kill immediately if oversized or stalled.
+    command=["gh","run","view","--job",str(job_id),"--log","--repo","ayabenz/mt5"]
+    try:
+        import tempfile
+        with tempfile.TemporaryFile() as output:
+            proc=subprocess.Popen(command,stdout=output,stderr=subprocess.DEVNULL)
+            try:
+                proc.wait(timeout=40)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                return {"status":"unavailable","signatures":[]}
             if proc.returncode:
                 return {"status":"unavailable","signatures":[]}
-            return classify_log(raw)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.communicate()
-            return {"status":"unavailable","signatures":[]}
+            if output.tell()>MAX_LOG_BYTES:
+                return {"status":"oversized","signatures":[]}
+            output.seek(0)
+            return classify_log(output.read(MAX_LOG_BYTES+1))
+    except OSError:
+        return {"status":"unavailable","signatures":[]}
