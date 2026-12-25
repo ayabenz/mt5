@@ -214,6 +214,12 @@ def publish():
               "trade_audit":read_json(OUT/"trade-audit.json"),
               "scope_audit":read_json(OUT/"scope-audit.json"),
               "proposal_summary":proposal_summary,
+              "autonomous_study":(lambda r: {"study_id":r["study_id"],"study":r["study"],
+                          "source_run_id":r["source_run_id"],
+                          "risk_limits_unchanged":r["risk_limits_unchanged"]}
+                          if r else None)(read_json(Path("study/autonomous-study.json"))),
+              "study_result":os.environ.get("STUDY_RESULT",""),
+              "study_publish_result":os.environ.get("STUDY_PUBLISH_RESULT",""),
               "notes":"Decision is proposed work, not executed experiment. Retry success means dispatch only."}
     existing=load_records()
     if any(r["run_id"]==record["run_id"] and r["attempt"]==record["attempt"] for r in existing):
