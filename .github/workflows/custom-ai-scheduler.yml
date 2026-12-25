@@ -1,13 +1,27 @@
 # Reviewed default-branch scheduler. Never dispatch or execute mutable ea-ci.
 # Updating the immutable source SHA requires a reviewed PR to main.
-name: Pinned custom AI research scheduler
+name: Pinned AI autonomous research loop
 on:
   pull_request:
     paths:
       - '.github/workflows/custom-ai-scheduler.yml'
+  workflow_run:
+    workflows:
+      - 'Custom AI research agent'
+      - 'Dukascopy training-only signal audit and frozen volume ablation'
+      - 'Dukascopy V3 entry-minute parity research training-only'
+      - 'Dukascopy V3 simulated trade-to-tick reconciliation training only'
+    types: [completed]
+    branches: [ea-ci]
   workflow_dispatch:
+    inputs:
+      force_recheck:
+        description: Recheck current evidence even if it has already been analyzed
+        type: boolean
+        default: false
   schedule:
-    - cron: '13 0 * * *'
+    # Lightweight evidence probe every 15 minutes; no AI call when unchanged.
+    - cron: '7,22,37,52 * * * *'
 
 permissions:
   contents: read
@@ -17,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APPROVED_SOURCE_SHA: 'bccb9eebe7710459c644bf74795e3b1bea88bc648b8ef13e5736aca18ca3672b'
+  APPROVED_SOURCE_SHA: '2b7e88d05806e5a80c721d4080c036195d3fe19504a90c9d0956d90e4c93c93d'
 
 jobs:
   bootstrap-smoke:
@@ -26,6 +40,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
+      issues: read
     steps:
       - name: Fetch immutable reviewed source (no secrets)
         env:
@@ -44,9 +60,50 @@ jobs:
           set -euo pipefail
           python -m compileall -q research/ai_agent
           python -m unittest discover -s research/ai_agent -v
+      - name: Dry-run upstream gate against GitHub API (no secrets, no dispatch)
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_RECHECK: 'false'
+        run: |
+          set -euo pipefail
+          python research/ai_agent/autopilot_gate.py
+          test -s agent-output/upstream-audit.json
+
+  preflight:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+    outputs:
+      run_research: ${{ steps.gate.outputs.run }}
+    steps:
+      - name: Fetch approved immutable controller
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - name: Check research evidence fingerprint (no secrets)
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_RECHECK: ${{ inputs.force_recheck || 'false' }}
+        run: python research/ai_agent/autopilot_gate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pinned-upstream-audit
+          path: agent-output/upstream-audit.json
+          retention-days: 14
 
   planner:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AI_ENABLED == 'true'
+    needs: preflight
+    if: needs.preflight.outputs.run_research == 'true' && vars.AI_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -70,6 +127,10 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
           tar -xzf source.tar.gz --strip-components=1
           rm source.tar.gz
+      - uses: actions/download-artifact@v4
+        with:
+          name: pinned-upstream-audit
+          path: agent-output
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -119,12 +180,13 @@ jobs:
             agent-output/scope-audit.json
             agent-output/performance-audit.json
             agent-output/freshness-audit.json
+            agent-output/upstream-audit.json
           if-no-files-found: ignore
           retention-days: 14
 
   journal:
-    needs: planner
-    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [preflight, planner, propose, publish-proposal]
+    if: always() && needs.preflight.outputs.run_research == 'true' && github.ref == 'refs/heads/main' && vars.AI_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -141,18 +203,28 @@ jobs:
           tar -xzf source.tar.gz --strip-components=1
           rm source.tar.gz
       - uses: actions/download-artifact@v4
+        with:
+          name: pinned-upstream-audit
+          path: agent-output
+      - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
           name: pinned-ai-research-decision
           path: agent-output
+      - name: Download proposal outcome if available
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: pinned-ai-patch-proposal
+          path: proposal
       - name: Append real step outcomes
         env:
           GH_TOKEN: ${{ github.token }}
           PLANNER_RESULT: ${{ needs.planner.result }}
           RETRY_RESULT: skipped
           RETRY_STEP: ''
-          PROPOSE_RESULT: skipped
-          PUBLISH_PROPOSAL_RESULT: skipped
+          PROPOSE_RESULT: ${{ needs.propose.result }}
+          PUBLISH_PROPOSAL_RESULT: ${{ needs.publish-proposal.result }}
           CONFIG_STEP: ${{ needs.planner.outputs.config_step }}
           MODEL_STEP: ${{ needs.planner.outputs.model_step }}
           POLICY_STEP: ${{ needs.planner.outputs.policy_step }}
@@ -160,3 +232,64 @@ jobs:
           PERFORMANCE_STEP: ${{ needs.planner.outputs.performance_step }}
           MEMORY_STEP: ${{ needs.planner.outputs.memory_step }}
         run: python research/ai_agent/memory.py publish
+
+  propose:
+    needs: planner
+    if: needs.planner.result == 'success' && needs.planner.outputs.model_step == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      proposed: ${{ steps.generate.outputs.proposed }}
+    steps:
+      - name: Fetch approved immutable proposal controller
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/download-artifact@v4
+        with:
+          name: pinned-ai-research-decision
+          path: agent-output
+      - name: Propose bounded CI patch when a NEW failure exists
+        id: generate
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: python research/ai_agent/patch_proposal.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pinned-ai-patch-proposal
+          path: agent-output/patch-proposal.json
+          retention-days: 14
+
+  publish-proposal:
+    needs: propose
+    if: needs.propose.outputs.proposed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Fetch approved publisher without AI API credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/download-artifact@v4
+        with:
+          name: pinned-ai-patch-proposal
+          path: proposal
+      - name: Stage isolated code fix as DRAFT PR for review (no auto-merge)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python research/ai_agent/publish_proposal.py
+
