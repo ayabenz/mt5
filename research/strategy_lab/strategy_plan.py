@@ -19,6 +19,7 @@ from api_resilience import active_cooldown,safe_retry_after,retry_wait,classify_
 REPO="repos/ayabenz/mt5"
 from ai_provider import settings,NoRedirect
 from reference_scout import find_references
+from replay_memory import load_memory
 DEFAULT={"entry":"trend_pullback","rsi_floor_buy":52,"rsi_ceiling_buy":70,
          "rsi_floor_sell":30,"rsi_ceiling_sell":48,
          "min_body":0.0,"min_relative_volume":0.0,"min_trend_atr":0.0}
@@ -136,7 +137,7 @@ def compact_shadow(shadow):
         "avg_realized_r":shadow.get("diagnosis",{}).get("realized_r",{}).get("mean"),
         "observation":shadow.get("diagnosis",{}).get("primary_observation")}
 
-def propose_with_ai(history,key,allowed=None):
+def propose_with_ai(history,key,allowed=None,replay_context=None):
     import time
     endpoint,model,_=settings()
     from api_resilience import MAX_ATTEMPTS
@@ -187,6 +188,16 @@ def propose_with_ai(history,key,allowed=None):
       "Distinguish primary 2 percent risk-controlled trading results from "
       "non-executable full-period 0.1 percent shadow diagnostic evidence. "
       "The latter is for signal analysis only and never counts as validation. "
+      "A source-verified completed generation-5 replay is supplied separately "
+      "as long-term research memory, even when the latest rolling generations "
+      "no longer contain those candidates. Its shadow results have negative "
+      "mean R and PF<1 across both explored entry families. "
+      "Diagnose potential structural reasons for stop-heavy outcomes, "
+      "but DO NOT declare a causal explanation from observational evidence. "
+      "Prioritize a materially different entry/exit hypothesis or a "
+      "predeclared training-only market-regime test. "
+      "Do not optimize dozens of session filters on the same training sample "
+      "and call the best performing slice an independently proven edge. "
       "A hypothesis must explain why a signal may improve net expectancy. "
       "All signals must rely on CLOSED candles; no lookahead or repaint. "
       "Immutable risk is 2 percent per trade, 5 percent daily DD and "
@@ -194,7 +205,9 @@ def propose_with_ai(history,key,allowed=None):
       "Never call any public repository strategy 'proven profitable' "
       "without controlled independent evidence. "
       "If expression_v1 is not allowed choose one of the supplied legacy entries.")
-    context={"prior":prior,"allowed_entries":list(allowed or ()),
+    context={"prior":prior,
+             "completed_replay_memory":replay_context,
+             "allowed_entries":list(allowed or ()),
              "candidate_count_in_context":len(prior),
              "public_research_references":sources,
              "training":"2023-01 through 2025-04 (never OOS/holdout)",
@@ -243,6 +256,9 @@ def main():
     Path("strategy-output").mkdir(exist_ok=True)
     from research_manager import permitted_entries
     generation,history,used,previous_audit=inventory()
+    # Read-only, source-backed long-term memory; it does not change decisions
+    # by itself and can never bypass risk or training/validation gates.
+    replay_context=load_memory(gh,used)
     current_count=len(history)-MAX_EXPERIMENTS
     if current_count>=MAX_EXPERIMENTS:
         raise ValueError("Campaign inventory unexpectedly full")
@@ -257,7 +273,7 @@ def main():
             cooldown={"category":"unknown"}
         if cooldown is None:
             try:
-                proposal=propose_with_ai(history,key,permitted_entries(generation))
+                proposal=propose_with_ai(history,key,permitted_entries(generation),replay_context)
             except ValueError:
                 print("Quotum provider variables unavailable or invalid; deterministic research fallback")
     if proposal:
@@ -268,7 +284,9 @@ def main():
     if proposal is None:
         candidate,hypothesis=fallback(history,permitted_entries(generation),used)
         origin="bounded_fallback"
-    plan={"schema_version":1,"research_references":find_references(),"candidate":candidate,"candidate_id":candidate_id(candidate),
+    plan={"schema_version":1,"replay_memory_source_run_id":replay_context["source_run_id"],
+          "replay_memory_digest":replay_context["source_artifact_digest"],
+          "research_references":find_references(),"candidate":candidate,"candidate_id":candidate_id(candidate),
           "hypothesis":hypothesis,"origin":origin,"experiment_sequence":current_count+1,
           "generation":generation,"previous_generation_audit":previous_audit,
           "campaign_started_at_utc":(__import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat() if current_count==0 else None),
