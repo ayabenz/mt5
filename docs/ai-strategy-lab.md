@@ -23,3 +23,15 @@ The system is intended to keep researching without chat prompts when new safe hy
 
 ## Continuous campaign transition (2026-12-26)
 The daily UTC campaign-start throttle has been removed at the user's direction. After a 12th experiment is published, the next generation is dispatched immediately. The hourly scheduler remains a recovery watchdog, independently rechecking complete audits. The 12-result cap is **per immutable campaign**, not a global research stop. Model-generated code, validation/holdout optimization, duplicate experiments, or risk-limit changes are still prohibited. Continuous research does not guarantee positive expectancy; if approved causal research hypotheses are exhausted or execution fails, the system must fail safely rather than generate fictitious results or orders.
+
+## Quotum AI provider configuration (2026-12-26)
+
+All AI calls in the Strategy Lab, research planner, and bounded patch-proposal workflow use the same GitHub-managed configuration:
+
+- Repository secret `QUOTUM_API_KEY` supplies the bearer token. Never commit or print the token.
+- Repository variable `QUOTUM_API_ENDPOINT` supplies an HTTPS OpenAI-compatible API URL, such as a base `https://provider.example/v1` or the complete `https://provider.example/v1/chat/completions` endpoint. The client appends `/chat/completions` only when absent.
+- Repository variable `QUOTUM_API_MODEL` supplies the exact provider model identifier.
+
+The separate `AI_ENABLED` repository variable must remain `true` for the general research controller, whose model requests are evidence-triggered. Configuration errors fail closed, while the Strategy Lab can still choose a previously approved deterministic hypothesis; it does not silently use the old provider. HTTP redirects are disabled for requests carrying the API key.
+
+This integration assumes a Chat Completions-compatible response `choices[0].message.content`. It cannot assert Quotum connectivity or model access until an actual endpoint call succeeds in GitHub Actions. All strategy proposals remain typed JSON and must pass the existing risk, training-only, and source-provenance gates.
