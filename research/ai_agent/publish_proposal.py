@@ -64,7 +64,7 @@ def gh_get(endpoint):
 def publish():
     run_id=os.environ["GITHUB_RUN_ID"]
     if not run_id.isdecimal(): raise ValueError("invalid run id")
-    sha=os.environ["GITHUB_SHA"]
+    sha=os.environ.get("APPROVED_SOURCE_SHA") or os.environ["GITHUB_SHA"]
     if len(sha)!=40 or any(c not in "0123456789abcdef" for c in sha):
         raise ValueError("invalid sha")
     data=json.loads(Path("proposal/patch-proposal.json").read_text())
