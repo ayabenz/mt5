@@ -36,7 +36,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APPROVED_SOURCE_SHA: '3e2f01d2b57264291f2726753accc873fb9ffa35a64adf5dab4bd66ee1ee7458'
+  APPROVED_SOURCE_SHA: '1e21f96fc78c348e229b475727789ac61a63904d653f2ce86e55f5f7ca370394'
 
 jobs:
   strategy-watchdog:
@@ -207,7 +207,9 @@ jobs:
         id: config
         env:
           AI_ENABLED: ${{ vars.AI_ENABLED }}
-          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          QUOTUM_API_KEY: ${{ secrets.QUOTUM_API_KEY }}
+          QUOTUM_API_ENDPOINT: ${{ vars.QUOTUM_API_ENDPOINT }}
+          QUOTUM_API_MODEL: ${{ vars.QUOTUM_API_MODEL }}
         run: python research/ai_agent/config_check.py
       - name: Read persistent journal
         id: memory
@@ -222,7 +224,9 @@ jobs:
         continue-on-error: true
         if: steps.config.outputs.ready == 'true' && steps.freshness.outputs.changed == 'true'
         env:
-          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          QUOTUM_API_KEY: ${{ secrets.QUOTUM_API_KEY }}
+          QUOTUM_API_ENDPOINT: ${{ vars.QUOTUM_API_ENDPOINT }}
+          QUOTUM_API_MODEL: ${{ vars.QUOTUM_API_MODEL }}
         run: python research/ai_agent/agent.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -325,7 +329,9 @@ jobs:
       - name: Propose bounded CI patch when a NEW failure exists
         id: generate
         env:
-          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          QUOTUM_API_KEY: ${{ secrets.QUOTUM_API_KEY }}
+          QUOTUM_API_ENDPOINT: ${{ vars.QUOTUM_API_ENDPOINT }}
+          QUOTUM_API_MODEL: ${{ vars.QUOTUM_API_MODEL }}
         run: python research/ai_agent/patch_proposal.py
       - uses: actions/upload-artifact@v4
         with:
@@ -360,7 +366,7 @@ jobs:
       - name: Validate exact research-only patch with isolated regression tests
         env:
           GH_TOKEN: ''
-          AI_API_KEY: ''
+          QUOTUM_API_KEY: ''
           RCLONE_CONFIG_B64: ''
         run: |
           set -euo pipefail
