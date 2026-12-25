@@ -4,7 +4,7 @@
 Research only; preserves SHA256 provenance, no broker connection or orders.
 Requires source sorted by UTC millisecond. Missing bars are NOT imputed.
 """
-import argparse,csv,gzip,hashlib,json,math
+import argparse,csv,gzip,hashlib,json,math,calendar
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
 
@@ -35,7 +35,15 @@ def convert(path,out,report,expected_sha):
                     *[format(x,".5f") for x in ohlc[:4]],ohlc[4]])
    last=close_t.isoformat();bars+=1
   for row in reader:
-   ms=int(row["utc_timestamp_msc"])
+   stamp=row["utc_timestamp_msc"]
+   if stamp.isdecimal():
+    ms=int(stamp)
+   else:
+    # Existing HistData normalizer writes "YYYY.MM.DD HH:MM:SS.mmm" UTC.
+    # Parse explicitly rather than assuming machine-local timezone.
+    d=datetime.strptime(stamp,"%Y.%m.%d %H:%M:%S.%f")
+    if d.microsecond%1000!=0:raise ValueError("Sub-millisecond timestamp unsupported")
+    ms=calendar.timegm(d.timetuple())*1000+d.microsecond//1000
    bid=float(row["bid"]);ask=float(row["ask"])
    if ms<0 or not(math.isfinite(bid) and math.isfinite(ask)) or bid<=0 or ask<bid:
     raise ValueError(f"Invalid bid/ask at tick {total+1}")
