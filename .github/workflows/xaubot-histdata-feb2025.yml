@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/xaubot-histdata-feb2025.yml'
       - 'research/xaubot_ai/walk_forward.py'
+      - 'research/xaubot_ai/hmm_walk_forward.py'
 permissions:
   contents: read
 concurrency:
@@ -137,6 +138,25 @@ jobs:
               assert fold['train_samples']>=120 and fold['test_samples']>=40
           print('XAUBOT_SMC_THREE_FOLD_CAUSAL_RESEARCH_VALIDATED')
           PY
+      - name: Research-only HMM forward-filter regime ablation over three chronological training folds
+        shell: bash
+        run: |
+          python research/xaubot_ai/hmm_walk_forward.py \
+            --upstream _vendor/xaubot-ai --csv input/m5-closed.csv \
+            --out output/xaubot-feb2025-hmm-walkforward.json
+          python - <<'PY'
+          import json
+          m=json.load(open("output/xaubot-feb2025-hmm-walkforward.json"))
+          assert m["orders_sent"]==0 and m["net_profit_idr"] is None
+          assert m["hmm_state_method"]=="past_only_forward_filter_not_smoothing"
+          assert m["hmm_fit_scope"]=="per_fold_training_prefix_only"
+          assert m["labels_crossing_gaps"]==0 and len(m["folds"])==3
+          for f in m["folds"]:
+              assert f["purge_bars"]==5 and f["hmm_states"]==2
+              assert f["hmm_training_emissions"]>100
+              assert f["test_samples"]>=40
+          print("XAUBOT_HMM_PAST_ONLY_RESEARCH_VALIDATED")
+          PY
       - name: Remove raw training tick and bar data before artifact publishing
         if: always()
         shell: bash
@@ -149,4 +169,5 @@ jobs:
           path: |
             output/xaubot-histdata-feb2025.json
             output/xaubot-feb2025-smc-walkforward.json
+            output/xaubot-feb2025-hmm-walkforward.json
           retention-days: 7
