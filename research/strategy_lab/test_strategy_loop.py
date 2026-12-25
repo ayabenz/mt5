@@ -22,6 +22,7 @@ class PlannerTests(unittest.TestCase):
                              "trade_ledger":[{"secret":"never"}]},9)
         self.assertEqual(d["avg_r"],-0.4)
         self.assertNotIn("trade_ledger",d)
+        self.assertIn("top_entry_hours",d)
 
     def test_publish_training_gate(self):
         c=validate({**DEFAULT,"entry":"trend_retest"})

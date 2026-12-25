@@ -18,4 +18,6 @@ class ManagerTests(unittest.TestCase):
     def test_generation_grammar_without_daily_gate(self):
         self.assertIn("trend_retest",permitted_entries(2))
         self.assertIn("trend_impulse",permitted_entries(3))
+        self.assertIn("liquidity_sweep_reversal",permitted_entries(5))
+        self.assertIn("volatility_squeeze_breakout",permitted_entries(5))
 if __name__=="__main__":unittest.main()

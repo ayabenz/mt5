@@ -111,7 +111,12 @@ def compact_diagnosis(diagnosis,trades):
         "avg_r":diagnosis.get("realized_r",{}).get("mean"),
         "exit_reasons":diagnosis.get("exit_reasons",{}),
         "direction":diagnosis.get("by_direction",{}),
+        "top_entry_hours":dict(sorted(
+            diagnosis.get("by_entry_hour_utc",{}).items(),
+            key=lambda pair:pair[1].get("trades",0),reverse=True)[:8]),
         "entry_bar_exits":diagnosis.get("entry_bar_exit_count",0),
+        "gap_stops":diagnosis.get("gap_stop_count",0),
+        "risk_events":diagnosis.get("risk_events",{}),
         "rejected":diagnosis.get("rejected",{})}
 
 def propose_with_ai(history,key,allowed=None):
