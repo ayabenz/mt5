@@ -17,7 +17,7 @@ START=pd.Timestamp("2023-01-01",tz="UTC")
 END=pd.Timestamp("2025-05-01",tz="UTC")
 CANDIDATE_KEYS={"entry","rsi_floor_buy","rsi_ceiling_buy","rsi_floor_sell",
                 "rsi_ceiling_sell","min_body","min_relative_volume","min_trend_atr"}
-ENTRIES={"trend_pullback","trend_breakout","trend_retest","channel_breakout_6"}
+ENTRIES={"trend_pullback","trend_breakout","trend_retest","channel_breakout_6","channel_breakout_12","trend_impulse"}
 MAX_EXPERIMENTS=12
 
 def validate(candidate):
@@ -67,8 +67,9 @@ def strategy_signals(frame,candidate):
     if c["entry"]=="trend_pullback":
         buy=(m5.bid_low<=m5.ema20)&(m5.bid_close>m5.ema20)
         sell=(m5.bid_high>=m5.ema20)&(m5.bid_close<m5.ema20)
-    elif c["entry"] in ("trend_breakout","channel_breakout_6"):
-        lookback=3 if c["entry"]=="trend_breakout" else 6
+    elif c["entry"] in ("trend_breakout","channel_breakout_6","channel_breakout_12","trend_impulse"):
+        lookback={"trend_breakout":3,"channel_breakout_6":6,
+                  "channel_breakout_12":12,"trend_impulse":3}[c["entry"]]
         # Prior completed M5 candles only, no lookahead.
         high=m5.groupby("segment").bid_high.transform(
             lambda x:x.shift(1).rolling(lookback,min_periods=lookback).max())
@@ -76,6 +77,11 @@ def strategy_signals(frame,candidate):
             lambda x:x.shift(1).rolling(lookback,min_periods=lookback).min())
         buy=m5.bid_close>high
         sell=m5.bid_close<low
+        if c["entry"]=="trend_impulse":
+            candle_move=(m5.bid_close-m5.bid_open).abs()
+            impulse=candle_move.ge(m5.atr14*0.8)
+            buy &= impulse
+            sell &= impulse
     elif c["entry"]=="trend_retest":
         # Prior completed retest then current completed confirmation candle.
         pclose=m5.groupby("segment").bid_close.shift(1)

@@ -85,7 +85,7 @@ def inventory():
 
 def generate_options():
     """Large typed hypothesis space, not a hard-coded finite list of three studies."""
-    for entry in ("trend_pullback","trend_breakout","trend_retest","channel_breakout_6"):
+    for entry in ("trend_pullback","trend_breakout","trend_retest","channel_breakout_6","channel_breakout_12","trend_impulse"):
         for low_buy,high_buy,low_sell,high_sell in ((52,70,30,48),(54,68,32,46),(56,72,28,44)):
             for body in (0.0,0.4,0.6):
                 for volume in (0.0,1.0,1.2):
@@ -107,7 +107,7 @@ def fallback(history,allowed=None,used_global=None):
             return x,"Deterministic bounded candidate after AI outage; training-only"
     raise ValueError("No candidates left")
 
-def propose_with_ai(history,key):
+def propose_with_ai(history,key,allowed=None):
     import time
     from api_resilience import MAX_ATTEMPTS
     prior=[{"candidate":x["candidate"],"pf":x["profit_factor"],
@@ -117,7 +117,7 @@ def propose_with_ai(history,key):
       "rsi_ceiling_sell,min_body,min_relative_volume,min_trend_atr},"
       "\"hypothesis\":\"...\",\"reason\":\"...\"}. "
       "One new falsifiable TRAINING ONLY XAUUSD candidate. No source code. "
-      "Entries trend_retest or channel_breakout_6; RSI buy floor 50-60 and ceiling 61-75, "
+      "Entries from this allowed list only: "+", ".join(allowed or ("trend_retest","channel_breakout_6"))+"; RSI buy floor 50-60 and ceiling 61-75, "
       "sell floor 25-49 and ceiling up to 50; min_body 0,0.4,0.6; "
       "min_relative_volume 0,1,1.2; min_trend_atr 0,0.1,0.25. "
       "All risk parameters immutable. Use previous results to avoid repeats. "
@@ -178,7 +178,7 @@ def main():
             cooldown=active_cooldown(load_records())
         except (RuntimeError,subprocess.CalledProcessError):
             cooldown={"category":"unknown"}
-        if cooldown is None: proposal=propose_with_ai(history,key)
+        if cooldown is None: proposal=propose_with_ai(history,key,permitted_entries(generation))
     if proposal:
         candidate,hypothesis,origin=proposal
         if candidate["entry"] not in permitted_entries(generation) or candidate_id(candidate) in used:

@@ -10,7 +10,7 @@ BUDGET=12
 REQUIRED_RISK={"risk_per_trade_pct":2.0,"daily_dd_pct":5.0,"max_total_dd_pct":10.0}
 ENTRY_BY_GENERATION={
     2:("trend_retest","channel_breakout_6"),
-    3:("trend_retest","channel_breakout_6"),
+    3:("channel_breakout_12","trend_impulse"),
 }
 MAX_CAMPAIGNS_PER_UTC_DAY=1
 
@@ -57,7 +57,7 @@ def can_start_campaign(known,now,limit=MAX_CAMPAIGNS_PER_UTC_DAY):
 
 def permitted_entries(g):
     # Explicitly frozen research grammars. No model-generated code allowed.
-    return ENTRY_BY_GENERATION.get(g,("trend_retest","channel_breakout_6"))
+    return ENTRY_BY_GENERATION.get(g,("trend_retest","channel_breakout_6","channel_breakout_12","trend_impulse"))
 
 def safe_gate_result(a):
     return a["passed_training_gate_count"]>0

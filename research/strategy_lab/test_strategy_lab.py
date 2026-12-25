@@ -13,7 +13,7 @@ class StrategyLabTests(unittest.TestCase):
         self.assertNotEqual(candidate_id(x),candidate_id(BASE))
     def test_structural_generation_modes(self):
         x=dict(BASE)
-        for entry in ("trend_retest","channel_breakout_6"):
+        for entry in ("trend_retest","channel_breakout_6","channel_breakout_12","trend_impulse"):
             x["entry"]=entry
             self.assertEqual(validate(x)["entry"],entry)
 
