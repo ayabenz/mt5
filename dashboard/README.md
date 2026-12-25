@@ -4,11 +4,11 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: queued**
+**Sedang berjalan: propose — Fetch exact ea-ci source**
 
-- Run terakhir: [#51815639623](https://github.com/ayabenz/mt5/actions/runs/51815639623) — `pending` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T16:36:45Z` (UTC).
-- Generasi saat ini: **2**, progress **3 / 12**; selesai pada generasi sebelumnya: **12**.
+- Run terakhir: [#51815679979](https://github.com/ayabenz/mt5/actions/runs/51815679979) — `in\_progress` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T16:37:05Z` (UTC).
+- Generasi saat ini: **2**, progress **4 / 12**; selesai pada generasi sebelumnya: **12**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
@@ -18,13 +18,14 @@
 | [1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_5927a107430b51af72d0.json) | ai | trend\_retest | 0.154 | -644.631 | 10.74% | 9 | DD stop |
 | [2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_38adedc6cc5e19dfa08e.json) | bounded\_fallback | trend\_retest | 0.264 | -637.761 | 10.63% | 11 | DD stop |
 | [3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_2033e4c6d02c3697bb1b.json) | bounded\_fallback | trend\_retest | 0.000 | -604.486 | 10.07% | 6 | DD stop |
+| [4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_3098cb2238d2d5ad5f8a.json) | bounded\_fallback | trend\_retest | 0.000 | -624.560 | 10.41% | 7 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_2033e4c6d02c3697bb1b.json) — `trend\_retest`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_3098cb2238d2d5ad5f8a.json) — `trend\_retest`.
 
-- BUY RSI: **56–72**; SELL RSI: **28–44**.
-- Minimum body: **0.0**; relative volume: **1.2**; trend separation/ATR: **0.1**.
+- BUY RSI: **54–68**; SELL RSI: **32–46**.
+- Minimum body: **0.0**; relative volume: **0.0**; trend separation/ATR: **0.1**.
 - Asal proposal: `bounded\_fallback`.
 - Hipotesis: Deterministic bounded candidate after AI outage; training-only.
 
