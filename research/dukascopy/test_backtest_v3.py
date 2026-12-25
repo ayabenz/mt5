@@ -63,7 +63,7 @@ class EntryMinuteExecution(unittest.TestCase):
         self.assertLess(r["net_closed_pnl_idr"],-30000)
 
     def test_user_authorized_risk_policy(self):
-        df=bars([(100,100.2,99.8,100)])
+        df=bars([(100,101.0,98.0,100)])
         event_frame=event(df.index[0])
         result=m.simulate(df,event_frame,0,0)
         self.assertEqual(result["trades"],1)
