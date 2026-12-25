@@ -170,6 +170,7 @@ jobs:
         run: python research/ai_agent/staleness_gate.py
       - name: Query custom endpoint from immutable code
         id: model
+        continue-on-error: true
         if: steps.config.outputs.ready == 'true' && steps.freshness.outputs.changed == 'true'
         env:
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
