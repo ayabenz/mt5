@@ -5,6 +5,7 @@ on:
     branches: [ea-ci]
     paths:
       - '.github/workflows/xaubot-histdata-feb2025.yml'
+      - 'research/xaubot_ai/walk_forward.py'
 permissions:
   contents: read
 concurrency:
