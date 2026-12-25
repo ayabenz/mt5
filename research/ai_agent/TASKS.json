@@ -60,10 +60,10 @@
       "id": "AI-006",
       "status": "pending",
       "title": "Scheduler and reviewed pull request automation",
-      "evidence": "Draft PR #4 stages exactly custom-ai-agent.yml + custom-ai-scheduler.yml on a branch from main. Main unchanged; scheduler inactive pending review and merge. Daily cadence 00:13 UTC, AI_ENABLED gate.",
+      "evidence": "Default-branch PR #4 merged 79e2a304; scheduler active with immutable approved commit, bootstrap run 51775472282 passed. Next iteration supports event-driven reactivity and duplicate-evidence suppression; activation pending separate reviewed PR.",
       "blockers": [
-        "Native GitHub schedules and workflow_dispatch require workflow definition on default branch. PR #4 not merged.",
-        "Scheduled run and writer-job GitHub Actions permissions unverified on default branch."
+        "Current main schedule is daily until event-driven PR is reviewed and merged.",
+        "Default-branch model and journal jobs have not yet been exercised in a manual run."
       ]
     }
   ]
