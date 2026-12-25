@@ -12,6 +12,7 @@ def summarize_trades(trades, seed=20261225):
     if not isinstance(trades,list) or len(trades)>50000:
         raise ValueError("Invalid trade ledger size")
     pnl=[]
+    r_multiples=[]
     reasons=Counter()
     years=defaultdict(lambda:{"trades":0,"net_pnl_idr":0.})
     longest=streak=0
@@ -27,6 +28,11 @@ def summarize_trades(trades, seed=20261225):
             raise ValueError("Out-of-training trade year")
         if not isinstance(reason,str) or len(reason)>64:
             raise ValueError("Invalid exit reason")
+        if "realized_r_multiple" in t:
+            rv=t["realized_r_multiple"]
+            if type(rv) not in (int,float) or not math.isfinite(rv):
+                raise ValueError("Invalid realized R multiple")
+            r_multiples.append(float(rv))
         pnl.append(float(x))
         reasons[reason]+=1
         years[ts[:4]]["trades"]+=1
@@ -47,6 +53,7 @@ def summarize_trades(trades, seed=20261225):
     sims=sorted(sum(rng.choices(pnl,k=n))/n for _ in range(1000))
     return {"trades":n,"status":"descriptive_training_only",
             "net_pnl_idr":round(sum(pnl),2),
+            "mean_realized_r_multiple":round(sum(r_multiples)/len(r_multiples),6) if len(r_multiples)==n else None,
             "mean_pnl_idr":round(sum(pnl)/n,2),
             "win_fraction":sum(x>0 for x in pnl)/n,
             "mean_winning_trade_idr":round(average_win,2) if average_win is not None else None,

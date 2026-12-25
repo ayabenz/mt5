@@ -176,6 +176,8 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
                                    lot=pos["lot"],direction=pos["dir"],
                                    reason=reason,entry_hour_utc=pos["time"].hour,
                                    exit_on_entry_bar=ts==pos["time"],
+                                   realized_r_multiple=round(pnl/pos["risk_budget_idr"],6),
+                                   entry_atr14=pos["entry_atr14"],
                                    features=pos["source_features"]))
                 pos=None
                 closed_this_bar=True
@@ -213,7 +215,8 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
         if lot<.01:
             rejected["minlot"]+=1
             continue
-        pos=dict(entry=entry,sl=entry-direction*dist,
+        pos=dict(risk_budget_idr=lot*per_lot_loss,entry_atr14=float(row["atr14"]),
+                 entry=entry,sl=entry-direction*dist,
                  tp=entry+direction*1.5*dist,lot=min(lot,100),
                  dir=direction,time=ts,
                  source_features={k:float(row[k]) for k in
@@ -237,6 +240,8 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
                                lot=pos["lot"],direction=pos["dir"],
                                reason=reason,entry_hour_utc=ts.hour,
                                exit_on_entry_bar=True,
+                               realized_r_multiple=round(pnl/pos["risk_budget_idr"],6),
+                               entry_atr14=pos["entry_atr14"],
                                features=pos["source_features"]))
             pos=None
             peak=max(peak,cash)

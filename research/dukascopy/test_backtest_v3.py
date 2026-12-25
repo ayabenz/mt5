@@ -34,6 +34,8 @@ class EntryMinuteExecution(unittest.TestCase):
         self.assertEqual(r["entry_bar_stops"],1)
         self.assertTrue(r["trade_ledger"][0]["exit_on_entry_bar"])
         self.assertLess(r["net_closed_pnl_idr"],0)
+        self.assertLess(r["trade_ledger"][0]["realized_r_multiple"],0)
+        self.assertGreater(r["trade_ledger"][0]["entry_atr14"],0)
 
     def test_sell_sl_in_entry_minute_uses_ask(self):
         # Sell at 100 bid, SL=101.5, ask high=102.30 => stop.
