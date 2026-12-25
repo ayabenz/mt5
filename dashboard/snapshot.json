@@ -1,0 +1,20 @@
+{
+  "best_candidate_id": "a6aa9d0fa70b61fe8d2f",
+  "best_pf": 0.7367140408888312,
+  "budget": 12,
+  "count": 12,
+  "experiment_data_window": "2023-01-01 to 2025-04-30 (training only)",
+  "last_run_created_at": "2026-12-25T16:07:40Z",
+  "latest_run_conclusion": "success",
+  "latest_run_id": 51812004581,
+  "latest_run_status": "completed",
+  "next": "Berhenti pada batas 12/12. Audit expectancy, biaya, drawdown, dan sumber data sebelum kampanye baru.",
+  "note": "Python bid/ask M1 bar-proxy; news/MT5 real tick parity not proven.",
+  "now": "Siklus penelitian selesai; batas 12 eksperimen tercapai.",
+  "risk_policy": {
+    "daily_dd_pct": 5.0,
+    "max_total_dd_pct": 10.0,
+    "risk_per_trade_pct": 2.0
+  },
+  "strategy_approved": false
+}
