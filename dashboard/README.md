@@ -4,11 +4,11 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Install fixed research dependencies**
+**Sedang berjalan: train**
 
-- Run terakhir: [#51815998217](https://github.com/ayabenz/mt5/actions/runs/51815998217) — `in\_progress` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T16:39:48Z` (UTC).
-- Generasi saat ini: **2**, progress **5 / 12**; selesai pada generasi sebelumnya: **12**.
+- Run terakhir: [#51828076208](https://github.com/ayabenz/mt5/actions/runs/51828076208) — `queued` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T18:18:42Z` (UTC).
+- Generasi saat ini: **2**, progress **12 / 12**; selesai pada generasi sebelumnya: **12**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
@@ -20,13 +20,20 @@
 | [3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_2033e4c6d02c3697bb1b.json) | bounded\_fallback | trend\_retest | 0.000 | -604.486 | 10.07% | 6 | DD stop |
 | [4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_3098cb2238d2d5ad5f8a.json) | bounded\_fallback | trend\_retest | 0.000 | -624.560 | 10.41% | 7 | DD stop |
 | [5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_a982ad77fad25ff64bbc.json) | bounded\_fallback | channel\_breakout\_6 | 0.688 | -362.397 | 10.22% | 18 | DD stop |
+| [6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_b8434206fba25a338720.json) | bounded\_fallback | channel\_breakout\_6 | 0.138 | -505.121 | 10.29% | 7 | DD stop |
+| [7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_833770d4689801c41c30.json) | bounded\_fallback | channel\_breakout\_6 | 0.151 | -666.997 | 11.15% | 9 | DD stop |
+| [8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_4ac68f61bdd0a630e7de.json) | bounded\_fallback | trend\_retest | 0.000 | -674.102 | 11.24% | 7 | DD stop |
+| [9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_62718c6cfd592540ae5b.json) | bounded\_fallback | channel\_breakout\_6 | 0.495 | -466.238 | 10.21% | 12 | DD stop |
+| [10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_a8a90ae20cef369edd89.json) | bounded\_fallback | trend\_retest | 0.000 | -674.835 | 11.25% | 7 | DD stop |
+| [11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_5da68d05141077f436c3.json) | bounded\_fallback | channel\_breakout\_6 | 0.263 | -457.316 | 10.07% | 7 | DD stop |
+| [12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_dbe1f142da0469472d36.json) | bounded\_fallback | trend\_retest | 0.425 | -673.672 | 11.23% | 16 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_a982ad77fad25ff64bbc.json) — `channel\_breakout\_6`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_dbe1f142da0469472d36.json) — `trend\_retest`.
 
-- BUY RSI: **52–70**; SELL RSI: **30–48**.
-- Minimum body: **0.4**; relative volume: **1.2**; trend separation/ATR: **0.25**.
+- BUY RSI: **54–68**; SELL RSI: **32–46**.
+- Minimum body: **0.4**; relative volume: **1.0**; trend separation/ATR: **0.1**.
 - Asal proposal: `bounded\_fallback`.
 - Hipotesis: Deterministic bounded candidate after AI outage; training-only.
 
@@ -42,12 +49,12 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 
 ## Next — pekerjaan berikutnya
 
-**Selesaikan job berjalan, verifikasi hasil, lalu lanjut hanya jika masih ada slot.**
+**Audit expectancy dan robustness, lalu mulai generasi berikutnya pada tanggal UTC selanjutnya bila ada hipotesis baru yang diizinkan.**
 
 ## Errors — kegagalan dan pemulihan
 
+- [Run #51828052859](https://github.com/ayabenz/mt5/actions/runs/51828052859) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
 - [Run #51814726261](https://github.com/ayabenz/mt5/actions/runs/51814726261) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
-- [Run #51814306258](https://github.com/ayabenz/mt5/actions/runs/51814306258) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
 - Watchdog: hanya mengulang satu kali kegagalan infrastruktur sementara yang diizinkan; kegagalan validasi strategi tidak diulang otomatis.
 
 ## Links
