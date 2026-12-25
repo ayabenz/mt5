@@ -20,7 +20,7 @@ EXPERIMENT_DIR="research/strategy_experiments_risk2_dailydd5"
 BUDGET=12
 REQUIRED_RISK={"risk_per_trade_pct":2.0,"daily_dd_pct":5.0,"max_total_dd_pct":10.0}
 RUN_URL="https://github.com/"+REPO+"/actions/runs/"
-EXPERIMENT_URL="https://github.com/"+REPO+"/blob/"+BRANCH+"/"+EXPERIMENT_DIR+"/"
+EXPERIMENT_URL="https://github.com/"+REPO+"/blob/"+BRANCH+"/"
 
 def api(path):
     data=subprocess.check_output(["gh","api",path],timeout=40)
@@ -47,8 +47,8 @@ def pct(n):
         return "n/a"
     return f"{n*100:.2f}%"
 
-def read_experiments(fetch):
-    listing=fetch(ROOT+"/contents/"+EXPERIMENT_DIR+"?ref="+BRANCH)
+def read_experiments(fetch,directory=EXPERIMENT_DIR):
+    listing=fetch(ROOT+"/contents/"+directory+"?ref="+BRANCH)
     if not isinstance(listing,list):
         raise ValueError("Experiment directory does not contain a file listing")
     paths=sorted(x["path"] for x in listing if x.get("type")=="file" and
@@ -79,7 +79,23 @@ def read_experiments(fetch):
         raise ValueError("Experiment sequence inconsistent")
     return experiments
 
-def summarize(experiments,runs,jobs):
+def read_campaign(fetch):
+    """Use the newest immutable generation; preserve historical generation 1."""
+    tree=fetch(ROOT+"/git/trees/"+BRANCH+"?recursive=1")
+    if tree.get("truncated"):
+        raise ValueError("Incomplete campaign tree")
+    generations=sorted({int(x["path"].split("/generation_")[1][:3])
+        for x in tree.get("tree",[]) if x.get("type")=="blob" and
+        x["path"].startswith("research/strategy_campaigns/generation_") and
+        "/experiment_" in x["path"]})
+    if not generations:
+        return 1,read_experiments(fetch),0
+    g=generations[-1]
+    prefix=f"research/strategy_campaigns/generation_{g:03d}"
+    completed_prior=12*(g-1)
+    return g,read_experiments(fetch,prefix),completed_prior
+
+def summarize(experiments,runs,jobs,generation=1,previous_count=0):
     if not isinstance(runs,list) or not runs:
         raise ValueError("Missing Strategy Lab run history")
     latest=runs[0]
@@ -94,13 +110,13 @@ def summarize(experiments,runs,jobs):
         now=f"Sedang berjalan: {safe_text(stage)}"
         if step:now+=" — "+safe_text(step)
     elif count>=BUDGET:
-        now="Siklus penelitian selesai; batas 12 eksperimen tercapai."
+        now=f"Generasi {generation} selesai (12/12); menunggu audit dan resume kampanye berikutnya."
     elif latest.get("conclusion")=="failure":
         now="Eksperimen terakhir gagal; periksa log dan watchdog."
     else:
         now="Tidak ada job aktif pada pemeriksaan terakhir."
     if count>=BUDGET:
-        next_task="Berhenti pada batas 12/12. Audit expectancy, biaya, drawdown, dan sumber data sebelum kampanye baru."
+        next_task="Audit expectancy dan robustness, lalu mulai generasi berikutnya pada tanggal UTC selanjutnya bila ada hipotesis baru yang diizinkan."
     elif active:
         next_task="Selesaikan job berjalan, verifikasi hasil, lalu lanjut hanya jika masih ada slot."
     elif latest.get("conclusion")=="failure":
@@ -109,7 +125,8 @@ def summarize(experiments,runs,jobs):
         next_task="Menunggu workflow berikutnya; kandidat baru belum diketahui sebelum proposal dibuat."
     best=max((d for d in experiments if isinstance(d["candidate_result"].get("profit_factor"),(int,float))),
              key=lambda x:x["candidate_result"]["profit_factor"],default=None)
-    return {"count":count,"budget":BUDGET,"now":now,"next":next_task,
+    return {"count":count,"budget":BUDGET,"generation":generation,
+            "historical_completed_count":previous_count,"now":now,"next":next_task,
             "latest_run_id":latest["id"],"latest_run_status":latest["status"],
             "latest_run_conclusion":latest.get("conclusion"),
             "last_run_created_at":latest.get("created_at"),
@@ -120,8 +137,8 @@ def summarize(experiments,runs,jobs):
             "experiment_data_window":"2023-01-01 to 2025-04-30 (training only)",
             "note":"Python bid/ask M1 bar-proxy; news/MT5 real tick parity not proven."}
 
-def render(experiments,runs,jobs):
-    snap=summarize(experiments,runs,jobs)
+def render(experiments,runs,jobs,generation=1,previous_count=0):
+    snap=summarize(experiments,runs,jobs,generation,previous_count)
     latest=runs[0]
     recent=experiments[-1] if experiments else None
     best=next((e for e in experiments if e["candidate_id"]==snap["best_candidate_id"]),None)
@@ -137,7 +154,7 @@ def render(experiments,runs,jobs):
         "",
         f"- Run terakhir: [#{latest['id']}]({RUN_URL}{latest['id']}) — `{safe_text(latest['status'])}` / `{safe_text(latest.get('conclusion') or 'belum selesai')}`.",
         f"- Waktu mulai run: `{safe_text(latest.get('created_at') or 'n/a')}` (UTC).",
-        f"- Progress kampanye: **{len(experiments)} / {BUDGET}**.",
+        f"- Generasi saat ini: **{generation}**, progress **{len(experiments)} / {BUDGET}**; selesai pada generasi sebelumnya: **{previous_count}**.",
         "- Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.",
         "",
         "## Done — yang sudah selesai",
@@ -150,7 +167,7 @@ def render(experiments,runs,jobs):
         halted=r.get("halted_by_total_dd") is True
         outcome="DD stop" if halted else "Training only"
         head.append("| "+ " | ".join([
-            f"[{d['experiment_sequence']}]({EXPERIMENT_URL}{d['_path'].split('/')[-1]})",
+            f"[{d['experiment_sequence']}]({EXPERIMENT_URL}{d['_path']})",
             safe_text(d.get("origin","unknown"),40),
             safe_text(d["candidate"].get("entry","unknown"),40),
             number(r.get("profit_factor")),
@@ -162,7 +179,7 @@ def render(experiments,runs,jobs):
     if recent:
         c=recent["candidate"]
         head.extend([
-            f"**Strategi terakhir yang dipublikasikan:** [eksperimen #{recent['experiment_sequence']}]({EXPERIMENT_URL}{recent['_path'].split('/')[-1]}) — `{safe_text(c.get('entry','unknown'))}`.",
+            f"**Strategi terakhir yang dipublikasikan:** [eksperimen #{recent['experiment_sequence']}]({EXPERIMENT_URL}{recent['_path']}) — `{safe_text(c.get('entry','unknown'))}`.",
             "",
             f"- BUY RSI: **{c.get('rsi_floor_buy','?')}–{c.get('rsi_ceiling_buy','?')}**; SELL RSI: **{c.get('rsi_floor_sell','?')}–{c.get('rsi_ceiling_sell','?')}**.",
             f"- Minimum body: **{c.get('min_body','?')}**; relative volume: **{c.get('min_relative_volume','?')}**; trend separation/ATR: **{c.get('min_trend_atr','?')}**.",
@@ -176,7 +193,7 @@ def render(experiments,runs,jobs):
     if best:
         r=best["candidate_result"]
         head.extend([
-            f"- PF tertinggi **pada training**: **{number(r.get('profit_factor'))}**, eksperimen [#{best['experiment_sequence']}]({EXPERIMENT_URL}{best['_path'].split('/')[-1]}).",
+            f"- PF tertinggi **pada training**: **{number(r.get('profit_factor'))}**, eksperimen [#{best['experiment_sequence']}]({EXPERIMENT_URL}{best['_path']}).",
             f"- Kandidat PF tertinggi: **{r.get('trades','?')} transaksi**, net **Rp{money(r.get('net_closed_pnl_idr'))}**, max DD **{pct(r.get('max_equity_drawdown_estimate'))}**.",
         ])
     head.extend([
@@ -202,7 +219,8 @@ def render(experiments,runs,jobs):
         "## Links",
         "",
         "- [Workflow Strategy Lab](https://github.com/ayabenz/mt5/actions/workflows/ai-strategy-lab.yml)",
-        "- [Semua hasil eksperimen](https://github.com/ayabenz/mt5/tree/ea-ci/research/strategy_experiments_risk2_dailydd5)",
+        "- [Audit antar-generasi](https://github.com/ayabenz/mt5/tree/ea-ci/research/strategy_campaigns/audits)",
+        "- [Semua hasil eksperimen dan generasi](https://github.com/ayabenz/mt5/tree/ea-ci/research)",
         "- [AI Agent Journal](https://github.com/ayabenz/mt5/issues/3)",
         "- [Commit development branch](https://github.com/ayabenz/mt5/commits/ea-ci/)",
         "",
@@ -214,13 +232,13 @@ def render(experiments,runs,jobs):
     return "\n".join(head),snap
 
 def main():
-    experiments=read_experiments(api)
+    generation,experiments,previous_count=read_campaign(api)
     data=api(ROOT+"/actions/workflows/"+WORKFLOW+"/runs?branch="+BRANCH+"&per_page=20")
     runs=data["workflow_runs"]
     if not runs:raise ValueError("No real Strategy Lab runs")
     latest=runs[0]
     jobs=api(ROOT+"/actions/runs/"+str(latest["id"])+"/jobs?per_page=100").get("jobs",[])
-    doc,snap=render(experiments,runs,jobs)
+    doc,snap=render(experiments,runs,jobs,generation,previous_count)
     out=Path("dashboard")
     out.mkdir(parents=True,exist_ok=True)
     (out/"README.md").write_text(doc,encoding="utf-8")
