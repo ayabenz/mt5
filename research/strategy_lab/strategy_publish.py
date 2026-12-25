@@ -82,6 +82,9 @@ def check(plan,report):
         raise ValueError("Required research limitations missing")
     return {"schema_version":1,"candidate":report["candidate"],
        "candidate_id":report["candidate_id"],"hypothesis":plan["hypothesis"],
+       "diagnostic_reason":plan.get("diagnostic_reason"),
+       "replay_memory_source_run_id":plan.get("replay_memory_source_run_id"),
+       "replay_memory_digest":plan.get("replay_memory_digest"),
        "origin":plan["origin"],"experiment_sequence":plan["experiment_sequence"],
        "experiment_budget":MAX_EXPERIMENTS,"generation":plan["generation"],
        "campaign_started_at_utc":plan.get("campaign_started_at_utc"),

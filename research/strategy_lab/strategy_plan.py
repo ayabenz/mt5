@@ -92,16 +92,21 @@ def generate_options():
                            "min_body":body,"min_relative_volume":volume,"min_trend_atr":trend}
                         yield validate(x)
 
-def fallback(history,allowed=None,used_global=None):
+def fallback(history,allowed=None,used_global=None,diagnostic_memory=None):
     used={x["candidate_id"] for x in history} | set(used_global or [])
     options=[x for x in generate_options() if allowed is None or x["entry"] in allowed]
     random.Random(20261225).shuffle(options)
+    if diagnostic_memory is not None:
+        # A safe deterministic fallback should not keep spending its earliest
+        # hypotheses on two families whose full-period shadow replay failed.
+        failed=set(diagnostic_memory["by_family"])
+        options.sort(key=lambda c:c["entry"] in failed)
     if not history and allowed is None:
         first=validate(DEFAULT)
         return first,"Deterministic initial control near original EMA20/50 RSI14 pullback"
     for x in options:
         if candidate_id(x) not in used:
-            return x,"Deterministic bounded candidate after AI outage; training-only"
+            return x,"Deterministic bounded candidate informed by negative replay families; training-only"
     raise ValueError("No candidates left")
 
 def compact_diagnosis(diagnosis,trades):
@@ -247,7 +252,7 @@ def propose_with_ai(history,key,allowed=None,replay_context=None):
             c=validate(obj["candidate"])
             if any(type(obj[x]) is not str or not 5<=len(obj[x])<=400
                    for x in ("hypothesis","reason")):raise ValueError("Invalid hypothesis")
-            return c,obj["hypothesis"],"ai"
+            return c,obj["hypothesis"],"ai",obj["reason"]
         except urllib.error.HTTPError as exc:
             category=classify_http(exc.code)
             retry_after=safe_retry_after(exc.headers.get("Retry-After") if exc.headers else None)
@@ -287,17 +292,19 @@ def main():
             except ValueError:
                 print("Quotum provider variables unavailable or invalid; deterministic research fallback")
     if proposal:
-        candidate,hypothesis,origin=proposal
+        candidate,hypothesis,origin,diagnostic_reason=proposal
         if candidate["entry"] not in permitted_entries(generation) or candidate_id(candidate) in used:
             print("AI proposed duplicate; choosing safe unexplored candidate")
             proposal=None
     if proposal is None:
-        candidate,hypothesis=fallback(history,permitted_entries(generation),used)
+        candidate,hypothesis=fallback(history,permitted_entries(generation),used,replay_context)
         origin="bounded_fallback"
+        diagnostic_reason="Quotum unavailable or rejected; deprioritized negative shadow-replay families"
     plan={"schema_version":1,"replay_memory_source_run_id":replay_context["source_run_id"],
           "replay_memory_digest":replay_context["source_artifact_digest"],
           "research_references":find_references(),"candidate":candidate,"candidate_id":candidate_id(candidate),
-          "hypothesis":hypothesis,"origin":origin,"experiment_sequence":current_count+1,
+          "hypothesis":hypothesis,"diagnostic_reason":diagnostic_reason,
+          "origin":origin,"experiment_sequence":current_count+1,
           "generation":generation,"previous_generation_audit":previous_audit,
           "campaign_started_at_utc":(__import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat() if current_count==0 else None),
           "experiment_budget":MAX_EXPERIMENTS,"strategy_approved":False,

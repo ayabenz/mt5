@@ -25,6 +25,15 @@ class PlannerTests(unittest.TestCase):
         self.assertNotIn("trade_ledger",d)
         self.assertIn("top_entry_hours",d)
 
+    def test_fallback_deprioritizes_failed_shadow_families(self):
+        history=[]
+        family_memory={"by_family":{"volatility_squeeze_breakout":{},
+                                    "liquidity_sweep_reversal":{}}}
+        candidate,_=fallback(history,(
+            "volatility_squeeze_breakout","liquidity_sweep_reversal",
+            "trend_retest"),set(),family_memory)
+        self.assertEqual(candidate["entry"],"trend_retest")
+
     def test_publish_training_gate(self):
         c=validate({**DEFAULT,"entry":"trend_retest"})
         plan={"candidate_id":candidate_id(c),"candidate":c,"hypothesis":"Test baseline",
