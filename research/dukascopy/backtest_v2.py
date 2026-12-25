@@ -102,7 +102,7 @@ def signals(df):
 
 
 def simulate(df, decision, commission, slippage, cash=6_000_000.,
-             fx=18_000., risk=.01):
+             fx=18_000., risk=.01, include_trades=False):
     cash_start = cash
     peak = cash
     daily_equity_start = cash
@@ -141,7 +141,9 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
                 trades.append(dict(entry=pos["time"].isoformat(),
                                    exit=ts.isoformat(), pnl_idr=round(pnl,2),
                                    lot=pos["lot"], direction=pos["dir"],
-                                   reason="stop" if stop else "take"))
+                                   reason="stop" if stop else "take",
+                                   features=pos["source_features"],
+                                   entry_hour_utc=pos["time"].hour))
                 pos = None
         marked = cash
         if pos is not None:
@@ -183,7 +185,9 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
         lot = min(lot,100)
         pos = dict(entry=entry, sl=entry-direction*distance,
                    tp=entry+direction*1.5*distance,
-                   lot=lot, dir=direction, time=ts)
+                   lot=lot, dir=direction, time=ts,
+                   source_features={name: float(signal[name]) for name in
+                     ("rel_volume", "body_strength", "trend_sep_atr") if name in signal.index})
         # Same-minute execution is processed on NEXT iteration to avoid
         # checking the entire entry candle AFTER entry; caveat: this misses
         # within-entry-minute TP/SL. Must use ticks to resolve this.
@@ -195,7 +199,7 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
         final_unrealized = 0.
     gain = sum(max(0,t["pnl_idr"]) for t in trades)
     loss = -sum(min(0,t["pnl_idr"]) for t in trades)
-    return dict(initial_equity_idr=cash_start, closed_equity_idr=round(cash,2),
+    result = dict(initial_equity_idr=cash_start, closed_equity_idr=round(cash,2),
                 net_closed_pnl_idr=round(cash-cash_start,2),
                 estimated_end_equity_idr=round(cash+final_unrealized,2),
                 profit_factor=gain/loss if loss else None,
@@ -206,6 +210,9 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
                 open_position_at_end=pos is not None,
                 assumption_warning="Entry-minute excursions omitted; tick parity unverified",
                 trading_strategy_proven=False)
+    if include_trades:
+        result["trade_ledger"] = trades
+    return result
 
 
 def main():
