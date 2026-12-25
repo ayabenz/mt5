@@ -1,0 +1,89 @@
+name: Custom AI research agent
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - 'research/ai_agent/**'
+      - '.github/workflows/custom-ai-agent.yml'
+  workflow_dispatch:
+    inputs:
+      allow_retry:
+        description: Allow one policy-checked failed training run retry
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: custom-ai-agent
+  cancel-in-progress: false
+jobs:
+  planner:
+    if: github.ref == 'refs/heads/ea-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch pinned source snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Policy tests
+        run: python -m unittest discover -s research/ai_agent -v
+      - name: Collect public training evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python research/ai_agent/evidence.py
+      - name: Query custom endpoint if enabled
+        if: vars.AI_ENABLED == 'true'
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: python research/ai_agent/agent.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: custom-ai-research-decision
+          path: agent-output/
+          if-no-files-found: ignore
+          retention-days: 14
+  retry:
+    needs: planner
+    if: github.ref == 'refs/heads/ea-ci' && github.event_name == 'workflow_dispatch' && inputs.allow_retry && vars.AI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: custom-ai-research-decision
+          path: decision
+      - name: Independently verify and retry once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          d=json.loads(Path("decision/decision.json").read_text())
+          if d["action"] != "retry_failed":
+              raise SystemExit(0)
+          rid=d["run_id"]
+          assert type(rid) is int and rid>0
+          def api(path):
+              return json.loads(subprocess.check_output(["gh","api",path],timeout=30))
+          r=api(f"repos/ayabenz/mt5/actions/runs/{rid}")
+          allowed={"dukascopy-v3-training.yml","dukascopy-training-ablation.yml","dukascopy-trade-tick-reconciliation.yml"}
+          assert r["head_branch"]=="ea-ci" and r["conclusion"]=="failure" and r["run_attempt"]==1
+          assert r["path"] in {".github/workflows/"+x for x in allowed}
+          latest=api(f"repos/ayabenz/mt5/actions/workflows/{r['workflow_id']}/runs?branch=ea-ci&per_page=1")
+          assert latest["workflow_runs"][0]["id"]==rid
+          subprocess.run(["gh","run","rerun",str(rid),"--failed","--repo","ayabenz/mt5"],check=True,timeout=30)
+          PY
