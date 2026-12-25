@@ -58,13 +58,13 @@ def summarize(report,study):
             wins=[t for t in trades if t["pnl_idr"]>0]
             losses=[t for t in trades if t["pnl_idr"]<0]
             if not wins or not losses: raise ValueError("Insufficient win/loss evidence")
-            mw=sum(t["pnl_idr"] for t in wins)/len(wins)
-            ml=sum(t["pnl_idr"] for t in losses)/len(losses)
+            mw=math.fsum(t["pnl_idr"] for t in wins)/len(wins)
+            ml=math.fsum(t["pnl_idr"] for t in losses)/len(losses)
             break_even=abs(ml)/(mw+abs(ml))
-            result[name]={"trades":len(trades),"win_fraction":len(wins)/len(trades),
-                          "break_even_win_fraction":break_even,
-                          "win_rate_gap":len(wins)/len(trades)-break_even,
-                          "mean_realized_r":sum(rv)/len(rv),
+            result[name]={"trades":len(trades),"win_fraction":round(len(wins)/len(trades),8),
+                          "break_even_win_fraction":round(break_even,8),
+                          "win_rate_gap":round(len(wins)/len(trades)-break_even,8),
+                          "mean_realized_r":round(math.fsum(rv)/len(rv),8),
                           "stop_count":sum(t["reason"]=="stop" for t in trades),
                           "take_count":sum(t["reason"]=="take" for t in trades)}
         return result
@@ -96,7 +96,7 @@ def summarize(report,study):
             lots=[t.get("lot") for t in ledger]
             if not all(finite(v) and v>0 for v in lots): raise ValueError("Invalid lot")
             # One additional dollar per lot per side (two sides), always worse.
-            extra=sum(2*v*fx for v in lots)
+            extra=math.fsum(2*v*fx for v in lots)
             result[name]={"observed_net_pnl_idr":gross,
                           "stress_extra_commission_usd_per_lot_per_side":1.,
                           "stress_extra_commission_idr":round(extra,2),
