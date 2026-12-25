@@ -8,11 +8,10 @@ from pathlib import Path
 
 from scope_guard import agenda
 from memory import read_json
+from ai_provider import settings,NoRedirect
 
 OUT=Path("agent-output")
 ROOT=Path(__file__).resolve().parents[2]
-BASE="https://api.apisfreellm.com/v1/chat/completions"
-MODEL="free-ai"
 # Only sources used for CI diagnosis, NOT EA, risk controls, workflows or tests.
 TARGETS={
     "dukascopy-trade-tick-reconciliation.yml":"research/dukascopy/trade_tick_reconciliation.py",
@@ -52,6 +51,7 @@ def plan(evidence):
     return candidates[:1]
 
 def request_patch(evidence, key):
+    endpoint,model,_=settings()
     candidates=plan(evidence)
     if not candidates:
         return {"action":"no_change","target_file":None,"unified_diff":None,
@@ -71,12 +71,12 @@ def request_patch(evidence, key):
       "This is advisory text only and will not be applied automatically.")
     user={"active_failure":current,"path":path,"source":source,
           "constraints":"No model-generated code execution, no holdout/validation changes, PR review required."}
-    data={"model":MODEL,"messages":[{"role":"system","content":system},
+    data={"model":model,"messages":[{"role":"system","content":system},
                 {"role":"user","content":json.dumps(user,ensure_ascii=True)}],"max_tokens":3500}
-    req=urllib.request.Request(BASE,method="POST",data=json.dumps(data).encode(),
+    req=urllib.request.Request(endpoint,method="POST",data=json.dumps(data).encode(),
               headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"})
     try:
-        with urllib.request.urlopen(req,timeout=90) as resp:
+        with urllib.request.build_opener(NoRedirect()).open(req,timeout=90) as resp:
             raw=resp.read(100000)
         content=json.loads(raw)["choices"][0]["message"]["content"]
         if not isinstance(content,str):
@@ -88,7 +88,7 @@ def request_patch(evidence, key):
 def main():
     evidence=read_json(OUT/"evidence.json")
     if evidence is None: raise ValueError("evidence missing")
-    key=os.environ.get("AI_API_KEY","")
+    key=os.environ.get("QUOTUM_API_KEY","")
     if not key: raise ValueError("API key missing")
     proposal=request_patch(evidence,key)
     (OUT/"patch-proposal.json").write_text(json.dumps(proposal,ensure_ascii=True,indent=2))
