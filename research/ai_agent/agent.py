@@ -70,7 +70,7 @@ def main():
         records = json.loads(Path("agent-output/journal-history.json").read_text())
         decision = decide(call_model(evidence, key, records), evidence["runs"])
     except (ValueError, RuntimeError) as exc:
-        print("Agent rejected response:", type(exc).__name__)
+        print("Agent rejected response:", str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__)
         return 1
     Path("agent-output/decision.json").write_text(json.dumps(decision, indent=2))
     print("Agent decision validated; see artifact")

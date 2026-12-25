@@ -20,7 +20,8 @@
       ],
       "blockers": [
         "AI_ENABLED and AI_API_KEY must be configured by owner; actual configuration not verified"
-      ]
+      ],
+      "evidence": "Run 51772391744 passed policy/context tests, evidence collection and journal publication; comment 8063813940 confirmed. Endpoint skipped. Re-read proof pending."
     },
     {
       "id": "AI-003",

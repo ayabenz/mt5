@@ -15,14 +15,12 @@ def gh(*args):
 def collect():
     runs = []
     for workflow in sorted(ALLOWED):
-        data = json.loads(gh("api", "repos/ayabenz/mt5/actions/runs?branch=ea-ci&per_page=10"))
+        data = json.loads(gh("api", f"repos/ayabenz/mt5/actions/workflows/{workflow}/runs?branch=ea-ci&per_page=5"))
         for row in data["workflow_runs"]:
             if row["path"].split("@")[0] != ".github/workflows/"+workflow:
                 continue
-            if row["status"] != "completed":
-                continue
-            runs.append({"id":row["id"],"workflow":workflow,"conclusion":row["conclusion"],
-                         "attempt":row["run_attempt"]})
+                        runs.append({"id":row["id"],"workflow":workflow,"conclusion":row["conclusion"],
+                         "attempt":row["run_attempt"],"status":row["status"]})
     return {"runs":runs, "scope":"training only; no validation or holdout",
             "metrics":[], "limitations":"No raw logs, no trade ledger, no verified performance metrics unless present below."}
 
@@ -42,11 +40,11 @@ def add_metrics(evidence):
         report = json.loads(p.read_text())
         if report.get("holdout_untouched") is not True or report.get("training_only_no_validation_evaluated") is not True:
             return
-        for i, arm in enumerate(report["arms"].values()):
+        for i, (name, arm) in enumerate(report["arms"].items()):
             if i >= 4:
                 break
             values = {k:v for k,v in arm.items() if k in METRICS and type(v) in (int,float) and math.isfinite(v)}
-            evidence["metrics"].append({"run_id":run["id"],"arm_index":i,"metrics":values})
+            evidence["metrics"].append({"run_id":run["id"],"arm_index":i,"arm_name":name if name in {"baseline","volume_only","body_only","volume_body"} else "arm_"+str(i),"metrics":values})
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         print("Training artifact unavailable; metadata only")
 

@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -24,13 +25,43 @@ def compact(records):
                                    {"action","run_id","diagnosis","hypothesis","next_test"}}})
     return result
 
+def archive_index(records):
+    """Scan all records, even when only a subset fits the model context."""
+    counts = Counter()
+    attempts = {}
+    for record in records:
+        for step, outcome in (record.get("outcomes") or {}).items():
+            if outcome:
+                counts[f"{step}:{outcome}"] += 1
+        for row in (record.get("evidence") or {}).get("runs", []):
+            if type(row.get("id")) is int:
+                key = (row["id"], row.get("attempt", 1))
+                attempts[key] = row
+    return {"outcome_counts":dict(sorted(counts.items())),
+            "unique_observed_workflow_attempts":len(attempts),
+            "records_with_decisions":sum(bool(r.get("decision")) for r in records)}
+
+def retrieve(records, evidence, active_task):
+    """Deterministic retrieval by task and overlapping source run IDs."""
+    current_ids = {r["id"] for r in evidence.get("runs", [])}
+    recent = records[-4:]
+    old = records[:-4]
+    def score(record):
+        ids = {r["id"] for r in (record.get("evidence") or {}).get("runs", [])}
+        return (int(record.get("active_task")==active_task)*4 +
+                int(bool(ids & current_ids))*3 + int(bool(record.get("decision")))*2)
+    ranked = sorted(enumerate(old), key=lambda p:(score(p[1]),p[0]), reverse=True)
+    selected = [r for _,r in ranked[:4] if score(r)>0]
+    return compact(selected + recent)
+
 def build_context(evidence, records):
     prompt = (ROOT/"MASTER_PROMPT.md").read_text()
     tasks = json.loads((ROOT/"TASKS.json").read_text())
-    recent = compact(records)
+    recent = retrieve(records, evidence, tasks["active_task"])
+    index = archive_index(records)
     while True:
         context = {"tasks":tasks,"current_evidence":evidence,"recent_journal":recent,
-                   "journal_total":len(records),"journal_omitted":len(records)-len(recent)}
+                   "archive_index":index,"journal_total":len(records),"journal_omitted":len(records)-len(recent)}
         payload = json.dumps(context, ensure_ascii=True, allow_nan=False)
         if len(prompt.encode())+len(payload.encode()) <= INPUT_BYTES:
             return prompt, context
@@ -53,7 +84,7 @@ def load_records():
                     records[(r["run_id"],r["attempt"])] = r
             except (ValueError, KeyError, TypeError):
                 continue
-    return list(records.values())
+    return sorted(records.values(), key=lambda r:(r["run_id"],r["attempt"]))
 
 def read_json(path):
     return json.loads(path.read_text()) if path.is_file() else None
@@ -63,6 +94,14 @@ def prepare():
     records = load_records()
     (OUT/"journal-history.json").write_text(json.dumps(records,ensure_ascii=True))
     print("Journal records loaded:",len(records))
+    evidence = read_json(OUT/"evidence.json")
+    if evidence is None:
+        raise ValueError("Missing current evidence")
+    prompt, context = build_context(evidence, records)
+    audit = {"journal_total":len(records),"journal_omitted":context["journal_omitted"],
+             "selected_runs":[{"run_id":r["run_id"],"attempt":r["attempt"]} for r in context["recent_journal"]],
+             "input_bytes":len(prompt.encode())+len(json.dumps(context).encode())}
+    (OUT/"context-audit.json").write_text(json.dumps(audit,indent=2))
 
 def publish():
     # Only controller outputs; never publish raw logs or credentials.
@@ -83,6 +122,7 @@ def publish():
                           "retry_step":os.environ["RETRY_STEP"]},
               "evidence":read_json(OUT/"evidence.json"),
               "decision":read_json(OUT/"decision.json"),
+              "context_audit":read_json(OUT/"context-audit.json"),
               "notes":"Decision is proposed work, not executed experiment. Retry success means dispatch only."}
     existing=load_records()
     if any(r["run_id"]==record["run_id"] and r["attempt"]==record["attempt"] for r in existing):

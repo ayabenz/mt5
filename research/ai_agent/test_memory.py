@@ -1,5 +1,5 @@
 import unittest
-from memory import build_context, INPUT_BYTES
+from memory import build_context, INPUT_BYTES, archive_index, retrieve
 import json
 
 class ContextTests(unittest.TestCase):
@@ -17,3 +17,13 @@ class ContextTests(unittest.TestCase):
         prompt, context=build_context({"runs":[]},[])
         self.assertIn("holdout",prompt)
         self.assertEqual(context["tasks"]["active_task"],"AI-002")
+
+    def test_retrieval_preserves_relevant_old_decision(self):
+        records=[{"run_id":i,"active_task":"other"} for i in range(20)]
+        records[0].update(active_task="AI-002",decision={"next_test":"do not repeat"})
+        chosen=retrieve(records,{"runs":[]},"AI-002")
+        self.assertIn(0,[r["run_id"] for r in chosen])
+        self.assertIn(19,[r["run_id"] for r in chosen])
+    def test_archive_index_scans_old_records(self):
+        records=[{"run_id":i,"outcomes":{"planner":"failure" if i==0 else "success"}} for i in range(20)]
+        self.assertEqual(archive_index(records)["outcome_counts"]["planner:failure"],1)

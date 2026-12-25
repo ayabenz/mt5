@@ -23,3 +23,6 @@ action is report or retry_failed. run_id is null for report; integer for retry_f
 Each text field 1–1500 characters. No markdown fences, commands or code.
 Retry only a failed, latest, first-attempt allowlisted training run; manual authorization required.
 If no meaningful authorized next step, report blocker and stop. No retries of successful or superseded runs. No credentials, raw logs, personal data or sensitive strings in output.
+
+## Historical retrieval
+The archive index scans all journal records; retrieved excerpts prioritize matching active task and overlapping source runs, then recent records. Use omitted count to distinguish incomplete excerpts from complete archive. An older rejected hypothesis may still be omitted; do not claim exhaustive duplicate detection.

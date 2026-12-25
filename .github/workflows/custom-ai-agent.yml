@@ -66,6 +66,7 @@ jobs:
           path: |
             agent-output/evidence.json
             agent-output/decision.json
+            agent-output/context-audit.json
           if-no-files-found: ignore
           retention-days: 14
   retry:
