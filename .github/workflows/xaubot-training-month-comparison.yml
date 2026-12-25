@@ -5,6 +5,7 @@ on:
     branches: [ea-ci]
     paths:
       - '.github/workflows/xaubot-training-month-comparison.yml'
+      - 'research/xaubot_ai/compare_monthly.py'
 permissions:
   contents: read
   actions: read
