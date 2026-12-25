@@ -1,13 +1,13 @@
 """Scheduled campaign-resume watchdog. No trade authority or access to training ticks.
 
-Dispatch only after a complete, auditable generation and at most one newly
-started campaign per UTC day. A failure is NOT treated as a profit signal.
+Dispatch after a complete auditable generation when no research run is active.
+There is no calendar day gate. A failure is NOT a profit signal.
 """
 import json
 import subprocess
 import base64
 from datetime import datetime,timezone
-from research_manager import BUDGET,LEGACY,NEW_ROOT,REQUIRED_RISK,audit,can_start_campaign,directory
+from research_manager import BUDGET,LEGACY,NEW_ROOT,REQUIRED_RISK,audit,directory
 
 REPO="repos/ayabenz/mt5"
 WORKFLOW="ai-strategy-lab.yml"
@@ -19,7 +19,7 @@ def status(repo_tree,runs,records_by_generation,now):
     """Pure decision gate; all source evidence must be complete and verified."""
     if any(x.get("status")!="completed" for x in runs):
         return {"action":"active","reason":"Existing research run ongoing"}
-    latest=runs[0] if runs else None
+    latest=max(runs,key=lambda r:r.get("id",0)) if runs else None
     if latest is not None and latest.get("conclusion")=="failure":
         return {"action":"blocked_failure","reason":"Engineering failure needs diagnosis"}
     gens=sorted(records_by_generation)
@@ -27,16 +27,12 @@ def status(repo_tree,runs,records_by_generation,now):
         raise ValueError("Missing immutable first campaign")
     top=max(gens)
     for g in range(1,top+1):
-        rows=records_by_generation.get(g,[])
+        rows=sorted(records_by_generation.get(g,[]),key=lambda r:r["experiment_sequence"])
         if len(rows)!=BUDGET or set(r["experiment_sequence"] for r in rows)!=set(range(1,BUDGET+1)):
             if g==top and 0<len(rows)<BUDGET:
                 return {"action":"incomplete_campaign","reason":"A bounded campaign has incomplete research"}
             raise ValueError("Unverified campaign history")
         audit(g,rows)
-    starts=[r[0]["campaign_started_at_utc"] for g,r in records_by_generation.items()
-            if g>=2 and r and r[0].get("campaign_started_at_utc")]
-    if not can_start_campaign(starts,now):
-        return {"action":"daily_budget","reason":"One new campaign started this UTC day"}
     return {"action":"dispatch_next_generation","generation":top+1,
             "reason":"Completed previous campaign, awaiting fresh structurally new tests"}
 

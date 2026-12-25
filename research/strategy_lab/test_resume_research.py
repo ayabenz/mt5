@@ -14,9 +14,10 @@ class ResumeTests(unittest.TestCase):
     def test_legacy_exhausted_starts_second_generation(self):
         d=status({},[{"status":"completed","conclusion":"success"}],{1:rows(1)},T)
         self.assertEqual(d["action"],"dispatch_next_generation")
-    def test_cannot_create_multiple_campaigns_same_day(self):
-        d=status({},[{"status":"completed","conclusion":"success"}],{1:rows(1),2:rows(2)},T)
-        self.assertEqual(d["action"],"daily_budget")
+    def test_next_generation_same_day_after_audit(self):
+        d=status({},[{"status":"completed","conclusion":"success"}],{1:rows(1),2:list(reversed(rows(2)))},T)
+        self.assertEqual(d["action"],"dispatch_next_generation")
+        self.assertEqual(d["generation"],3)
     def test_next_utc_day_resumes(self):
         now=datetime(2026,12,26,2,tzinfo=timezone.utc)
         d=status({},[{"status":"completed","conclusion":"success"}],{1:rows(1),2:rows(2)},now)

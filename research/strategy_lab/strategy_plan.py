@@ -27,7 +27,7 @@ def gh(path):
 
 def inventory():
     """Read immutable campaign evidence and reject duplicate IDs across generations."""
-    from research_manager import directory,audit,can_start_campaign
+    from research_manager import directory,audit
     tree=gh(REPO+"/git/trees/ea-ci?recursive=1")
     if tree.get("truncated"):raise RuntimeError("Incomplete repository inventory")
     paths=[x["path"] for x in tree["tree"] if x.get("type")=="blob" and
@@ -70,13 +70,6 @@ def inventory():
     if not prev or len(prev)!=MAX_EXPERIMENTS:
         raise ValueError("Previous campaign must be complete to redesign")
     previous_audit=audit(generation-1,prev)
-    starts=[]
-    for g in range(2,top+1):
-        rows=current if g==top and current else read_records(g)
-        if rows and rows[0].get("campaign_started_at_utc"):
-            starts.append(rows[0]["campaign_started_at_utc"])
-    if not current and not can_start_campaign(starts,__import__("datetime").datetime.now(__import__("datetime").timezone.utc)):
-        return None,[],set(ids),previous_audit
     current_hist=[{"candidate":r["candidate"],"candidate_id":r["candidate_id"],
         "trades":r["candidate_result"].get("trades"),"profit_factor":r["candidate_result"].get("profit_factor"),
         "max_drawdown":r["candidate_result"].get("max_equity_drawdown_estimate"),
@@ -163,9 +156,6 @@ def main():
     Path("strategy-output").mkdir(exist_ok=True)
     from research_manager import permitted_entries
     generation,history,used,previous_audit=inventory()
-    if generation is None:
-        print("Daily research budget reached; next campaign on a future UTC date")
-        return
     current_count=len(history)-MAX_EXPERIMENTS
     if current_count>=MAX_EXPERIMENTS:
         raise ValueError("Campaign inventory unexpectedly full")

@@ -120,7 +120,12 @@ def main():
             {"ref":"ea-ci","inputs":{"continue_research":"true"}})
         print("Next generation experiment dispatched")
     else:
-        print("Campaign complete: audit phase; next generation resumes on a later UTC day")
+        # This run is still active; the separate hourly watchdog can recover a
+        # missed dispatch after the current run completes. Duplicate launches
+        # are prevented by the Strategy Lab concurrency group and history gates.
+        api("POST",REPO+"/actions/workflows/ai-strategy-lab.yml/dispatches",
+            {"ref":"ea-ci","inputs":{"continue_research":"true"}})
+        print("Campaign complete: immediately dispatched audited next generation")
 
 if __name__=="__main__":
     main()

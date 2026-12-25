@@ -20,3 +20,6 @@ The user-approved research regime is 2% maximum position risk, 5% daily equity l
 - **Stop reasons:** Insufficient source evidence, API/CI failure, budget limit for the day, exhausted approved strategy grammar, or failure to meet independent evidence standards require safe pause/diagnosis; none authorize force-trading or unverifiable claims.
 
 The system is intended to keep researching without chat prompts when new safe hypotheses remain. There is **no guarantee** that a profitable EA will be found, and reaching a training PF target cannot by itself satisfy the goal.
+
+## Continuous campaign transition (2026-12-26)
+The daily UTC campaign-start throttle has been removed at the user's direction. After a 12th experiment is published, the next generation is dispatched immediately. The hourly scheduler remains a recovery watchdog, independently rechecking complete audits. The 12-result cap is **per immutable campaign**, not a global research stop. Model-generated code, validation/holdout optimization, duplicate experiments, or risk-limit changes are still prohibited. Continuous research does not guarantee positive expectancy; if approved causal research hypotheses are exhausted or execution fails, the system must fail safely rather than generate fictitious results or orders.

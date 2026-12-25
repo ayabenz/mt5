@@ -12,7 +12,6 @@ ENTRY_BY_GENERATION={
     2:("trend_retest","channel_breakout_6"),
     3:("channel_breakout_12","trend_impulse"),
 }
-MAX_CAMPAIGNS_PER_UTC_DAY=1
 
 def directory(gen):
     if type(gen) is not int or gen<1:return None
@@ -47,13 +46,6 @@ def audit(generation,records):
             "next_action":"structurally_new_closed_candle_hypothesis"
                 if not qualified else "freeze_candidates_and_request_independent_validation",
             "never_claim_profit":True}
-
-def can_start_campaign(known,now,limit=MAX_CAMPAIGNS_PER_UTC_DAY):
-    """Known list holds UTC start timestamps for newly opened campaigns."""
-    if now.tzinfo is None:raise ValueError("UTC aware timestamp required")
-    today=now.astimezone(timezone.utc).date()
-    return sum(datetime.fromisoformat(x.replace("Z","+00:00")).astimezone(timezone.utc).date()==today
-               for x in known)<limit
 
 def permitted_entries(g):
     # Explicitly frozen research grammars. No model-generated code allowed.
