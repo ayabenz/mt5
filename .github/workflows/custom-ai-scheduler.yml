@@ -48,7 +48,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "${#APPROVED_SOURCE_SHA}" -eq 40
+          test "${#APPROVED_SOURCE_SHA}" -eq 64
           gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
           tar -xzf source.tar.gz --strip-components=1
           rm source.tar.gz
@@ -123,7 +123,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "${#APPROVED_SOURCE_SHA}" -eq 40
+          test "${#APPROVED_SOURCE_SHA}" -eq 64
           gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
           tar -xzf source.tar.gz --strip-components=1
           rm source.tar.gz
