@@ -10,19 +10,42 @@ def verify(df):
     if not req.issubset(df.columns) or df.height<300:raise ValueError("Need >=300 closed OHLCV bars")
     t=df["time"].to_list()
     if not all(isinstance(x,datetime) for x in t):raise ValueError("Datetime timestamp required")
-    if any(y<=x or y-x!=timedelta(minutes=5) for x,y in zip(t,t[1:])):raise ValueError("Non-monotonic/irregular 5m bars")
+    if any(y<=x or (y-x).total_seconds()%300!=0 for x,y in zip(t,t[1:])):raise ValueError("Non-monotonic/misaligned 5m bars")
+    # Closed bars can skip weekends/holidays/session gaps. These are boundaries,
+    # not synthetic zeros; labels must NOT jump over them.
     for col in ["open","high","low","close","volume"]:
         if not all(isinstance(x,(int,float)) and math.isfinite(x) for x in df[col]):raise ValueError("Nonfinite OHLCV")
     if not all(l>0 and l<=min(o,c)<=max(o,c)<=h and v>0 for o,h,l,c,v in zip(df["open"],df["high"],df["low"],df["close"],df["volume"])):raise ValueError("OHLCV inconsistency")
+def segments(df):
+    """Time intervals split at every missing M5 candle, never forward-filled."""
+    t=df["time"].to_list()
+    ids=[0]
+    for a,b in zip(t,t[1:]):
+        ids.append(ids[-1]+int(b-a!=timedelta(minutes=5)))
+    return ids
+
 def engineer(df,upstream):
+    import polars as pl
     verify(df)
     src=upstream/"src"/"feature_eng.py"
     if not src.is_file():raise FileNotFoundError(src)
     spec=importlib.util.spec_from_file_location("xaubot_pinned_features",src)
     mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
-    built=mod.FeatureEngineer().calculate_all(df,include_ml_features=True)
-    if not set(FEATURES).issubset(built.columns):raise ValueError("Upstream feature contract changed")
-    return built.select(["time","close",*FEATURES])
+    ids=segments(df);chunks=[]
+    start=0
+    for stop in range(1,df.height+1):
+        if stop==df.height or ids[stop]!=ids[start]:
+            batch=df.slice(start,stop-start)
+            if batch.height>=65:
+                result=mod.FeatureEngineer().calculate_all(batch,include_ml_features=True)
+                if not set(FEATURES).issubset(result.columns):raise ValueError("Upstream feature contract changed")
+                chunks.append(result.select(["time","close",*FEATURES]))
+            else:
+                empty=batch.select(["time","close"])
+                chunks.append(empty.with_columns([pl.lit(None,dtype=pl.Float64).alias(name) for name in FEATURES]))
+            start=stop
+    return pl.concat(chunks,how="vertical")
+
 def causal_check(df,upstream):
     import numpy as np
     full=engineer(df,upstream)
@@ -46,16 +69,23 @@ def evaluate(df):
     import numpy as np
     from xgboost import XGBClassifier
     n=df.height;horizon=5;split=int(0.7*n);gap=horizon
-    tr=np.arange(60,split-gap);te=np.arange(split,n-horizon)
-    if len(tr)<100 or len(te)<40:raise ValueError("Insufficient time split")
+    ids=np.asarray(segments(df),dtype=int)
+    indices=np.arange(n-horizon)
+    same_segment=(ids[indices]==ids[indices+horizon])
     X=np.asarray(df.select(FEATURES).to_numpy(),dtype=float)
-    if not np.isfinite(X[tr]).all() or not np.isfinite(X[te]).all():raise ValueError("Nonfinite features")
-    close=np.asarray(df["close"].to_numpy());y=(close[horizon:]>close[:-horizon]).astype(int)
+    valid=np.isfinite(X[indices]).all(axis=1)&same_segment
+    tr=indices[(indices>=60)&(indices<split-gap)&valid]
+    te=indices[(indices>=split)&valid]
+    if len(tr)<100 or len(te)<40:raise ValueError("Insufficient valid time-split labels within market sessions")
+    close=np.asarray(df["close"].to_numpy())
+    y=(close[horizon:]>close[:-horizon]).astype(int)
     if len(set(y[tr]))<2 or len(set(y[te]))<2:raise ValueError("Single-class data")
     model=XGBClassifier(n_estimators=35,max_depth=2,learning_rate=0.05,random_state=41,
         objective="binary:logistic",eval_metric="logloss",n_jobs=2,tree_method="hist")
     model.fit(X[tr],y[tr]);prob=model.predict_proba(X[te])[:,1]
-    return {"rows":n,"train_rows":len(tr),"test_rows":len(te),"purge_bars":gap,"forecast_horizon":horizon,
+    return {"rows":n,"market_segments":int(ids[-1]+1),
+        "gaps_observed":int(ids[-1]),"labels_crossing_gaps":0,
+        "train_rows":len(tr),"test_rows":len(te),"purge_bars":gap,"forecast_horizon":horizon,
         "classification_accuracy":round(float(((prob>=0.5)==y[te]).mean()),6),
         "trades_executed":0,"profit_factor":None,"net_profit_idr":None,
         "news_tested":False,"real_tick_execution_tested":False,"upstream_sha":SHA}
