@@ -1,0 +1,9 @@
+; Experimental static exits: no BE, no trailing. Initial ATR stop, TP and DD close remain enabled.
+MaxSpreadPrice=0.50
+RiskPercent=1.0
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+UseBE=false
+UseTrailing=false
+AllowTesterWithoutNews=true

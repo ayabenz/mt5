@@ -1,0 +1,9 @@
+; Legacy filename retained for compatibility; 5% spread configuration RETIRED.
+; Use configs/histdata_050.set for the HistData EA.
+; Spread threshold in XAUUSD price units; technical-only news exemption.
+MaxSpreadPrice=0.50
+RiskPercent=1.0
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+AllowTesterWithoutNews=true

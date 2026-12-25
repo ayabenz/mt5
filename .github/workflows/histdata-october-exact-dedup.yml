@@ -1,0 +1,77 @@
+name: HistData October byte-exact hour dedup staging
+
+on:
+  push:
+    branches: [ea-ci]
+    paths: ['.github/workflows/histdata-october-exact-dedup.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dedup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    environment: hfm-demo-testing
+    strategy:
+      max-parallel: 3
+      fail-fast: false
+      matrix:
+        month: [202310, 202410, 202510]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Install rclone
+        run: sudo apt-get install -qq -y rclone
+      - name: Verify byte-exact duplicate-hour removal selftests
+        shell: bash
+        run: |
+          python3 -m py_compile scripts/prepare-histdata-october-exact-dedup.py scripts/test-histdata-october-exact-dedup.py
+          python3 scripts/test-histdata-october-exact-dedup.py
+      - name: Verify raw ZIP hash, remove only identical replay and stage corrected UTC feed
+        shell: bash
+        env:
+          MONTH: ${{ matrix.month }}
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$RCLONE_CONFIG_B64"
+          work="$RUNNER_TEMP/october-dedup"
+          install -d -m 700 "$work"
+          conf="$work/rclone.conf"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          chmod 600 "$conf"
+          export RCLONE_CONFIG="$conf"
+          trap 'rm -f "$conf"' EXIT
+          mkdir -p reports
+          source="hfm-drive:HistData/XAUUSD/ticks/${MONTH:0:4}/$MONTH"
+          root='1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
+          rclone copyto "$source/manifest.json" "$work/manifest.json" --drive-root-folder-id "$root" --retries 2
+          sha="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$work/manifest.json")"
+          rclone copyto "$source/$sha.zip" "$work/source.zip" --drive-root-folder-id "$root" --retries 2
+          python3 scripts/prepare-histdata-october-exact-dedup.py --month "$MONTH" --zip "$work/source.zip" --manifest "$work/manifest.json" --output "$work/ticks-utc.csv.gz" --report "reports/$MONTH.json"
+          python3 - <<'PY'
+          import json,os
+          data=json.load(open("reports/"+os.environ["MONTH"]+".json"))
+          assert data["source_tick_rows"]==data["retained_tick_rows"]+data["discarded_exact_duplicate_rows"]
+          assert data["exact_match_fraction"]==1.0
+          assert data["retained_bid_ask_volume_unchanged"] is True
+          assert data["original_zip_modified"] is False
+          PY
+          dst="hfm-drive:HistData/XAUUSD/mt5-staging-october-exact-dedup/$MONTH"
+          hash="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["output_sha256"])' "reports/$MONTH.json")"
+          rclone copyto "$work/ticks-utc.csv.gz" "$dst/$hash.csv.gz" --drive-root-folder-id "$root" --immutable --retries 2
+          rclone copyto "$dst/$hash.csv.gz" "$work/readback.gz" --drive-root-folder-id "$root" --retries 2
+          test "$(sha256sum "$work/readback.gz" | cut -d' ' -f1)" = "$hash"
+          rclone copyto "reports/$MONTH.json" "$dst/manifest.json" --drive-root-folder-id "$root" --retries 2
+          echo "Month $MONTH: replay verified byte-for-byte, deduplicated UTC staging verified by readback SHA256. Native MT5 snapshot remains untouched." >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish dedup manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-october-dedup-${{ matrix.month }}
+          path: reports/*.json
+          if-no-files-found: ignore
+          retention-days: 30

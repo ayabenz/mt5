@@ -1,0 +1,10 @@
+; Single-factor exit ablation. Original HistData EA and entry logic unchanged.
+; Break even only; trailing disabled.
+MaxSpreadPrice=0.50
+RiskPercent=1.0
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+UseBE=true
+UseTrailing=false
+AllowTesterWithoutNews=true

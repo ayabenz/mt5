@@ -1,0 +1,17 @@
+; Strategy 1 pattern cross, training research only. No change to safety limits.
+PatternUseFVG=false
+PatternUseFib=false
+PatternUseGoldenCross=true
+FVGMinGapATR=0.10
+FVGMaxAgeBars=18
+FibMin=0.382
+FibMax=0.618
+FibSwingBars=50
+GoldenCrossLookback=12
+MaxSpreadPrice=0.50
+RiskPercent=1.0
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+FixedUSDIDRRate=18000.0
+AllowTesterWithoutNews=true

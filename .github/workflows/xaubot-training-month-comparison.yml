@@ -1,0 +1,65 @@
+name: XAUBot independent training-month research summary
+on:
+  workflow_dispatch:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/xaubot-training-month-comparison.yml'
+      - 'research/xaubot_ai/compare_monthly.py'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: xaubot-training-month-summary
+  cancel-in-progress: false
+jobs:
+  compare-independent-months:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download SHA-256 GitHub source snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/ea-ci" -o repo.tar.gz
+          tar -xzf repo.tar.gz --strip-components=1
+          rm repo.tar.gz
+      - name: Download exactly pinned sanitized original training results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p comparison/feb2025 comparison/mar2025 comparison/apr2025
+          gh run download 51723070609 -R "$GITHUB_REPOSITORY" \
+            -n xaubot-histdata-feb2025-sanitized -D comparison/feb2025
+          gh run download 51727873898 -R "$GITHUB_REPOSITORY" \
+            -n xaubot-histdata-mar2025-sanitized -D comparison/mar2025
+          gh run download 51729341652 -R "$GITHUB_REPOSITORY" \
+            -n xaubot-histdata-apr2025-sanitized -D comparison/apr2025
+          for month in feb2025 mar2025 apr2025; do
+            test "$(find "comparison/$month" -maxdepth 1 -type f -name '*.json' | wc -l)" -eq 3
+          done
+      - name: Reject apples-to-oranges and misleading trading-profit claims
+        run: |
+          python3 research/xaubot_ai/compare_monthly.py \
+            --root comparison --out output/xaubot-independent-febapr2025-summary.json
+          python3 - <<'PY'
+          import json
+          m=json.load(open("output/xaubot-independent-febapr2025-summary.json"))
+          assert m["research_only"] and not m["contiguous_multi_month_walkforward"]
+          assert m["trades_executed"]==0 and m["net_profit_idr"] is None
+          assert len(m["fold_results"])==9 and len(m["months"])==3
+          print("XAUBOT_THREE_MONTH_AUDIT_PASSED")
+          PY
+      - name: Remove all external artifact inputs before upload
+        if: always()
+        run: rm -rf comparison
+      - name: Upload sanitized cross-month classification research summary
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xaubot-three-months-independent-training
+          path: output/xaubot-independent-febapr2025-summary.json
+          retention-days: 14

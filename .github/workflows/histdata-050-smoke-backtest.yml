@@ -1,0 +1,94 @@
+name: HistData 0.50 XAUUSD dedicated EA smoke backtest
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-050-smoke-backtest.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: histdata-050-mt5-custom-smoke-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  histdata-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 36
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Validate PowerShell scripts before installing terminal
+        shell: pwsh
+        run: |
+          foreach($script in @('scripts/histdata-native-state.ps1','diagnostics/run-histdata-050-smoke.ps1')) {
+            $t=$null;$errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script),[ref]$t,[ref]$errors)|Out-Null
+            if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw "Invalid PowerShell script: $script"}
+          }
+      - name: Install signed HFM MetaTrader 5 (demo only; no order execution)
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore portable rclone binary
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Verify rclone executable
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $exe)){throw 'Portable rclone cache missing; fail closed'}
+          (Split-Path $exe -Parent) >> $env:GITHUB_PATH
+          & $exe version
+          if($LASTEXITCODE -ne 0){throw 'rclone unavailable'}
+      - name: Restore SHA256 verified 47-month HistData custom-symbol snapshot
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          ./scripts/histdata-native-state.ps1 -Mode restore
+      - name: Require November 2026 restored checkpoint
+        shell: pwsh
+        run: |
+          if($env:HISTDATA_LAST_MONTH -ne '202611'){throw 'Expected November 2026 HistData checkpoint'}
+      - name: Compile dedicated HistData EA on same runner
+        shell: pwsh
+        run: |
+          $root=$env:MT5_HOME
+          if(-not $root){throw 'MT5_HOME missing'}
+          $src=Join-Path $env:GITHUB_WORKSPACE 'src/XAUUSD_HistData_Scalper_V1.mq5'
+          $dest=Join-Path $root 'MQL5/Experts/XAUUSD_HistData_Scalper_V1.mq5'
+          $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
+          $log=Join-Path $env:RUNNER_TEMP 'histdata050-compile.log'
+          New-Item -ItemType Directory -Path (Split-Path $dest -Parent) -Force | Out-Null
+          Copy-Item $src $dest -Force
+          Remove-Item $ex5,$log -Force -ErrorAction SilentlyContinue
+          $p=Start-Process -FilePath (Join-Path $root 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dest+'" /log:"'+$log+'"') -PassThru
+          if(-not $p.WaitForExit(180000)){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue;throw 'HistData EA compile timeout'}
+          if(-not (Test-Path $ex5) -or -not (Test-Path $log) -or (Get-Content $log -Raw) -notmatch '(?i)\b0 errors?\b'){throw 'HistData EA compile not verified'}
+          Write-Host 'HISTDATA_050_COMPILE_SUCCESS errors=0'
+
+      # Close MT5 normally after custom-symbol registration before starting separate tester process.
+      - name: Verify March 2025 custom ticks then execute M5 technical-only seven-day smoke
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-histdata-050-smoke.ps1
+      - name: Publish safe metrics and preflight only, not account journals or raw reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-050-m5-smoke-${{ github.run_id }}
+          path: |
+            output/histdata-050-smoke-status.json
+            output/histdata-050-smoke-metrics.json
+            output/histdata-050-smoke-filter-counters.json
+          if-no-files-found: ignore
+          retention-days: 14

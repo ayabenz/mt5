@@ -1,0 +1,10 @@
+; Research-only candidate: reject entry on closed M5 candle range > 1.5 ATR14.
+; Stop-loss, 1% equity risk, RR 2, drawdown protections and other signals unchanged.
+MaxSignalCandleATR=1.50
+MaxSpreadPrice=0.50
+RiskPercent=1.0
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+FixedUSDIDRRate=18000.0
+AllowTesterWithoutNews=true

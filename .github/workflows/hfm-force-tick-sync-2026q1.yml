@@ -1,0 +1,46 @@
+name: HFM Demo ForceTickSync January to March 2026
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/hfm-force-tick-sync-2026q1.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tick-probe:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      # Run after fixing a reserved PowerShell variable in the diagnostic wrapper.
+      - name: Validate ForceTickSync runner PowerShell source
+        shell: pwsh
+        run: |
+          $t=$null
+          $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'diagnostics/run-hfm-force-tick-sync.ps1'),[ref]$t,[ref]$errors) | Out-Null
+          if(@($errors).Count -gt 0){$errors | ForEach-Object {Write-Host $_.ToString()};throw 'Invalid PowerShell source'}
+      - name: Setup signed HFM MetaTrader 5 demo terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Compile user ForceTickSync script and query HFM Demo4 ticks without trading
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-hfm-force-tick-sync.ps1
+      - name: Publish non-sensitive per-month response evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-force-tick-sync-2026q1-results
+          path: output/hfm-force-tick-sync-2026q1.json
+          if-no-files-found: ignore
+          retention-days: 14

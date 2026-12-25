@@ -1,0 +1,75 @@
+name: HistData XAUUSD UTC staging smoke test
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-mt5-staging.yml'
+      - 'scripts/prepare-histdata-mt5-utc.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Install rclone
+        run: sudo apt-get install -y -qq rclone
+      - name: Read original January 2023 HistData from Drive
+        shell: bash
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$RCLONE_CONFIG_B64" || { echo 'Missing rclone configuration' >&2; exit 1; }
+          config="$RUNNER_TEMP/histdata-rclone.conf"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$config"
+          export RCLONE_CONFIG="$config"
+          echo "RCLONE_CONFIG=$config" >> "$GITHUB_ENV"
+          echo "MONTH=202301" >> "$GITHUB_ENV"
+          mkdir -p stage
+          base="hfm-drive:HistData/XAUUSD/ticks/2023/202301"
+          rclone copyto "$base/manifest.json" stage/manifest.json --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          sha="$(python3 -c 'import json;print(json.load(open("stage/manifest.json"))["sha256"])')"
+          rclone copyto "$base/$sha.zip" stage/source.zip --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+      - name: Convert all January 2023 tick rows to monotonically increasing UTC staging
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare-histdata-mt5-utc.py \
+            --zip stage/source.zip --manifest stage/manifest.json \
+            --month 202301 \
+            --output stage/XAUUSD_HISTDATA_202301_UTC.csv.gz \
+            --report stage/utc-staging-manifest.json
+      - name: Preserve UTC staging separately and verify readback SHA256
+        shell: bash
+        run: |
+          set -euo pipefail
+          base='hfm-drive:HistData/XAUUSD/mt5-staging/202301'
+          sha="$(python3 -c 'import json;print(json.load(open("stage/utc-staging-manifest.json"))["output_sha256"])')"
+          zip="stage/XAUUSD_HISTDATA_202301_UTC.csv.gz"
+          tmp="$RUNNER_TEMP/mt5-staging-verify.gz"
+          rclone copyto "$zip" "$base/$sha.csv.gz" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --immutable --retries 2
+          rclone copyto "$base/$sha.csv.gz" "$tmp" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          test "$(sha256sum "$tmp" | cut -d' ' -f1)" = "$sha" || { echo 'UTC staging upload readback SHA256 mismatch' >&2; exit 1; }
+          rclone copyto stage/utc-staging-manifest.json "$base/manifest.json" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          echo '### January 2023 UTC staging verified; MT5 import not performed' >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish safe UTC staging metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-202301-utc-staging-status
+          path: stage/utc-staging-manifest.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Remove OAuth temporary config
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/histdata-rclone.conf"

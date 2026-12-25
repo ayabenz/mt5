@@ -1,0 +1,138 @@
+name: Dukascopy V3 simulated trade-to-tick reconciliation training only
+on:
+  workflow_dispatch:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/dukascopy-trade-tick-reconciliation.yml'
+      - 'research/dukascopy/trade_tick_reconciliation.py'
+      - 'research/dukascopy/test_trade_tick_reconciliation.py'
+      - 'research/dukascopy/select_tick_trade_days.py'
+permissions:
+  contents: read
+concurrency:
+  group: dukascopy-trade-tick-reconciliation
+  cancel-in-progress: true
+jobs:
+  training-three-days:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    environment: hfm-demo-testing
+    steps:
+      - name: Fetch pinned repo snapshot
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" -o source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Install tools
+        run: |
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3' 'pyarrow>=17,<24'
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+      - name: Unit tests for first tick and strict training-only inputs
+        run: |
+          python -m unittest discover -s research/dukascopy -p 'test_tick_parity_audit.py' -v
+          python -m unittest discover -s research/dukascopy -p 'test_trade_tick_reconciliation.py' -v
+      - name: Reuse and SHA256-verify existing 2023-25 training data
+        shell: bash
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_B64:-}"
+          umask 077
+          conf="$RUNNER_TEMP/trade-tick-rclone.conf"
+          trap 'rm -f "$conf"; unset RCLONE_CONFIG_B64' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          mkdir -p input
+          for year in 2023 2024 2025; do
+            for ext in parquet manifest.json; do
+              rclone --config "$conf" copyto \
+                "hfm-drive:XAUUSD/M1/$year.$ext" "input/$year.$ext" \
+                --drive-root-folder-id '13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M' \
+                --retries 3 --log-level ERROR
+            done
+          done
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          for y in (2023,2024,2025):
+            p=Path(f"input/{y}.parquet")
+            m=json.loads(Path(f"input/{y}.manifest.json").read_text())
+            assert m["source_has_bid_ask_volume"] is True
+            assert hashlib.sha256(p.read_bytes()).hexdigest()==m["parquet_sha256"]
+          print("REUSED_TRAINING_SHARDS_VERIFIED")
+          PY
+      - name: Freeze V3 simulated trade ledger and choose first 3 non-cherry-picked dates
+        shell: bash
+        run: |
+          python research/dukascopy/training_ablation_v3.py input/*.parquet \
+            --technical-only-no-news --output output/frozen-v3-training-ledger.json
+          python research/dukascopy/select_tick_trade_days.py \
+            --ledger output/frozen-v3-training-ledger.json \
+            --output output/selected-trading-days.json
+      - name: Download raw ticks for exactly the three selected training UTC days
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ticks
+          mapfile -t dates < <(python - <<'PY'
+          import json
+          o=json.load(open("output/selected-trading-days.json"))
+          assert o["training_only"] and o["no_validation_or_holdout"]
+          print("\n".join(row["day"] for row in o["samples"]))
+          PY
+          )
+          for day in "${dates[@]}"; do
+            [[ "$day" =~ ^20(23|24|25)-[0-9]{2}-[0-9]{2}$ ]] || exit 1
+            next="$(DAY="$day" python - <<'PY'
+          import datetime,os
+          print((datetime.date.fromisoformat(os.environ["DAY"])+datetime.timedelta(days=1)).isoformat())
+          PY
+          )"
+            echo "Fetching training tick quotes for $day UTC"
+            npx --yes dukascopy-node@1.52.0 -i xauusd \
+              -from "$day" -to "$next" -t tick -f csv -v \
+              -dir ticks -fn "$day" --cache \
+              --retries 4 --rate-limit-retries 6 \
+              --batch-size 5 --batch-pause 500 --request-interval 100
+            test -s "ticks/$day.csv"
+          done
+      - name: Reconcile actual V3 simulated entry against first-tick Bid and Ask chronology
+        shell: bash
+        run: |
+          python research/dukascopy/trade_tick_reconciliation.py \
+            --selection output/selected-trading-days.json \
+            --parquets input/2023.parquet input/2024.parquet input/2025.parquet \
+            --tick-directory ticks \
+            --output output/v3-three-trade-tick-reconciliation.json
+          python - <<'PY'
+          import json
+          o=json.load(open("output/v3-three-trade-tick-reconciliation.json"))
+          assert o["training_only"] and not o["broker_execution_parity_claimed"]
+          assert o["sample_count"]>=1
+          assert len(o["per_trade"])==o["sample_count"]
+          for day,stat in o["tick_m1_quality"].items():
+            assert stat["any_field_mismatch_gt_tolerance_minutes"]==0
+            assert stat["m1_matched_minutes"]>=10
+          print("TRAINING_TRADE_TICK_RECONCILIATION_VERIFIED")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: dukascopy-v3-real-signal-three-day-tick-reconciliation
+          path: |
+            output/selected-trading-days.json
+            output/v3-three-trade-tick-reconciliation.json
+          retention-days: 30
+      - name: Remove tick and parquet data from ephemeral runner
+        if: always()
+        run: rm -rf input ticks

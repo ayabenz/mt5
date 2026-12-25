@@ -1,0 +1,49 @@
+name: HFM XAUUSD one-day minimal tick probe
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/hfm-one-day-tick-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hfm-demo4-persistent-tick-cache
+  cancel-in-progress: true
+
+jobs:
+  one-day:
+    runs-on: windows-latest
+    timeout-minutes: 14
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Validate test wrapper PowerShell
+        shell: pwsh
+        run: |
+          $tokens=$null
+          $errors=$null
+          [Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'diagnostics/run-hfm-one-day-tick-probe.ps1'),[ref]$tokens,[ref]$errors)|Out-Null
+          if(@($errors).Count -gt 0){$errors|ForEach-Object { Write-Host $_.ToString() };throw 'Invalid PowerShell script'}
+      - name: Install signed HFM Demo4 terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Run one-day 2026-09-15 XAUUSD probe at most three minutes
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-hfm-one-day-tick-probe.ps1
+      - name: Upload small JSON summary only; NO native tick backup
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-one-day-test-${{ github.run_id }}
+          path: output/hfm-one-day-20260915.json
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,0 +1,173 @@
+name: XAUBot HistData February 2025 actual-data research
+on:
+  workflow_dispatch:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/xaubot-histdata-feb2025.yml'
+      - 'research/xaubot_ai/walk_forward.py'
+      - 'research/xaubot_ai/hmm_walk_forward.py'
+permissions:
+  contents: read
+concurrency:
+  group: xaubot-real-feb2025
+  cancel-in-progress: false
+jobs:
+  february-training:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: hfm-demo-testing
+    steps:
+      - name: Download SHA-256 MT5 research repository snapshot (without Git checkout)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/ea-ci" -o repo.tar.gz
+          tar -xzf repo.tar.gz --strip-components=1
+          rm repo.tar.gz
+          test -f research/xaubot_ai/experiment.py
+      - name: Download pinned public XAUBot source
+        run: |
+          set -euo pipefail
+          mkdir -p _vendor/xaubot-ai
+          curl -fsSL --retry 3 \
+            'https://api.github.com/repos/GifariKemal/xaubot-ai/tarball/10301c8665443d2b83569840df65de49b6890cbe' -o vendor.tar.gz
+          tar -xzf vendor.tar.gz --strip-components=1 -C _vendor/xaubot-ai
+          rm vendor.tar.gz
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: research/xaubot_ai/requirements.txt
+      - name: Verify no-order research contracts
+        run: |
+          python -m pip install -r research/xaubot_ai/requirements.txt
+          python -m unittest discover -s research/xaubot_ai -p 'test_*.py' -v
+      - name: Install isolated rclone client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone
+      - name: Fetch only verified 202502 original HistData ZIP
+        shell: bash
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_B64:-}" || { echo 'Missing Drive secret'; exit 1; }
+          umask 077
+          mkdir -p input
+          conf="$RUNNER_TEMP/xaubot-rclone.conf"
+          trap 'rm -f "$conf"; unset RCLONE_CONFIG_B64' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          rclone --config "$conf" listremotes | grep -Fx 'hfm-drive:'
+          base='hfm-drive:HistData/XAUUSD/ticks/2025/202502'
+          root='1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
+          rclone --config "$conf" copyto "$base/manifest.json" input/manifest.json \
+            --drive-root-folder-id "$root" --retries 2 --low-level-retries 2 --log-level ERROR
+          python - <<'PY'
+          import json
+          m=json.load(open("input/manifest.json"))
+          assert m["month"]=="202502" and m["symbol"]=="XAUUSD"
+          assert m["sha256"]=="324884445f32fb0fa744d907416183c02b2f879cc4119722e5d9727cd01714b1"
+          assert m["zip_bytes"]==40802436
+          print("HISTDATA_FEB2025_MANIFEST_PIN_VERIFIED")
+          PY
+          rclone --config "$conf" copyto "$base/324884445f32fb0fa744d907416183c02b2f879cc4119722e5d9727cd01714b1.zip" input/source.zip \
+            --drive-root-folder-id "$root" --retries 2 --low-level-retries 2 --log-level ERROR
+          echo '324884445f32fb0fa744d907416183c02b2f879cc4119722e5d9727cd01714b1  input/source.zip' | sha256sum --check -
+          test "$(stat -c %s input/source.zip)" = 40802436
+      - name: Full month timestamp normalization and closed M5 aggregation
+        run: |
+          python scripts/prepare-histdata-mt5-utc.py \
+            --zip input/source.zip --manifest input/manifest.json --month 202502 \
+            --output input/utc-ticks.csv.gz --report input/normalization.json
+          python - <<'PY'
+          import json
+          n=json.load(open('input/normalization.json'))
+          assert n['source_month']=='202502' and n['ticks']==5815784
+          assert n['source_zip_sha256']=='324884445f32fb0fa744d907416183c02b2f879cc4119722e5d9727cd01714b1'
+          assert not n['observed_clock_rollbacks']
+          print('HISTDATA_FEB2025_COMPLETE_SOURCE_ROWS_VERIFIED', n['ticks'])
+          PY
+          sha=$(sha256sum input/utc-ticks.csv.gz | cut -d ' ' -f1)
+          python research/xaubot_ai/ticks_to_m5.py \
+            --input input/utc-ticks.csv.gz --expected-sha256 "$sha" \
+            --out input/m5-closed.csv --report input/m5-provenance.json
+      - name: Run gap-safe pinned XAUBot XGBoost on REAL training-month M5
+        shell: bash
+        run: |
+          python research/xaubot_ai/experiment.py \
+            --upstream _vendor/xaubot-ai --csv input/m5-closed.csv \
+            --out output/xaubot-histdata-feb2025.json
+          python - <<'PY'
+          import json
+          m=json.load(open('output/xaubot-histdata-feb2025.json'))
+          assert m['source_type']=='CSV_UNVERIFIED_FOR_EXECUTION'
+          assert m['market_segments']>1
+          assert m['gaps_observed']==m['market_segments']-1
+          assert m['purge_bars']==m['forecast_horizon']==5
+          assert 0 <= m['majority_baseline_accuracy'] <= 1
+          assert 0 <= m['classification_accuracy'] <= 1
+          assert 0 <= m['brier_score'] <= 1
+          print('XAUBOT_REAL_HISTDATA_ML_VS_MAJORITY',
+                m['classification_accuracy'], m['majority_baseline_accuracy'],
+                m['accuracy_vs_majority'], m['brier_score'])
+          assert m['labels_crossing_gaps']==0
+          assert m['trades_executed']==0 and m['net_profit_idr'] is None and m['profit_factor'] is None
+          assert m['upstream_sha']=='10301c8665443d2b83569840df65de49b6890cbe'
+          print('XAUBOT_REAL_HISTDATA_CLASSIFICATION_ONLY_VALIDATED')
+          PY
+      - name: Compare causal 12-bar SMC breakout features in three fixed training folds
+        shell: bash
+        run: |
+          python research/xaubot_ai/walk_forward.py \
+            --upstream _vendor/xaubot-ai --csv input/m5-closed.csv \
+            --out output/xaubot-feb2025-smc-walkforward.json
+          python - <<'PY'
+          import json
+          m=json.load(open('output/xaubot-feb2025-smc-walkforward.json'))
+          assert len(m['folds'])==3 and m['trades_executed']==0
+          assert m['labels_crossing_gaps']==0
+          assert m['selection_approved'] is False
+          for fold in m['folds']:
+              assert fold['purge_bars']==5
+              assert fold['train_samples']>=120 and fold['test_samples']>=40
+          print('XAUBOT_SMC_THREE_FOLD_CAUSAL_RESEARCH_VALIDATED')
+          PY
+      - name: Research-only HMM forward-filter regime ablation over three chronological training folds
+        shell: bash
+        run: |
+          python research/xaubot_ai/hmm_walk_forward.py \
+            --upstream _vendor/xaubot-ai --csv input/m5-closed.csv \
+            --out output/xaubot-feb2025-hmm-walkforward.json
+          python - <<'PY'
+          import json
+          m=json.load(open("output/xaubot-feb2025-hmm-walkforward.json"))
+          assert m["orders_sent"]==0 and m["net_profit_idr"] is None
+          assert m["hmm_state_method"]=="past_only_forward_filter_not_smoothing"
+          assert m["hmm_fit_scope"]=="per_fold_training_prefix_only"
+          assert m["labels_crossing_gaps"]==0 and len(m["folds"])==3
+          for f in m["folds"]:
+              assert f["purge_bars"]==5 and f["hmm_states"]==2
+              assert f["hmm_training_emissions"]>100
+              assert f["test_samples"]>=40
+          print("XAUBOT_HMM_PAST_ONLY_RESEARCH_VALIDATED")
+          PY
+      - name: Remove raw training tick and bar data before artifact publishing
+        if: always()
+        shell: bash
+        run: rm -rf input _vendor
+      - name: Publish sanitized provenance and ML metrics only
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xaubot-histdata-feb2025-sanitized
+          path: |
+            output/xaubot-histdata-feb2025.json
+            output/xaubot-feb2025-smc-walkforward.json
+            output/xaubot-feb2025-hmm-walkforward.json
+          retention-days: 7

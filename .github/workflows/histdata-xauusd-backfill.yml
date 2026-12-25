@@ -1,0 +1,109 @@
+name: HistData XAUUSD monthly tick backfill to Google Drive
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-xauusd-backfill.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: histdata-xauusd-backfill-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    name: HistData XAUUSD ${{ matrix.month }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        month: [202302, 202303, 202304, 202305, 202306, 202307, 202308, 202309, 202310, 202311, 202312, 202401, 202402, 202403, 202404, 202405, 202406, 202407, 202408, 202409, 202410, 202411, 202412, 202501, 202502, 202503, 202504, 202505, 202506, 202507, 202508, 202509, 202510, 202511, 202512, 202601, 202602, 202603, 202604, 202605]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies and rclone
+        run: |
+          python -m pip install --disable-pip-version-check 'requests==2.32.3' 'beautifulsoup4==4.12.3'
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y rclone
+
+      - name: Restore Drive config and check monthly checkpoint
+        id: checkpoint
+        shell: bash
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          MONTH: ${{ matrix.month }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$RCLONE_CONFIG_B64" ]]; then echo 'Missing Drive configuration secret' >&2; exit 1; fi
+          conf="$RUNNER_TEMP/rclone-histdata.conf"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          echo "RCLONE_CONFIG=$conf" >> "$GITHUB_ENV"
+          export RCLONE_CONFIG="$conf"
+          rclone listremotes | grep -Fx 'hfm-drive:'
+          year="${MONTH:0:4}"
+          base="hfm-drive:HistData/XAUUSD/ticks/$year/$MONTH"
+          finished=false
+          if rclone copyto "$base/manifest.json" "$RUNNER_TEMP/current-manifest.json" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 1 --low-level-retries 1 --log-level CRITICAL 2>/dev/null; then
+            if python -c 'import json,os,re,sys; m=json.load(open(sys.argv[1])); sys.exit(0 if m.get("month")==os.environ["MONTH"] and re.fullmatch("[0-9a-f]{64}",m.get("sha256","")) and m.get("status")=="download_verified_sample" else 1)' "$RUNNER_TEMP/current-manifest.json"; then
+              sha="$(python -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$RUNNER_TEMP/current-manifest.json")"
+              if rclone lsf "$base" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --files-only | grep -Fx "$sha.zip"; then
+                finished=true
+              fi
+            fi
+          fi
+          echo "complete=$finished" >> "$GITHUB_OUTPUT"
+          echo "HistData month $MONTH: checkpoint complete=$finished"
+
+      - name: Download original monthly HistData ASCII tick ZIP
+        if: steps.checkpoint.outputs.complete != 'true'
+        shell: bash
+        env:
+          MONTH: ${{ matrix.month }}
+        run: |
+          set -euo pipefail
+          python scripts/download-histdata-ticks.py --month "$MONTH" --output histdata-download
+
+      - name: Backup immutable ZIP to isolated HistData folder with SHA256 readback
+        if: steps.checkpoint.outputs.complete != 'true'
+        shell: bash
+        env:
+          MONTH: ${{ matrix.month }}
+        run: |
+          set -euo pipefail
+          year="${MONTH:0:4}"
+          base="hfm-drive:HistData/XAUUSD/ticks/$year/$MONTH"
+          sha="$(python -c 'import json;print(json.load(open("histdata-download/download-result.json"))["sha256"])')"
+          zip="histdata-download/HISTDATA_COM_ASCII_XAUUSD_T$MONTH.zip"
+          temp="$(mktemp)"
+          trap 'rm -f "$temp"' EXIT
+          rclone copyto "$zip" "$base/$sha.zip" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --immutable --retries 2
+          rclone copyto "$base/$sha.zip" "$temp" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          test "$(sha256sum "$temp" | cut -d' ' -f1)" = "$sha" || { echo 'Drive ZIP SHA256 mismatch' >&2; exit 1; }
+          rclone copyto histdata-download/download-result.json "$base/manifest.json" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          echo "HistData $MONTH backed up; zip_sha256=$sha" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove temporary OAuth token config
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/rclone-histdata.conf" "$RUNNER_TEMP/current-manifest.json"
+
+      - name: Publish sanitized monthly metadata only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-xauusd-${{ matrix.month }}-status
+          path: histdata-download/download-result.json
+          if-no-files-found: ignore
+          retention-days: 14

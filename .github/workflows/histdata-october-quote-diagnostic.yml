@@ -1,0 +1,60 @@
+name: HistData October repeated-hour quote continuity diagnosis
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-october-quote-diagnostic.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnosis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: hfm-demo-testing
+    strategy:
+      max-parallel: 3
+      fail-fast: false
+      matrix:
+        month: [202310, 202410, 202510]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Install rclone
+        run: sudo apt-get install -qq -y rclone
+      - name: Inspect original October tick stream and overlapping-hour price continuity
+        shell: bash
+        env:
+          MONTH: ${{ matrix.month }}
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$RCLONE_CONFIG_B64"
+          work="$RUNNER_TEMP/october-quote-audit"
+          install -d -m 700 "$work"
+          conf="$work/rclone.conf"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          chmod 600 "$conf"
+          export RCLONE_CONFIG="$conf"
+          trap 'rm -f "$conf"' EXIT
+          mkdir -p reports
+          base="hfm-drive:HistData/XAUUSD/ticks/${MONTH:0:4}/$MONTH"
+          root='1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
+          rclone copyto "$base/manifest.json" "$work/manifest.json" --drive-root-folder-id "$root" --retries 2
+          sha="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$work/manifest.json")"
+          rclone copyto "$base/$sha.zip" "$work/source.zip" --drive-root-folder-id "$root" --retries 2
+          python3 scripts/diagnose-histdata-october-quote-continuity.py --zip "$work/source.zip" --manifest "$work/manifest.json" --month "$MONTH" --output "reports/$MONTH.json"
+          rclone copyto "reports/$MONTH.json" "hfm-drive:HistData/XAUUSD/timezone-validation/$MONTH-quote-continuity.json" --drive-root-folder-id "$root" --retries 2
+          echo "Full original October quote-overlap audit $MONTH completed; no native MT5 data changed." >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve original-source diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-october-quote-continuity-${{ matrix.month }}
+          path: reports/*.json
+          retention-days: 30
+          if-no-files-found: ignore

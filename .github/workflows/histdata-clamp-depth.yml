@@ -1,0 +1,55 @@
+name: HistData cumulative tick correction depth diagnostics
+
+on:
+  push:
+    branches: [ea-ci]
+    paths: ['.github/workflows/histdata-clamp-depth.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quantify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        month: [202609, 202610, 202611]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Install rclone
+        run: sudo apt-get install -qq -y rclone
+      - name: Verify original ZIP and calculate exact timestamp correction depth
+        shell: bash
+        env:
+          MONTH: ${{ matrix.month }}
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$RCLONE_CONFIG_B64"
+          install -d -m 700 "$RUNNER_TEMP/histdata"
+          config="$RUNNER_TEMP/histdata/rclone.conf"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$config"
+          chmod 600 "$config"
+          export RCLONE_CONFIG="$config"
+          trap 'rm -f "$config"' EXIT
+          mkdir -p reports
+          base="hfm-drive:HistData/XAUUSD/ticks/2026/$MONTH"
+          rclone copyto "$base/manifest.json" "$RUNNER_TEMP/histdata/manifest.json" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha256"])' "$RUNNER_TEMP/histdata/manifest.json")"
+          rclone copyto "$base/$sha.zip" "$RUNNER_TEMP/histdata/source.zip" --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --retries 2
+          python3 scripts/diagnose-histdata-clamp-depth.py --zip "$RUNNER_TEMP/histdata/source.zip" --manifest "$RUNNER_TEMP/histdata/manifest.json" --month "$MONTH" --output "reports/$MONTH.json"
+      - name: Upload diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-cumulative-clamp-${{ matrix.month }}
+          path: reports/*.json
+          if-no-files-found: ignore
+          retention-days: 30

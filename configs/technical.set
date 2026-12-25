@@ -1,0 +1,5 @@
+AllowTesterWithoutNews=true
+RiskPercent=1.0
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0

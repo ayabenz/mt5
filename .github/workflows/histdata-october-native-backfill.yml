@@ -1,0 +1,132 @@
+name: HistData October exact-replay native MT5 historical backfill
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-october-native-backfill.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+
+concurrency:
+  group: histdata-mt5-native-custom-history-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: windows-latest
+    timeout-minutes: 85
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify October replay removal is fail-closed
+        shell: pwsh
+        run: |
+          python -m py_compile scripts/prepare-histdata-october-exact-dedup.py scripts/test-histdata-october-exact-dedup.py
+          if($LASTEXITCODE -ne 0){throw 'Dedup Python source syntax failed'}
+          python scripts/test-histdata-october-exact-dedup.py
+          if($LASTEXITCODE -ne 0){throw 'Exact-byte October replay selftests failed'}
+      # Uses the previously successful September importer as a verified PowerShell baseline.
+      - name: Validate Windows scripts before touching MT5
+        shell: pwsh
+        run: |
+          foreach($path in @('scripts/import-histdata-month.ps1','scripts/histdata-native-state.ps1','scripts/select-histdata-october-backfill.ps1')) {
+            $tokens=$null
+            $errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path),[ref]$tokens,[ref]$errors) | Out-Null
+            if(@($errors).Count -gt 0){
+              $errors | ForEach-Object { Write-Host $_.ToString() }
+              throw "PowerShell parser failed for $path"
+            }
+          }
+      - name: Install HFM demo MT5 (no live trading)
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore portable rclone from cache
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Ensure rclone binary
+        shell: pwsh
+        run: |
+          $dest=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone'
+          $exe=Join-Path $dest 'rclone.exe'
+          if(-not (Test-Path $exe)){
+            choco install rclone --yes --no-progress --limit-output
+            if($LASTEXITCODE -ne 0){throw 'rclone bootstrap failed'}
+            $locations=@(Get-ChildItem 'C:\ProgramData\chocolatey\lib\rclone.portable\tools' -Filter rclone.exe -Recurse -File)
+            if($locations.Count -lt 1){throw 'rclone portable missing'}
+            New-Item -ItemType Directory -Path $dest -Force | Out-Null
+            Copy-Item $locations[0].FullName $exe -Force
+          }
+          $dest >> $env:GITHUB_PATH
+          & $exe version | Out-Null
+          if($LASTEXITCODE -ne 0){throw 'rclone test failed'}
+      - name: Restore verified original MT5 native history snapshot
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-native-state.ps1 -Mode restore
+      - name: Choose the next historic October gap only after stage audit
+        id: select
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/select-histdata-october-backfill.ps1
+      - name: Import byte-exact deduplicated October without overwriting existing ticks
+        if: steps.select.outputs.complete != 'true'
+        shell: pwsh
+        env:
+          MONTH: ${{ steps.select.outputs.month }}
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/import-histdata-month.ps1 -Month $env:MONTH -ExactOctoberDedup
+      - name: Verify new A/B native backup and keep November 2026 checkpoint
+        if: steps.select.outputs.complete != 'true'
+        shell: pwsh
+        env:
+          MONTH: ${{ steps.select.outputs.month }}
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-native-state.ps1 -Mode snapshot -Month $env:MONTH -Backfill
+      - name: Queue next missing October ONLY after validated snapshot
+        if: success() && steps.select.outputs.complete != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run histdata-october-native-backfill.yml --ref ea-ci
+          if($LASTEXITCODE -ne 0){throw 'Could not dispatch next October: resume manually from verified checkpoint'}
+          "Next exact-dedup October backfill queued." >> $env:GITHUB_STEP_SUMMARY
+      - name: Publish non-sensitive importer verification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-october-native-${{ github.run_id }}
+          path: output/histdata-import-*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  incident:
+    needs: backfill
+    if: ${{ always() && needs.backfill.result == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create non-sensitive failed backfill issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create --repo "$REPO" --title "HistData October native backfill failed" --body "Backfill failed: $LINK. Existing A/B native MT5 checkpoint remains the source of truth. Investigate job steps without bypassing exact-hour verification." || true

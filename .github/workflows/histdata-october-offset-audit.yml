@@ -1,0 +1,63 @@
+name: HistData October original-source timezone hypothesis audit
+
+on:
+  push:
+    branches: [ea-ci]
+    paths: ['.github/workflows/histdata-october-offset-audit.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        year: [2023, 2024, 2025]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Install rclone
+        shell: bash
+        run: sudo apt-get install -qq -y rclone
+      - name: Audit all offset hypotheses using original Sep Oct Nov SHA256 archives
+        shell: bash
+        env:
+          YEAR: ${{ matrix.year }}
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$RCLONE_CONFIG_B64" || { echo 'Drive secret missing' >&2; exit 1; }
+          work="$RUNNER_TEMP/histdata-months"
+          install -d -m 700 "$work"
+          config="$work/rclone.conf"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$config"
+          chmod 600 "$config"
+          export RCLONE_CONFIG="$config"
+          trap 'rm -f "$config"' EXIT
+          mkdir -p reports
+          rootid='1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
+          for suffix in 09 10 11; do
+            month="$YEAR$suffix"
+            base="hfm-drive:HistData/XAUUSD/ticks/$YEAR/$month"
+            rclone copyto "$base/manifest.json" "$work/$month.json" --drive-root-folder-id "$rootid" --retries 2
+            sha="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$work/$month.json")"
+            rclone copyto "$base/$sha.zip" "$work/$month.zip" --drive-root-folder-id "$rootid" --retries 2
+          done
+          python3 scripts/audit-histdata-october-offset-hypotheses.py --root "$work" --year "$YEAR" --output "reports/$YEAR.json"
+          rclone copyto "reports/$YEAR.json" "hfm-drive:HistData/XAUUSD/timezone-validation/$YEAR-offset-hypotheses.json" --drive-root-folder-id "$rootid" --retries 2
+          echo "### $YEAR: original tick source hypotheses analyzed; none approved automatically for MT5" >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-october-source-offsets-${{ matrix.year }}
+          path: reports/*.json
+          if-no-files-found: ignore
+          retention-days: 30

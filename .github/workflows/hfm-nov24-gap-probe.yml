@@ -1,0 +1,62 @@
+name: HFM November 24 2026 one-day gap probe
+
+on:
+  push:
+    branches: [ea-ci]
+    paths: ['.github/workflows/hfm-nov24-gap-probe.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hfm-demo4-persistent-tick-cache
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 16
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Validate PowerShell code syntax
+        shell: pwsh
+        run: |
+          $t=$null
+          $errors=$null
+          [Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'diagnostics/run-hfm-nov24-gap-probe.ps1'),[ref]$t,[ref]$errors)|Out-Null
+          if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw 'PowerShell parser failed'}
+      - name: Setup HFM demo MT5
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore already cached portable rclone
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Verify rclone cached binary
+        shell: pwsh
+        run: |
+          $bin=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $bin)){throw 'Cached rclone unavailable'}
+          (Split-Path $bin -Parent) >> $env:GITHUB_PATH
+          & $bin version
+          if($LASTEXITCODE -ne 0){throw 'rclone failed'}
+      - name: Restore original 202611 TKC and request Nov 24 only for three minutes
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-hfm-nov24-gap-probe.ps1
+      - name: Upload JSON result only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-nov24-gap-probe-report
+          path: output/hfm-nov24-tick-gap.json
+          if-no-files-found: ignore
+          retention-days: 30

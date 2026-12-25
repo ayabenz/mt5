@@ -1,0 +1,7 @@
+# HFM demo training backtest request
+
+Trigger: commit this file on `ea-ci` with commit message containing `[run-hfm-training]`.
+
+Configuration: server HFMarketsGlobal-Demo 4, IDR 1,000,000, leverage 1:1000, XAUUSD M5, training only.
+
+No credentials are stored here. GitHub Actions requires HFM_DEMO_LOGIN and HFM_DEMO_PASSWORD secrets. The run must fail closed if absent. No live trading.

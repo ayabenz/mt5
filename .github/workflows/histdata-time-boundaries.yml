@@ -1,0 +1,59 @@
+name: HistData September-October-November timezone boundary audit
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-time-boundaries.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  boundary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        year: [2023, 2024, 2025]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Install rclone
+        run: sudo apt-get install -y -qq rclone
+      - name: Verify originals, corrections and both adjacent-month boundaries
+        shell: bash
+        env:
+          YEAR: ${{ matrix.year }}
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$RCLONE_CONFIG_B64" || { echo 'Missing Drive secret' >&2; exit 1; }
+          config="$RUNNER_TEMP/histdata-boundary.conf"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$config"
+          export RCLONE_CONFIG="$config"
+          mkdir -p staging reports
+          for mm in 09 10 11; do
+            month="$YEAR$mm"
+            base="hfm-drive:HistData/XAUUSD/ticks/$YEAR/$month"
+            rclone copyto "$base/manifest.json" "staging/$month.json" --drive-root-folder-id 1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c --retries 2
+            sha="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "staging/$month.json")"
+            rclone copyto "$base/$sha.zip" "staging/$month.zip" --drive-root-folder-id 1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c --retries 2
+          done
+          rclone copyto "hfm-drive:HistData/XAUUSD/mt5-staging-october-provisional/${YEAR}10/manifest.json" staging/october-normalized.json --drive-root-folder-id 1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c --retries 2
+          python3 scripts/audit-histdata-time-boundaries.py --root staging --year "$YEAR" --output "reports/time-boundaries-$YEAR.json"
+          rclone copyto "reports/time-boundaries-$YEAR.json" "hfm-drive:HistData/XAUUSD/timezone-validation/$YEAR.json" --drive-root-folder-id 1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c --retries 2
+          echo "### $YEAR Sep/Oct/Nov boundary comparison complete; provisional corrections remain unapproved for MT5 import" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish year audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-timezone-boundaries-${{ matrix.year }}
+          path: reports/*.json
+          if-no-files-found: ignore
+          retention-days: 14

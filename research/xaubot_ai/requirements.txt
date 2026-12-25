@@ -1,0 +1,7 @@
+polars>=1.37,<2
+numpy>=1.26,<3
+pyarrow>=15
+xgboost>=2.1,<4
+loguru>=0.7,<1
+scikit-learn>=1.4,<2
+hmmlearn>=0.3.3,<0.4

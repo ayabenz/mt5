@@ -1,0 +1,43 @@
+# Custom AI research agent — phase 1
+
+Endpoint: https://api.apisfreellm.com/v1/chat/completions; model free-ai; Bearer.
+Set repository Actions secret AI_API_KEY and variable AI_ENABLED=true.
+Default is disabled; push to ea-ci runs policy tests and evidence collection only.
+The endpoint receives public run metadata and allowlisted numeric training summaries, not logs,
+source code, broker credentials, Drive credentials, or holdout results. Provider trust and
+retention policy must be checked by owner before enabling. No real orders, no code execution
+from AI, no merge or strategy changes. One model request per run; no automatic retries.
+A manually dispatched run may opt in to one failed allowlisted training run retry, only if it
+is still the latest run and first attempt. This is not automatic debugging or strategy optimization.
+GitHub manual dispatch and schedules require the workflow on default branch; no main change made.
+For initial endpoint test after setting secret/variable, rerun the ea-ci push run or push
+a reviewed change to the agent paths. Inspect the artifact custom-ai-research-decision.
+No endpoint compatibility or profitability claim until verified. Next phase: sanitized diagnostic
+logs, isolated patch proposals and deterministic validation, with review before merge.
+
+## Persistent memory (32k model)
+MASTER_PROMPT.md and TASKS.json are human-controlled and read on every AI request. Issue #3 is the public persistent journal: one record per workflow run/attempt, including skipped and failed outcomes when the final job can run. The model sees latest eight compact records at most, current evidence and task registry, with omitted count. Input cap 22,000 UTF-8 bytes (conservative proxy, not exact tokens), output request 3,000 tokens. Required context is never truncated; fail closed. Journal job has issue write only, no API key or broker/Drive credentials. History is not sent in full or uploaded as an artifact. Do not post private data. Task status changes require human review; no automatic scope expansion. GitHub cancellation/outage may prevent journal publication; check Actions run if missing.
+
+Phase 1.2: per-workflow run lookup (including in-progress status), deterministic historical retrieval (four recent plus up to four relevant older records), whole-archive outcome index, and context-audit artifact. This is lexical/task-ID retrieval, not embeddings or exhaustive hypothesis deduplication. Endpoint HTTP failures now report status only. No additional execution permissions.
+
+Configuration diagnostics: config-audit.json records only activation classification and API key presence (boolean). Missing or disabled activation never calls the endpoint; invalid values or enabled without key fail closed. Activation is normalized for case and whitespace. Repository Actions variables and secrets must be visible to the planner job; environment-scoped settings are not automatically inherited. No secret values are logged or journaled.
+
+AI-003 starts after verified endpoint run 51773100212. Configuration is checked before context construction; current audit takes precedence over older journal entries. CI diagnosis consumes fixed failure-stage categories and outcome metadata only, marks superseded runs, and does not retrieve raw logs or execute patches. The actual root cause and patch-generation phase remain pending.
+
+AI-003b: fixed exception signatures are extracted locally from allowlisted historical failed job logs. Only fixed labels are exported. Controller agenda distinguishes active and superseded failures. Scope guard rejects known repetitive setup proposals when current config is ready and retries outside the current agenda; deterministic fallback is labeled controller-generated. This is a narrow rule-based guard, not full semantic validation. Raw model prose remains advisory. Log download has timeout and post-download size check (not a streaming memory cap).
+
+Log retrieval fix: use gh run view --job <id> --log instead of gh api job logs, which failed to resolve the binary redirect on runner. Temporary local output only; maximum two MB processed; no raw log published.
+
+## Review-only AI patch proposals
+On ea-ci pushes with AI_ENABLED=true, the propose job consumes sanitized training diagnostics and requests a unified diff only when an allowlisted current failure is not superseded. AI code is **never executed or applied**. The independent publish-proposal job holds write permission but no AI/broker/Drive credentials; it writes a markdown proposal on ai-proposal/<run_id> and attempts a DRAFT PR targeting ea-ci. Repository policy may forbid workflow-created PRs; this is unverified until a real qualifying failure. No direct edit to existing code, no main merge, no real trading. Branch creation and PR are only attempted if validated model output recommends a patch. Reviewer must independently apply and validate changes.
+
+The journal now waits for proposal/publisher job results and records proposal action and target (never the diff body). Unit tests specifically cover valid unified diff header handling.
+
+## Conservative training performance gate
+Numerical targets PF>=1.5, 300 trades and DD<=10% are assessed against the immutable baseline. All arms remain NOT APPROVED regardless of numeric results because cost/news/tick/OOS proof is absent. It is a diagnostic gate, not a deployment or strategy promotion mechanism; artifact performance-audit.json and journal record preserve the result. Missing/nonfinite metrics fail closed.
+
+## Scheduled operation deployment gate
+custom-ai-scheduler.yml is staged on ea-ci, not active on main. Native schedule requires workflow file on default branch, and workflow_dispatch of custom-ai-agent.yml may also require its default-branch definition. Before enabling, review and deploy both definitions plus dependencies through a dedicated PR to main. This task does not grant authority to merge main. Default cadence one dispatch daily (00:13 UTC); no live trading or automatically authorized retries. If the repo cannot enable Actions write or workflow-created PRs, planner output remains available via artifacts and journal.
+
+## Duplicate-run suppression
+The controller hashes current allowlisted training evidence and compares it with successful journaled model calls at the exact same ea-ci source SHA. When identical, both the model and proposal jobs skip and a new journal record still captures the execution; a changed commit, new training evidence or previously failed model invocation permits reevaluation. This reduces token usage but does not guarantee all data-dependent updates are seen beyond the allowlisted evidence.

@@ -1,0 +1,205 @@
+name: XAUUSD Strategy 1 H1-gap exploratory training experiment
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/xs1-h1gap-training-experiment.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xs1-h1gap-training-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  histdata-smoke:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - month: '2025-02'
+            from: '2025.02.01'
+            to: '2025.02.28'
+          - month: '2025-03'
+            from: '2025.03.01'
+            to: '2025.03.31'
+          - month: '2025-04'
+            from: '2025.04.01'
+            to: '2025.04.30'
+    runs-on: windows-latest
+    timeout-minutes: 48
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            diagnostics
+            configs
+          sparse-checkout-cone-mode: true
+      # Fail early on parser errors before any binary or history downloads.
+      - name: Validate PowerShell scripts before installing terminal
+        shell: pwsh
+        run: |
+          foreach($script in @('scripts/histdata-native-state.ps1','scripts/histdata-cache-manifest.ps1','diagnostics/inventory-histdata-native.ps1','scripts/histdata-range-shard.ps1','diagnostics/run-xs1-h1gap-range.ps1')) {
+            $t=$null;$errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script),[ref]$t,[ref]$errors)|Out-Null
+            if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw "Invalid PowerShell script: $script"}
+          }
+      - name: Restore cached portable rclone
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Verify rclone executable
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $exe)){throw 'Portable rclone cache missing; fail closed'}
+          (Split-Path $exe -Parent) >> $env:GITHUB_PATH
+          & $exe version
+          if($LASTEXITCODE -ne 0){throw 'rclone unavailable'}
+      - name: Resolve authoritative snapshot checksum from small Drive manifest
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-cache-manifest.ps1
+      - name: Validate training dates and construct SHA-bound range cache key
+        shell: pwsh
+        env:
+          REQUEST_FROM: ${{ matrix.from }}
+          REQUEST_TO: ${{ matrix.to }}
+        run: |
+          $a=[datetime]::ParseExact($env:REQUEST_FROM,'yyyy.MM.dd',[Globalization.CultureInfo]::InvariantCulture)
+          $b=[datetime]::ParseExact($env:REQUEST_TO,'yyyy.MM.dd',[Globalization.CultureInfo]::InvariantCulture)
+          if($a -gt $b -or $a -lt [datetime]'2023-02-01' -or $b -gt [datetime]'2025-04-30'){throw 'Training-only dates required'}
+          if((($b.Year-$a.Year)*12+$b.Month-$a.Month+1) -gt 12){throw 'Split training into 12-month windows'}
+          "XS1_FROM_DATE=$env:REQUEST_FROM" >> $env:GITHUB_ENV
+          "XS1_TO_DATE=$env:REQUEST_TO" >> $env:GITHUB_ENV
+          $key="histdata-range-$($env:REQUEST_FROM.Replace('.',''))-$($env:REQUEST_TO.Replace('.',''))-$($env:HISTDATA_SNAPSHOT_SHA256)-v1"
+          "XS1_RANGE_CACHE_KEY=$key" >> $env:GITHUB_ENV
+      # Validate warm-cache path against the same immutable March tester baseline.
+      - name: Restore SHA256-pinned date-range shard if cached
+        id: shardcache
+        uses: actions/cache@v4
+        with:
+          path: .cache/histdata-range-shard
+          key: ${{ env.XS1_RANGE_CACHE_KEY }}
+      - name: Restore verified native HistData ZIP from GitHub cache when shard unavailable
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        id: historycache
+        uses: actions/cache@v4
+        with:
+          path: .cache/histdata/native-state.zip
+          key: ${{ env.HISTDATA_SNAPSHOT_CACHE_KEY }}
+      - name: Restore signed HFM installer binary cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/hfm-installer
+          key: hfm-demo4-signed-installer-2026-12-v1
+      - name: Install/reuse signed HFM MetaTrader 5 (no credentials cached)
+        shell: pwsh
+        env:
+          HFM_INSTALLER_CACHE_DIR: ${{ github.workspace }}\.cache\hfm-installer
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore SHA256 verified full history (first run only)
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_CACHE_PATH: ${{ github.workspace }}\.cache\histdata\native-state.zip
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-native-state.ps1 -Mode restore
+      # Repeat benchmark: immutable HistData cache can now be reused by SHA256.
+      - name: Inventory full native archive before sharding
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./diagnostics/inventory-histdata-native.ps1
+      - name: Build date-range shard from checksum-verified full native state
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_SHA256: ${{ env.HISTDATA_SNAPSHOT_SHA256 }}
+        run: ./scripts/histdata-range-shard.ps1 -Mode build -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+      - name: Restore only requested date-range history when shard cached
+        if: steps.shardcache.outputs.cache-hit == 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_SHA256: ${{ env.HISTDATA_SNAPSHOT_SHA256 }}
+        run: ./scripts/histdata-range-shard.ps1 -Mode restore -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+      - name: Require verified checkpoint when source is full snapshot
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          if($env:HISTDATA_LAST_MONTH -ne '202611'){throw 'Expected November 2026 HistData checkpoint'}
+      - name: Compile dedicated HistData EA on same runner
+        shell: pwsh
+        run: |
+          $root=$env:MT5_HOME
+          if(-not $root){throw 'MT5_HOME missing'}
+          $src=Join-Path $env:GITHUB_WORKSPACE 'src/XAUUSD_HistData_Scalper_H1Gap.mq5'
+          $dest=Join-Path $root 'MQL5/Experts/XAUUSD_HistData_Scalper_H1Gap.mq5'
+          $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
+          $log=Join-Path $env:RUNNER_TEMP 'histdata050-compile.log'
+          New-Item -ItemType Directory -Path (Split-Path $dest -Parent) -Force | Out-Null
+          Copy-Item $src $dest -Force
+          Remove-Item $ex5,$log -Force -ErrorAction SilentlyContinue
+          $p=Start-Process -FilePath (Join-Path $root 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dest+'" /log:"'+$log+'"') -PassThru
+          if(-not $p.WaitForExit(180000)){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue;throw 'HistData EA compile timeout'}
+          if(-not (Test-Path $ex5) -or -not (Test-Path $log) -or (Get-Content $log -Raw) -notmatch '(?i)\b0 errors?\b'){throw 'HistData EA compile not verified'}
+          Write-Host 'HISTDATA_IDR18000_COMPILE_SUCCESS errors=0'
+
+      # Close MT5 normally after custom-symbol registration before starting separate tester process.
+      - name: Preflight requested dates and execute Strategy 1 training backtest
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-xs1-h1gap-range.ps1 -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+      - name: Record candidate training metrics without promoting exploratory filter
+        shell: pwsh
+        env:
+          MONTH: ${{ matrix.month }}
+          CACHE_HIT: ${{ steps.shardcache.outputs.cache-hit }}
+        run: |
+          $file='output/histdata-xs1-h1gap-metrics.json'
+          if(-not (Test-Path $file)){throw 'Candidate tester did not produce metrics'}
+          $data=Get-Content $file -Raw|ConvertFrom-Json
+          $m=$data.metrics
+          if([long]$m.ticks -le 0 -or [long]$m.bars -le 0){throw 'No candidate ticks or bars'}
+          if($null -eq $m.total_net_profit -or $null -eq $m.total_trades){throw 'Missing candidate profit or trade count'}
+          [ordered]@{
+            month=$env:MONTH
+            experimental='H1 EMA20-EMA50 >= 1 M5 ATR'
+            no_signal_changes_outside_this_filter=$true
+            risk=1;spread_price=0.50;fixed_usdidr_risk_bound=18000
+            tick_source='verified HistData native state'
+            candidate_ticks=[long]$m.ticks;candidate_bars=[long]$m.bars
+            candidate_trades=[long]$m.total_trades
+            candidate_net_profit=[string]$m.total_net_profit
+            candidate_pf=[string]$m.profit_factor
+            candidate_equity_dd=[string]$m.equity_drawdown_maximal
+            baseline_full_vs_shard_parity_not_candidate_profitable=$true
+            training_only=$true
+          }|ConvertTo-Json|Set-Content 'output/xs1-h1gap-summary.json' -Encoding utf8
+          Write-Host "XS1_H1GAP_CANDIDATE month=$env:MONTH trades=$($m.total_trades) pnl=$($m.total_net_profit) pf=$($m.profit_factor)"
+      - name: Publish safe metrics and preflight only, not account journals or raw reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xs1-h1gap-${{ matrix.month }}-${{ github.run_id }}
+          path: |
+            output/histdata-xs1-h1gap-status.json
+            output/histdata-native-file-inventory.json
+            output/xs1-h1gap-summary.json
+            output/histdata-xs1-h1gap-metrics.json
+            output/histdata-xs1-h1gap-filter-counters.json
+          if-no-files-found: ignore
+          retention-days: 14

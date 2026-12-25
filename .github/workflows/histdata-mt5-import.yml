@@ -1,0 +1,146 @@
+name: HistData MT5 native custom symbol import (resumable)
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/histdata-mt5-import.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+
+concurrency:
+  group: histdata-mt5-native-custom-history-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  native-import:
+    runs-on: windows-latest
+    timeout-minutes: 80
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fail-closed selftest for <=1 second source timestamp normalization
+        shell: pwsh
+        run: |
+          python -m py_compile scripts/prepare-histdata-mt5-utc.py scripts/test-histdata-2026-normalizer.py
+          if($LASTEXITCODE -ne 0){throw 'Python syntax validation failed'}
+          python scripts/test-histdata-2026-normalizer.py
+          if($LASTEXITCODE -ne 0){throw 'Timestamp normalization regression test failed'}
+      # Validate scripts before installation and before touching the MT5 database.
+      - name: Validate PowerShell import scripts parse cleanly
+        shell: pwsh
+        run: |
+          foreach($path in @('scripts/select-histdata-import-next.ps1','scripts/import-histdata-month.ps1','scripts/histdata-native-state.ps1')) {
+            $tokens=$null
+            $errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path),[ref]$tokens,[ref]$errors) | Out-Null
+            if(@($errors).Count -gt 0) {
+              $errors | ForEach-Object { Write-Host $_.ToString() }
+              throw "PowerShell parser rejected $path"
+            }
+          }
+      - name: Install HFM-branded MT5, non-trading only
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore cached portable rclone
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Ensure rclone binary
+        shell: pwsh
+        run: |
+          $dest=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone'
+          $exe=Join-Path $dest 'rclone.exe'
+          if (-not (Test-Path -LiteralPath $exe)) {
+            choco install rclone --yes --no-progress --limit-output
+            if ($LASTEXITCODE -ne 0) { throw 'rclone bootstrap failed' }
+            $binaries=@(Get-ChildItem 'C:\ProgramData\chocolatey\lib\rclone.portable\tools' -Filter rclone.exe -Recurse -File)
+            if ($binaries.Count -lt 1) { throw 'rclone portable executable not found' }
+            New-Item -ItemType Directory -Path $dest -Force | Out-Null
+            Copy-Item -LiteralPath $binaries[0].FullName -Destination $exe -Force
+          }
+          $dest >> $env:GITHUB_PATH
+          & $exe version | Out-Null
+          if($LASTEXITCODE -ne 0){throw 'rclone binary check failed'}
+      - name: Restore latest durable MT5 Custom history
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-native-state.ps1 -Mode restore
+      - name: Choose next month only after Drive source audit is verified
+        id: next
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/select-histdata-import-next.ps1
+      - name: Import next HistData month into existing custom symbol and verify ticks
+        if: steps.next.outputs.complete != 'true'
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+          MONTH: ${{ steps.next.outputs.month }}
+        run: ./scripts/import-histdata-month.ps1 -Month $env:MONTH
+      - name: Save SHA256-verified two-slot Custom history snapshot
+        shell: pwsh
+        if: steps.next.outputs.complete != 'true'
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          MONTH: ${{ steps.next.outputs.month }}
+        run: ./scripts/histdata-native-state.ps1 -Mode snapshot -Month $env:MONTH
+      - name: Queue the next month only after durable native state verification
+        if: success() && steps.next.outputs.complete != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A new workflow_dispatch event is permitted for GITHUB_TOKEN.
+          # The workflow concurrency group serializes runs; each restores
+          # the last verified A/B state before selecting the following month.
+          gh workflow run histdata-mt5-import.yml --ref ea-ci
+          if($LASTEXITCODE -ne 0){throw 'Failed to dispatch the next month; this checkpoint can be resumed manually'}
+          "Queued next checkpointed HistData month. Ambiguous October months remain quarantined." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Publish non-sensitive importer report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-mt5-native-import-${{ github.run_id }}
+          path: output/histdata-import-*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  notify-failure:
+    needs: native-import
+    if: ${{ always() && needs.native-import.result == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open or update GitHub issue with failed run information
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title='HistData MT5 importer failure (automatic incident)'
+          failed="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion=="failure") | {name: .name, steps: [.steps[] | select(.conclusion=="failure") | .name]}] | tostring' || true)"
+          body="$(printf 'Automatic importer failure detected.\n\nRun: %s\nFailed stages: %s\n\nLast verified MT5 snapshot stays intact. Investigate the failure without bypassing timestamp or source-integrity checks.\n' "$RUN_URL" "$failed")"
+          number="$(gh issue list --repo "$REPO" --state open --json number,title --jq '.[] | select(.title=="HistData MT5 importer failure (automatic incident)") | .number' | head -1)"
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$title" --body "$body"
+          fi

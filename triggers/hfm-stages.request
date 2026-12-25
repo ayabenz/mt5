@@ -1,0 +1,50 @@
+# HFM MT5 staged technical-only tests
+
+To request a stage on branch `ea-ci`, commit this file with one of the following message markers:
+
+- `[run-hfm-diagnostic]`: 2025-03-03 only, M1 OHLC, 5-minute diagnostic timeout. Not a performance backtest.
+- `[run-hfm-smoke]`: 2025-03-03 through 2025-03-09, 12-minute tester timeout.
+- `[run-hfm-month]`: 2025-03-01 through 2025-03-31, 30-minute tester timeout.
+- `[run-hfm-training]`: 2023-01-01 through 2025-04-30, 45-minute tester timeout.
+
+All stages use only the training interval. Validation and untouched holdout are locked.
+
+HFM demo server: `HFMarketsGlobal-Demo4`. Push-trigger symbol: `XAUUSD` (confirmed by account owner), M5, IDR 1,000,000, 1:1000 leverage. Demo credentials must be set as GitHub Actions secrets, never committed.
+
+Reusable market-data cache: `market-data-cache` contains only `.tkc`, `.hcc`, `.hc` within the HFM demo symbol tick/history directories, limited to 2 GiB per cache. No account metadata, reports, logs or credentials are included deliberately. Missing or unsuitable cached history still requires broker downloads. Availability and reuse must be verified from GitHub Actions logs.
+
+Technical-only historical test: `AllowTesterWithoutNews=true`, so high-impact USD news filtering is NOT validated. Raw reports containing account metadata are not uploaded.
+
+Last requested automated stage: smoke (2025-03-03 through 2025-03-09).
+
+Smoke retry after PowerShell syntax correction.
+
+Smoke retry after renaming reserved PowerShell HOME variable.
+
+Diagnostic request: one-day M1 OHLC connectivity and tester check. Do not interpret as strategy validation.
+
+Diagnostic retry: inspect redacted terminal journal categories and tester exit code.
+
+Previous XAUUSD.m diagnostic was unsuccessful; account owner confirmed XAUUSD is the correct symbol. Cache keys stay isolated by symbol.
+
+Diagnostic requested after verified successful broker login: official HFM MT5, exact Demo4 server, XAUUSD, M1 OHLC one-day, observe archive size/count and never trade live.
+
+Retry diagnostic after HFM terminal standard library bootstrap (Trade.mqh) fix. No strategy changes.
+
+Cache verification retry: allow stable freshly written tick/bar archives after terminal exits; check staged file size and GitHub cache save. No strategy changes.
+
+Cache restore verification retry: re-run diagnostic from fresh runner to verify cache hit and restore six XAUUSD archive files, then report staged size.
+
+Smoke request after verified cache restore: XAUUSD, HFM Demo4, M5 entry, 2025-03-03 through 2025-03-09, Model=4 real ticks requested. This is infrastructure validation, not evidence of strategy profitability.
+
+Smoke report-parser verification: extract only whitelisted MT5 aggregate metrics to tester-metrics.json, do not upload raw report or trade history; retain no-news limitation.
+
+Filter rejection diagnostic requested: test-only EA counters on M5 closed-bar decisions for 2025-03-03 through 2025-03-09; compare with baseline 0 trades, no parameter or strategy changes.
+
+Lot risk diagnostic retry: deduplicate mirrored tester logs and categorize lot minimum risk vs margin vs symbol volume or OrderCalcProfit failure; keep all trading inputs identical.
+
+Minimum required equity diagnostic requested: compute aggregate min/max/sum in simulated IDR from OrderCalcProfit at min volume for rejected smoke signals. No risk cap, lot, or entry changes. Do not interpret required equity as a recommendation to deposit.
+
+User-requested risk change smoke check: RiskPercent 3.0%, initial simulated equity IDR 1,000,000, unchanged daily DD 3% and total DD 10%; compare diagnostic counters with former 1% risk; historical news remains technical-only exemption.
+
+User-requested risk configuration smoke: RiskPercent=3%, RewardRisk=2.0 (TP at 2R), DailyDDPercent=6%, MaxDDPercent=12%. Technical-only historical test, no changes to spread/EMA/RSI/news validation. Check compiler, tester journal counters, report metrics and cache.

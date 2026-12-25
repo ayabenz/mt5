@@ -1,0 +1,232 @@
+name: Custom AI research agent
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - 'research/ai_agent/**'
+      - '.github/workflows/custom-ai-agent.yml'
+  workflow_dispatch:
+    inputs:
+      allow_retry:
+        description: Allow one policy-checked failed training run retry
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+  issues: read
+concurrency:
+  group: custom-ai-agent
+  cancel-in-progress: false
+jobs:
+  planner:
+    outputs:
+      config_step: ${{ steps.config.outcome }}
+      model_step: ${{ steps.model.outcome }}
+      policy_step: ${{ steps.policy.outcome }}
+      evidence_step: ${{ steps.evidence.outcome }}
+      performance_step: ${{ steps.performance.outcome }}
+      memory_step: ${{ steps.memory.outcome }}
+      evidence_changed: ${{ steps.freshness.outputs.changed }}
+    if: github.ref == 'refs/heads/ea-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch pinned source snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Policy tests
+        id: policy
+        run: |
+          python -m compileall -q research/ai_agent
+          python -m unittest discover -s research/ai_agent -v
+      - name: Collect public training evidence
+        id: evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python research/ai_agent/evidence.py
+      - name: Assess bounded training metrics against baseline
+        id: performance
+        run: python research/ai_agent/performance_gate.py
+      - name: Verify activation and secret presence
+        id: config
+        env:
+          AI_ENABLED: ${{ vars.AI_ENABLED }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: python research/ai_agent/config_check.py
+      - name: Read persistent execution journal
+        id: memory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python research/ai_agent/memory.py prepare
+      - name: Check whether source and research evidence changed
+        id: freshness
+        run: python research/ai_agent/staleness_gate.py
+      - name: Query custom endpoint if enabled
+        id: model
+        if: steps.config.outputs.ready == 'true' && steps.freshness.outputs.changed == 'true'
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: python research/ai_agent/agent.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: custom-ai-research-decision
+          path: |
+            agent-output/evidence.json
+            agent-output/decision.json
+            agent-output/context-audit.json
+            agent-output/config-audit.json
+            agent-output/scope-audit.json
+            agent-output/performance-audit.json
+            agent-output/freshness-audit.json
+          if-no-files-found: ignore
+          retention-days: 14
+  retry:
+    outputs:
+      retry_step: ${{ steps.dispatch.outcome }}
+    needs: planner
+    if: github.ref == 'refs/heads/ea-ci' && github.event_name == 'workflow_dispatch' && inputs.allow_retry && vars.AI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: custom-ai-research-decision
+          path: decision
+      - name: Independently verify and retry once
+        id: dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          d=json.loads(Path("decision/decision.json").read_text())
+          if d["action"] != "retry_failed":
+              raise SystemExit(0)
+          rid=d["run_id"]
+          assert type(rid) is int and rid>0
+          def api(path):
+              return json.loads(subprocess.check_output(["gh","api",path],timeout=30))
+          r=api(f"repos/ayabenz/mt5/actions/runs/{rid}")
+          allowed={"dukascopy-v3-training.yml","dukascopy-training-ablation.yml","dukascopy-trade-tick-reconciliation.yml"}
+          assert r["head_branch"]=="ea-ci" and r["conclusion"]=="failure" and r["run_attempt"]==1
+          assert r["path"] in {".github/workflows/"+x for x in allowed}
+          latest=api(f"repos/ayabenz/mt5/actions/workflows/{r['workflow_id']}/runs?branch=ea-ci&per_page=1")
+          assert latest["workflow_runs"][0]["id"]==rid
+          subprocess.run(["gh","run","rerun",str(rid),"--failed","--repo","ayabenz/mt5"],check=True,timeout=30)
+          PY
+  journal:
+    needs: [planner, retry, propose, publish-proposal]
+    if: always() && github.ref == 'refs/heads/ea-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - name: Fetch pinned journal controller
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: custom-ai-research-decision
+          path: agent-output
+      - name: Download optional AI proposal metadata
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: custom-ai-patch-proposal
+          path: proposal
+      - name: Append actual outcomes to persistent journal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLANNER_RESULT: ${{ needs.planner.result }}
+          PROPOSE_RESULT: ${{ needs.propose.result }}
+          PUBLISH_PROPOSAL_RESULT: ${{ needs.publish-proposal.result }}
+          RETRY_RESULT: ${{ needs.retry.result }}
+          CONFIG_STEP: ${{ needs.planner.outputs.config_step }}
+          MODEL_STEP: ${{ needs.planner.outputs.model_step }}
+          POLICY_STEP: ${{ needs.planner.outputs.policy_step }}
+          EVIDENCE_STEP: ${{ needs.planner.outputs.evidence_step }}
+          PERFORMANCE_STEP: ${{ needs.planner.outputs.performance_step }}
+          MEMORY_STEP: ${{ needs.planner.outputs.memory_step }}
+          RETRY_STEP: ${{ needs.retry.outputs.retry_step }}
+        run: python research/ai_agent/memory.py publish
+  propose:
+    needs: planner
+    if: github.ref == 'refs/heads/ea-ci' && needs.planner.result == 'success' && needs.planner.outputs.evidence_changed == 'true' && vars.AI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      proposed: ${{ steps.generate.outputs.proposed }}
+    steps:
+      - name: Fetch pinned sources, read-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/download-artifact@v4
+        with:
+          name: custom-ai-research-decision
+          path: agent-output
+      - name: Create bounded proposal without applying code
+        id: generate
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: python research/ai_agent/patch_proposal.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: custom-ai-patch-proposal
+          path: agent-output/patch-proposal.json
+          retention-days: 14
+  publish-proposal:
+    needs: propose
+    if: github.ref == 'refs/heads/ea-ci' && needs.propose.outputs.proposed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Fetch pinned controller without API credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/download-artifact@v4
+        with:
+          name: custom-ai-patch-proposal
+          path: proposal
+      - name: Publish unapplied diff as draft PR to ea-ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python research/ai_agent/publish_proposal.py

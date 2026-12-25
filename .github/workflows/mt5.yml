@@ -1,0 +1,143 @@
+name: MT5 compile and historical tests
+on:
+  push:
+    branches: [ea-ci]
+    paths: ['src/**', 'scripts/**', 'configs/**', '.github/workflows/mt5.yml', 'triggers/hfm-training.request', 'triggers/hfm-stages.request', 'triggers/hfm-login.request']
+  workflow_dispatch:
+    inputs:
+      run_backtest:
+        description: Run technical-only HFM demo training backtest on GitHub Windows
+        type: boolean
+        default: false
+      test_period:
+        description: Training only; validation/holdout intentionally locked
+        type: choice
+        default: training
+        options:
+          - training
+      hfm_symbol:
+        description: Exact HFM symbol from Market Watch (e.g. XAUUSD, XAUUSDm)
+        type: string
+        default: XAUUSD
+      deposit_idr:
+        description: Simulated initial deposit in IDR (NOT free margin; change to intended test balance)
+        type: string
+        default: '1000000'
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+          fetch-depth: 1
+      - name: Restore or populate MT5 installation cache
+        uses: actions/cache@v4
+        with:
+          path: C:\Program Files\MetaTrader 5
+          key: mt5-win-hosted-2026-v1
+      - name: Reuse cached MT5 or install on cache miss
+        shell: pwsh
+        run: ./scripts/setup-mt5.ps1
+      - name: Compile
+        shell: pwsh
+        run: ./scripts/compile.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compile-output
+          path: output/
+  login-check:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[run-hfm-login]')
+    needs: compile
+    runs-on: windows-latest
+    timeout-minutes: 12
+    environment: hfm-demo-testing
+    env:
+      HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+      HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+          fetch-depth: 1
+      - name: Install signed HFM-branded MT5 (isolated login runner)
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Inspect broker server discovery and public HFM endpoint reachability
+        shell: pwsh
+        run: ./scripts/broker-connection-diagnostics.ps1 -TerminalHome "$env:MT5_HOME"
+      - name: Verify HFM Demo live login and XAUUSD quote (no orders)
+        shell: pwsh
+        run: ./scripts/login-probe.ps1
+      - name: Summarize broker connection journal after login attempt
+        if: always() && env.MT5_HOME != ''
+        shell: pwsh
+        run: ./scripts/broker-connection-diagnostics.ps1 -TerminalHome "$env:MT5_HOME"
+  historical:
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_backtest) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[run-hfm-diagnostic]') || contains(github.event.head_commit.message, '[run-hfm-smoke]') || contains(github.event.head_commit.message, '[run-hfm-month]') || contains(github.event.head_commit.message, '[run-hfm-training]')))
+    needs: compile
+    runs-on: windows-latest
+    timeout-minutes: 85
+    environment: hfm-demo-testing
+    env:
+      MT5_TEST_STAGE: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, '[run-hfm-diagnostic]') && 'diagnostic' || contains(github.event.head_commit.message, '[run-hfm-smoke]') && 'smoke' || contains(github.event.head_commit.message, '[run-hfm-month]') && 'month' || 'training') || inputs.test_period }}
+      MT5_SYMBOL: ${{ github.event_name == 'push' && 'XAUUSD' || inputs.hfm_symbol }}
+      MT5_DEPOSIT_IDR: ${{ github.event_name == 'push' && '1000000' || inputs.deposit_idr }}
+      HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+      HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+          fetch-depth: 1
+      - name: Require demo credentials
+        shell: pwsh
+        run: |
+          if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$') { throw 'Missing HFM_DEMO_LOGIN repository/environment secret' }
+          if ([string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'Missing HFM_DEMO_PASSWORD repository/environment secret' }
+          Write-Host 'Demo secrets present. Values not printed.'
+      - name: Install signed official HFM MT5 (no session cache)
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore reusable HFM market archives
+        uses: actions/cache/restore@v4
+        with:
+          path: market-data-cache
+          key: hfm-market-v1-${{ env.MT5_SYMBOL }}-${{ github.run_id }}
+          restore-keys: |
+            hfm-market-v1-${{ env.MT5_SYMBOL }}-
+      - name: Restore tick and bar data into portable MT5
+        shell: pwsh
+        run: ./scripts/market-cache.ps1 -Mode restore
+      - name: Compile on same runner
+        shell: pwsh
+        run: ./scripts/compile.ps1
+      - name: Run technical-only staged HFM demo backtest
+        shell: pwsh
+        run: ./scripts/backtest.ps1
+      - name: Stage downloaded market data (strict file whitelist)
+        id: stage-market
+        if: always() && env.MT5_HOME != ''
+        shell: pwsh
+        run: ./scripts/market-cache.ps1 -Mode stage
+      - name: Save reusable HFM market archives
+        if: always() && steps.stage-market.outputs.ready == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: market-data-cache
+          key: hfm-market-v1-${{ env.MT5_SYMBOL }}-${{ github.run_id }}
+      - name: Upload allowlisted safe tester metrics and execution status only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-demo-training-status
+          path: |
+            output/training-status.json
+            output/tester-metrics.json
+            output/ea-filter-counters.json
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,86 @@
+name: Google Drive transfer integrity test
+
+on:
+  push:
+    branches: [ea-ci]
+    paths: ['.github/workflows/gdrive-transfer-test.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  transfer-test:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    environment: hfm-demo-testing
+    steps:
+      - name: Restore cached portable rclone
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+
+      - name: Install rclone only if cache is missing
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dest = Join-Path $env:GITHUB_WORKSPACE '.tools/rclone'
+          $binary = Join-Path $dest 'rclone.exe'
+          if (-not (Test-Path -LiteralPath $binary)) {
+            choco install rclone --yes --no-progress --limit-output
+            if ($LASTEXITCODE -ne 0) { throw 'rclone install failed' }
+            $file = @(Get-ChildItem 'C:\ProgramData\chocolatey\lib\rclone.portable\tools' -Filter 'rclone.exe' -Recurse -File)[0]
+            if (-not $file) { throw 'rclone binary missing' }
+            New-Item -ItemType Directory -Force -Path $dest | Out-Null
+            Copy-Item -LiteralPath $file.FullName -Destination $binary -Force
+            Write-Host 'Installed rclone on cache miss.'
+          } else {
+            Write-Host 'Restored portable rclone from Actions cache.'
+          }
+          $dest >> $env:GITHUB_PATH
+          & $binary version | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'rclone execution failed' }
+
+      - name: Upload, download and verify checksum
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:RCLONE_CONFIG_B64)) { throw 'RCLONE_CONFIG_B64 secret missing' }
+          $conf = Join-Path $env:RUNNER_TEMP 'rclone.conf'
+          $folder = '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
+          $remote = "hfm-drive:_connection-tests/rclone-transfer-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT.txt"
+          $source = Join-Path $env:RUNNER_TEMP 'gdrive-test-source.txt'
+          $received = Join-Path $env:RUNNER_TEMP 'gdrive-test-received.txt'
+          $uploaded = $false
+          $verified = $false
+          try {
+            [IO.File]::WriteAllBytes($conf, [Convert]::FromBase64String($env:RCLONE_CONFIG_B64))
+            $env:RCLONE_CONFIG = $conf
+            $message = "MT5 Drive transfer test; run=$env:GITHUB_RUN_ID; attempt=$env:GITHUB_RUN_ATTEMPT; non-sensitive test file"
+            [IO.File]::WriteAllText($source, $message, [Text.UTF8Encoding]::new($false))
+            $before = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+            rclone copyto $source $remote --drive-root-folder-id $folder --retries 2 --low-level-retries 2 --timeout 45s --log-level ERROR
+            if ($LASTEXITCODE -ne 0) { throw 'Google Drive upload failed' }
+            $uploaded = $true
+            rclone copyto $remote $received --drive-root-folder-id $folder --retries 2 --low-level-retries 2 --timeout 45s --log-level ERROR
+            if ($LASTEXITCODE -ne 0) { throw 'Google Drive download failed' }
+            $after = (Get-FileHash -LiteralPath $received -Algorithm SHA256).Hash
+            if ($before -ne $after) { throw 'SHA-256 mismatch after Drive roundtrip' }
+            $verified = $true
+            Write-Host 'Google Drive roundtrip upload/download SHA-256: MATCH.'
+            "### Google Drive transfer: verified" >> $env:GITHUB_STEP_SUMMARY
+            "Temporary test file was uploaded and downloaded with matching SHA-256." >> $env:GITHUB_STEP_SUMMARY
+          } finally {
+            if ($uploaded) {
+              # Cleanup ONLY the unique object created by this job.
+              rclone deletefile $remote --drive-root-folder-id $folder --retries 1 --low-level-retries 1 --timeout 45s --log-level ERROR
+              if ($LASTEXITCODE -ne 0) { Write-Warning 'Temporary test file cleanup failed; no other files were touched.' }
+              else { Write-Host 'Temporary test file cleaned up.' }
+            }
+            Remove-Item -LiteralPath $conf,$source,$received -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64 -ErrorAction SilentlyContinue
+          }
+          if (-not $verified) { throw 'Drive transfer verification incomplete' }

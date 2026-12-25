@@ -1,0 +1,8 @@
+; HistData-only technical backtest. Spread is absolute XAUUSD price, NOT percent.
+; This file does not validate historical USD calendar news; explicit tester exemption.
+MaxSpreadPrice=0.50
+RiskPercent=1.0
+RewardRisk=2.0
+DailyDDPercent=3.0
+MaxDDPercent=10.0
+AllowTesterWithoutNews=true

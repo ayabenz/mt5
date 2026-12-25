@@ -1,0 +1,169 @@
+name: HFM XAUUSD market archive to Google Drive
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/hfm-market-gdrive.yml'
+      - 'src/HFM_Tick_Probe_202301.mq5'
+      - 'scripts/acquire-ticks-202301.ps1'
+      - 'scripts/probe-market-month.ps1'
+      - 'scripts/backup-market-gdrive.ps1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acquire-and-backup:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        months_back: [0, 1]
+    runs-on: windows-latest
+    timeout-minutes: 85
+    environment: hfm-demo-testing
+    env:
+      MT5_SYMBOL: XAUUSD
+      MT5_TEST_STAGE: archive_probe
+      MT5_DEPOSIT_IDR: '1000000'
+      HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+      HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+          fetch-depth: 1
+
+      - name: Select monthly archive from current month backwards
+        shell: pwsh
+        env:
+          MONTHS_BACK: ${{ matrix.months_back }}
+        run: |
+          $todayJakarta = [datetime]::UtcNow.AddHours(7)
+          $monthStart = [datetime]::new($todayJakarta.Year,$todayJakarta.Month,1)
+          $target = $monthStart.AddMonths(-[int]$env:MONTHS_BACK)
+          if ($target -lt [datetime]'2023-01-01') { throw 'Requested month precedes January 2023' }
+          $month = $target.ToString('yyyyMM')
+          "MT5_ARCHIVE_PROBE_MONTH=$month" >> $env:GITHUB_ENV
+          Write-Host "Selected archive month=$month; months_back=$env:MONTHS_BACK; no historical strategy optimization."
+
+      - name: Verify demo-only credentials
+        shell: pwsh
+        run: |
+          if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$') { throw 'Missing valid HFM demo login secret' }
+          if ([string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'Missing HFM demo password secret' }
+          Write-Host 'Demo credentials present; values not printed.'
+
+      - name: Install signed HFM MT5 terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+
+      - name: Restore HFM market archives from Actions cache
+        uses: actions/cache/restore@v4
+        with:
+          path: market-data-cache
+          key: hfm-market-v1-XAUUSD-${{ github.run_id }}-${{ matrix.months_back }}
+          restore-keys: |
+            hfm-market-v1-XAUUSD-
+
+      - name: Restore HFM market archives into terminal
+        shell: pwsh
+        run: ./scripts/market-cache.ps1 -Mode restore
+
+      - name: Compile EA for technical-only historical data acquisition
+        shell: pwsh
+        run: ./scripts/compile.ps1
+
+      - name: Request historical real ticks for selected month from HFM Demo
+        id: historical
+        continue-on-error: true
+        shell: pwsh
+        run: ./scripts/backtest.ps1
+
+      - name: Inspect selected month's tick archive in terminal
+        if: always() && env.MT5_HOME != ''
+        shell: pwsh
+        run: ./scripts/probe-market-month.ps1
+
+      - name: Stage allowlisted broker market archives
+        id: stage-market
+        if: always() && env.MT5_HOME != ''
+        shell: pwsh
+        run: ./scripts/market-cache.ps1 -Mode stage
+
+      - name: Save HFM market archive cache
+        if: always() && steps.stage-market.outputs.ready == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: market-data-cache
+          key: hfm-market-v1-XAUUSD-${{ github.run_id }}
+
+      - name: Restore rclone portable binary cache
+        if: steps.stage-market.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+
+      - name: Ensure cached rclone executable
+        if: steps.stage-market.outputs.ready == 'true'
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:GITHUB_WORKSPACE '.tools/rclone'
+          $exe = Join-Path $dest 'rclone.exe'
+          if (-not (Test-Path -LiteralPath $exe)) {
+            choco install rclone --yes --no-progress --limit-output
+            if ($LASTEXITCODE -ne 0) { throw 'rclone bootstrap failed' }
+            $files = @(Get-ChildItem 'C:\ProgramData\chocolatey\lib\rclone.portable\tools' -Filter rclone.exe -Recurse -File)
+            if ($files.Count -eq 0) { throw 'rclone binary missing after bootstrap' }
+            New-Item -ItemType Directory -Force -Path $dest | Out-Null
+            Copy-Item -LiteralPath $files[0].FullName -Destination $exe -Force
+          } else {
+            Write-Host 'rclone binary restored from cache.'
+          }
+          $dest >> $env:GITHUB_PATH
+          & $exe version | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'rclone executable invalid' }
+
+      - name: Backup XAUUSD market archive to Google Drive and verify SHA256
+        if: steps.stage-market.outputs.ready == 'true'
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/backup-market-gdrive.ps1 -Mode backup
+
+      - name: Summarize selected month historical data availability
+        if: always()
+        shell: pwsh
+        run: |
+          $probeFile = Join-Path $env:GITHUB_WORKSPACE 'output/archive-month-probe.json'
+          $backupFile = Join-Path $env:GITHUB_WORKSPACE 'output/gdrive-market-backup.json'
+          if (Test-Path -LiteralPath $probeFile) {
+            $probe = Get-Content -LiteralPath $probeFile -Raw | ConvertFrom-Json
+            if (-not $probe.archive_found) {
+              "### $($probe.requested_month): tick archive NOT found" >> $env:GITHUB_STEP_SUMMARY
+              'No selected-month .tkc file could be confirmed, and no tick backup should be claimed.' >> $env:GITHUB_STEP_SUMMARY
+            } else {
+              "### $($probe.requested_month): tick archive file found (coverage not verified)" >> $env:GITHUB_STEP_SUMMARY
+            }
+          }
+          if (Test-Path -LiteralPath $backupFile) {
+            $backup = Get-Content -LiteralPath $backupFile -Raw | ConvertFrom-Json
+            "Google Drive backup status: $($backup.status); verified files: $($backup.files_verified)." >> $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Publish safe archive inventory and test metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-xauusd-gdrive-backup-status
+          path: |
+            output/gdrive-market-backup.json
+            output/archive-month-probe.json
+            output/training-status.json
+            output/tester-metrics.json
+            output/ea-filter-counters.json
+          if-no-files-found: ignore
+          retention-days: 7

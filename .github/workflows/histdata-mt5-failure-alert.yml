@@ -1,0 +1,37 @@
+name: HistData MT5 importer failure alert
+
+on:
+  workflow_run:
+    workflows: ['HistData MT5 native custom symbol import (resumable)']
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+jobs:
+  alert:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open or update importer failure issue automatically
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          title="HistData MT5 importer failure (automatic incident)"
+          # Do not export raw logs or secrets to the public issue.
+          failed="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "failure") | {name: .name, failed_steps: [.steps[] | select(.conclusion == "failure") | .name]}] | tostring' || true)"
+          body="$(printf 'Automated incident for a failed HistData native-import workflow.\n\nRun: %s\nCommit: `%s`\nFailed stages: `%s`\n\nThe MT5 snapshot remains at the most recently SHA256-verified checkpoint; no unverified month is published. Investigate the failed stage before retrying. This alert does not automatically relax tick-data validation rules.\n' "$RUN_URL" "$HEAD_SHA" "$failed")"
+          number="$(gh issue list --repo "$REPO" --state open --search 'in:title HistData MT5 importer failure (automatic incident)' --json number,title --jq '.[] | select(.title=="HistData MT5 importer failure (automatic incident)") | .number' | head -1)"
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$title" --body "$body"
+          fi

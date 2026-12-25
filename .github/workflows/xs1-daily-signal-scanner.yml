@@ -1,0 +1,233 @@
+name: XAUUSD no-order M1 M5 daily opportunity coverage audit
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/xs1-daily-signal-scanner.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: xs1-daily-signal-scanner-ea-ci
+  cancel-in-progress: false
+
+jobs:
+  histdata-smoke:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - period: q42024
+            from: '2024.10.01'
+            to: '2024.12.31'
+          - period: febapr2025
+            from: '2025.02.01'
+            to: '2025.04.30'
+    runs-on: windows-latest
+    timeout-minutes: 48
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            diagnostics
+            configs
+          sparse-checkout-cone-mode: true
+      # Fail early on parser errors before any binary or history downloads.
+      - name: Validate PowerShell scripts before installing terminal
+        shell: pwsh
+        run: |
+          foreach($script in @('scripts/histdata-native-state.ps1','scripts/histdata-cache-manifest.ps1','diagnostics/inventory-histdata-native.ps1','scripts/histdata-range-shard.ps1','diagnostics/run-xs1-daily-scanner.ps1','diagnostics/extract-xs1-scan-days.ps1')) {
+            $t=$null;$errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script),[ref]$t,[ref]$errors)|Out-Null
+            if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw "Invalid PowerShell script: $script"}
+          }
+      - name: Restore cached portable rclone
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Verify rclone executable
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $exe)){throw 'Portable rclone cache missing; fail closed'}
+          (Split-Path $exe -Parent) >> $env:GITHUB_PATH
+          & $exe version
+          if($LASTEXITCODE -ne 0){throw 'rclone unavailable'}
+      - name: Resolve authoritative snapshot checksum from small Drive manifest
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-cache-manifest.ps1
+      - name: Validate training dates and construct SHA-bound range cache key
+        shell: pwsh
+        env:
+          REQUEST_FROM: ${{ matrix.from }}
+          REQUEST_TO: ${{ matrix.to }}
+        run: |
+          $a=[datetime]::ParseExact($env:REQUEST_FROM,'yyyy.MM.dd',[Globalization.CultureInfo]::InvariantCulture)
+          $b=[datetime]::ParseExact($env:REQUEST_TO,'yyyy.MM.dd',[Globalization.CultureInfo]::InvariantCulture)
+          if($a -gt $b -or $a -lt [datetime]'2023-02-01' -or $b -gt [datetime]'2025-04-30'){throw 'Training-only dates required'}
+          if((($b.Year-$a.Year)*12+$b.Month-$a.Month+1) -gt 12){throw 'Split training into 12-month windows'}
+          "XS1_FROM_DATE=$env:REQUEST_FROM" >> $env:GITHUB_ENV
+          "XS1_TO_DATE=$env:REQUEST_TO" >> $env:GITHUB_ENV
+          $key="histdata-range-$($env:REQUEST_FROM.Replace('.',''))-$($env:REQUEST_TO.Replace('.',''))-$($env:HISTDATA_SNAPSHOT_SHA256)-v1"
+          "XS1_RANGE_CACHE_KEY=$key" >> $env:GITHUB_ENV
+      # Validate warm-cache path against the same immutable March tester baseline.
+      - name: Restore SHA256-pinned date-range shard if cached
+        id: shardcache
+        uses: actions/cache@v4
+        with:
+          path: .cache/histdata-range-shard
+          key: ${{ env.XS1_RANGE_CACHE_KEY }}
+      - name: Restore verified native HistData ZIP from GitHub cache when shard unavailable
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        id: historycache
+        uses: actions/cache@v4
+        with:
+          path: .cache/histdata/native-state.zip
+          key: ${{ env.HISTDATA_SNAPSHOT_CACHE_KEY }}
+      - name: Restore signed HFM installer binary cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/hfm-installer
+          key: hfm-demo4-signed-installer-2026-12-v1
+      - name: Install/reuse signed HFM MetaTrader 5 (no credentials cached)
+        shell: pwsh
+        env:
+          HFM_INSTALLER_CACHE_DIR: ${{ github.workspace }}\.cache\hfm-installer
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore SHA256 verified full history (first run only)
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_CACHE_PATH: ${{ github.workspace }}\.cache\histdata\native-state.zip
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/histdata-native-state.ps1 -Mode restore
+      # Repeat benchmark: immutable HistData cache can now be reused by SHA256.
+      - name: Inventory full native archive before sharding
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./diagnostics/inventory-histdata-native.ps1
+      - name: Build date-range shard from checksum-verified full native state
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_SHA256: ${{ env.HISTDATA_SNAPSHOT_SHA256 }}
+        run: ./scripts/histdata-range-shard.ps1 -Mode build -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+      - name: Restore only requested date-range history when shard cached
+        if: steps.shardcache.outputs.cache-hit == 'true'
+        shell: pwsh
+        env:
+          HISTDATA_SNAPSHOT_SHA256: ${{ env.HISTDATA_SNAPSHOT_SHA256 }}
+        run: ./scripts/histdata-range-shard.ps1 -Mode restore -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+      - name: Require verified checkpoint when source is full snapshot
+        if: steps.shardcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          if($env:HISTDATA_LAST_MONTH -ne '202611'){throw 'Expected November 2026 HistData checkpoint'}
+      - name: Compile isolated order-free M1 M5 scanner
+        shell: pwsh
+        env:
+          TEST_EA: XAUUSD_HistData_DailySignalScanner
+        run: |
+          $root=$env:MT5_HOME
+          if(-not $root){throw 'MT5_HOME missing'}
+          $name=$env:TEST_EA
+          if($name -ne 'XAUUSD_HistData_DailySignalScanner'){throw 'Only order-free research scanner allowed'}
+          $src=Join-Path $env:GITHUB_WORKSPACE ("src/$name.mq5")
+          $dest=Join-Path $root ("MQL5/Experts/$name.mq5")
+          $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
+          $log=Join-Path $env:RUNNER_TEMP 'histdata050-compile.log'
+          New-Item -ItemType Directory -Path (Split-Path $dest -Parent) -Force | Out-Null
+          Copy-Item $src $dest -Force
+          Remove-Item $ex5,$log -Force -ErrorAction SilentlyContinue
+          $p=Start-Process -FilePath (Join-Path $root 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dest+'" /log:"'+$log+'"') -PassThru
+          if(-not $p.WaitForExit(180000)){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue;throw 'HistData EA compile timeout'}
+          if(-not (Test-Path $ex5) -or -not (Test-Path $log) -or (Get-Content $log -Raw) -notmatch '(?i)\b0 errors?\b'){throw 'HistData EA compile not verified'}
+          Write-Host 'HISTDATA_IDR18000_COMPILE_SUCCESS errors=0'
+
+      # Close MT5 normally after custom-symbol registration before starting separate tester process.
+      - name: Run no-order daily scanner on verified training ticks
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+          TEST_RUNNER: diagnostics/run-xs1-daily-scanner.ps1
+        run: |
+          if($env:TEST_RUNNER -ne 'diagnostics/run-xs1-daily-scanner.ps1'){throw 'Unexpected scanner runner'}
+          & (Join-Path $env:GITHUB_WORKSPACE $env:TEST_RUNNER) -FromDate $env:XS1_FROM_DATE -ToDate $env:XS1_TO_DATE
+      - name: Validate no orders and daily scanner coverage summary
+        shell: pwsh
+        env:
+          TEST_PERIOD: ${{ matrix.period }}
+        run: |
+          $path='output/xs1-daily-scan.json'
+          if(-not (Test-Path $path)){throw 'No day coverage result'}
+          $data=Get-Content $path -Raw|ConvertFrom-Json
+          $m=$data.summary
+          if($m.orders_sent -ne 0 -or $m.days_observed -lt 10){throw 'No valid zero-order scanner coverage'}
+          if($m.days_with_raw -gt $m.days_observed -or $m.days_with_quality -gt $m.days_with_raw -or $m.days_with_minlot_risk -gt $m.days_with_quality){throw 'Invalid coverage accounting'}
+          if(@($data.daily).Count -ne [long]$m.days_observed){throw 'Scanner day count mismatch'}
+          if([long]$m.raw_m1 -lt [long]$m.days_with_m1_signal -or [long]$m.raw_m5 -lt [long]$m.days_with_m5_signal){throw 'Daily raw count aggregation corrupted'}
+          if([long]$m.weekdays_with_ticks + [long]$m.weekend_dates_with_ticks -ne [long]$m.days_observed){throw 'Weekend/weekday accounting corrupted'}
+
+          $report='output/histdata-daily-scanner-metrics.json'
+          if(-not(Test-Path $report)){throw 'No MT5 tester report'}
+          $tm=(Get-Content $report -Raw|ConvertFrom-Json).metrics
+          if([long]$tm.ticks -le 0 -or [long]$tm.bars -le 0){throw 'No ticks/bars'}
+          if([int]$tm.total_trades -ne 0){throw 'Scanner unexpectedly traded'}
+          Write-Host "XS1_SCANNER_RESULT period=$env:TEST_PERIOD days=$($m.days_observed) weekday_days=$($m.weekdays_with_ticks) weekend_days=$($m.weekend_dates_with_ticks) raw_days=$($m.days_with_raw) quality_days=$($m.days_with_quality) risk_days=$($m.days_with_minlot_risk) raw_m1=$($m.raw_m1) raw_m5=$($m.raw_m5) safe_m1=$($m.risk_m1) safe_m5=$($m.risk_m5) ticks=$($tm.ticks) orders=0"
+      - name: Publish safe metrics and preflight only, not account journals or raw reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xs1-scanner-${{ matrix.period }}-${{ github.run_id }}
+          path: |
+            output/xs1-daily-scan.json
+            output/histdata-daily-scanner-metrics.json
+            output/histdata-daily-scanner-status.json
+          if-no-files-found: ignore
+          retention-days: 14
+  compare:
+    needs: [histdata-smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download scanner summaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for period in q42024 febapr2025; do
+            mkdir -p "$period"
+            gh run download "${{ github.run_id }}" --repo "${{ github.repository }}" -n "xs1-scanner-$period-${{ github.run_id }}" -D "$period"
+          done
+      - name: Check coverage on two contiguous training regimes
+        run: |
+          python3 - <<'PY'
+          import json
+          for period in ('q42024','febapr2025'):
+              with open(f'{period}/xs1-daily-scan.json',encoding='utf-8-sig') as f:
+                  x=json.load(f)
+              s=x['summary']
+              assert s['orders_sent']==0
+              assert s['days_observed']==len(x['daily'])
+              assert s['days_with_minlot_risk']<=s['days_with_quality']<=s['days_with_raw']<=s['days_observed']
+              assert s['weekdays_with_ticks']+s['weekend_dates_with_ticks']==s['days_observed']
+              assert s['raw_m1']>=s['days_with_m1_signal'] and s['raw_m5']>=s['days_with_m5_signal']
+              print('XS1_SCANNER_COVERAGE',json.dumps({'period':period,'summary':s},separators=(',',':')))
+          PY

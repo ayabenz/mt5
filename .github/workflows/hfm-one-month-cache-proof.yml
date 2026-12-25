@@ -1,0 +1,113 @@
+name: HFM one-month TKC cache cross-run restore proof
+
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/hfm-one-month-cache-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hfm-demo4-persistent-tick-cache
+  cancel-in-progress: false
+
+jobs:
+  capture-one-month:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Check PowerShell parser
+        shell: pwsh
+        run: |
+          foreach($f in @('diagnostics/hfm-one-month-cache-proof.ps1','diagnostics/run-hfm-one-day-tick-probe.ps1')){
+            $tokens=$null
+            $errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f),[ref]$tokens,[ref]$errors)|Out-Null
+            if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw "PowerShell parse error: $f"}
+          }
+      - name: Install signed HFM terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore cached rclone binary
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Verify rclone
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $exe)){throw 'rclone cache missing - fail instead of unexpected installation'}
+          (Split-Path $exe -Parent) >> $env:GITHUB_PATH
+          & $exe version
+          if($LASTEXITCODE -ne 0){throw 'rclone unavailable'}
+      - name: Probe XAUUSD 2026-09-15 (one day, at most three minutes)
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-hfm-one-day-tick-probe.ps1
+      - name: Backup only 202609.tkc if it fits 80 MiB
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./diagnostics/hfm-one-month-cache-proof.ps1 -Mode save -Month 202609
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hfm-single-day-capture-report
+          path: output/hfm-one-day-20260915.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  verify-independent-runner:
+    needs: capture-one-month
+    runs-on: windows-latest
+    timeout-minutes: 18
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - name: Install signed HFM terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore cached rclone binary
+        uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Verify cached rclone
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(-not (Test-Path $exe)){throw 'rclone cache missing'}
+          (Split-Path $exe -Parent) >> $env:GITHUB_PATH
+          & $exe version
+          if($LASTEXITCODE -ne 0){throw 'rclone failed'}
+      - name: Restore 202609.tkc and verify checksum before opening MT5
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./diagnostics/hfm-one-month-cache-proof.ps1 -Mode restore -Month 202609
+      - name: Reprobe same day using restored cache (three minutes max)
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-hfm-one-day-tick-probe.ps1
+      - name: Publish only JSON evidence, no bulk native ticks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hfm-independent-runner-restore-report
+          path: output/hfm-one-day-20260915.json
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,77 @@
+name: HistData November 2026 source refresh check (non-destructive)
+
+on:
+  push:
+    branches: [ea-ci]
+    paths: ['.github/workflows/histdata-202611-refresh-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ea-ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install HistData downloader and rclone
+        run: |
+          python -m pip install --disable-pip-version-check 'requests==2.32.3' 'beautifulsoup4==4.12.3'
+          sudo apt-get install -qq -y rclone
+      - name: Download fresh original November ZIP without replacing archived one
+        shell: bash
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$RCLONE_CONFIG_B64"
+          mkdir -p candidate reports
+          python scripts/download-histdata-ticks.py --month 202611 --output candidate
+          conf="$RUNNER_TEMP/rclone-refresh.conf"
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          chmod 600 "$conf"
+          export RCLONE_CONFIG="$conf"
+          trap 'rm -f "$conf"' EXIT
+          root='1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c'
+          existing='hfm-drive:HistData/XAUUSD/ticks/2026/202611'
+          rclone copyto "$existing/manifest.json" reports/archived-manifest.json --drive-root-folder-id "$root" --retries 2
+          python scripts/audit-histdata-month.py --zip candidate/HISTDATA_COM_ASCII_XAUUSD_T202611.zip --manifest candidate/download-result.json --month 202611 --output reports/fresh-source-audit.json || true
+          python3 - <<'PY'
+          import json,pathlib
+          old=json.loads(pathlib.Path('reports/archived-manifest.json').read_text())
+          fresh=json.loads(pathlib.Path('candidate/download-result.json').read_text())
+          aud=json.loads(pathlib.Path('reports/fresh-source-audit.json').read_text())
+          r={"month":"202611","archived_zip_sha256":old["sha256"],"fresh_zip_sha256":fresh["sha256"],
+             "source_changed":old["sha256"]!=fresh["sha256"],"fresh_tick_rows":aud["rows"],
+             "fresh_days_with_ticks":aud["days_with_ticks"],"fresh_first_timestamp":aud["first_timestamp"],
+             "fresh_last_timestamp":aud["last_timestamp"],"fresh_timestamp_regressions":aud["timestamp_regressions"],
+             "existing_native_state_untouched":True,
+             "would_require_separate_verified_rebuild_if_updated":old["sha256"]!=fresh["sha256"]}
+          pathlib.Path('reports/nov-2026-freshness-comparison.json').write_text(json.dumps(r,indent=2))
+          print("FRESH_SOURCE_COMPARISON",json.dumps(r))
+          PY
+          # Store the new candidate independently ONLY if bytes differ from original.
+          changed="$(python3 -c 'import json;print(int(json.load(open("reports/nov-2026-freshness-comparison.json"))["source_changed"]))')"
+          if [[ "$changed" == '1' ]]; then
+            sha="$(python3 -c 'import json;print(json.load(open("candidate/download-result.json"))["sha256"])')"
+            rclone copyto candidate/HISTDATA_COM_ASCII_XAUUSD_T202611.zip "hfm-drive:HistData/XAUUSD/freshness-candidates/202611/$sha.zip" --drive-root-folder-id "$root" --immutable --retries 2
+            echo 'November source changed: candidate archived separately; do not overwrite original or MT5 snapshot.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'November source SHA256 unchanged: currently archived data has not been refreshed by HistData.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          rclone copyto reports/nov-2026-freshness-comparison.json "hfm-drive:HistData/XAUUSD/validation-reports/nov-2026-source-freshness.json" --drive-root-folder-id "$root" --retries 2
+      - name: Publish safe comparison manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-november-2026-freshness
+          path: reports/nov-2026-freshness-comparison.json
+          if-no-files-found: ignore
+          retention-days: 30
