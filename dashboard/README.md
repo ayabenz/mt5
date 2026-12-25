@@ -4,9 +4,9 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: train**
+**Sedang berjalan: train — Fetch ONLY 2023-Apr 2025 training market shards**
 
-- Run terakhir: [#51828076208](https://github.com/ayabenz/mt5/actions/runs/51828076208) — `queued` / `belum selesai`.
+- Run terakhir: [#51828076208](https://github.com/ayabenz/mt5/actions/runs/51828076208) — `in\_progress` / `belum selesai`.
 - Waktu mulai run: `2026-12-25T18:18:42Z` (UTC).
 - Generasi saat ini: **2**, progress **12 / 12**; selesai pada generasi sebelumnya: **12**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
@@ -49,7 +49,7 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 
 ## Next — pekerjaan berikutnya
 
-**Audit expectancy dan robustness, lalu mulai generasi berikutnya pada tanggal UTC selanjutnya bila ada hipotesis baru yang diizinkan.**
+**Audit expectancy dan robustness, lalu segera mulai generasi berikutnya jika hipotesis baru yang valid tersedia; tidak ada batas satu kampanye per hari.**
 
 ## Errors — kegagalan dan pemulihan
 
