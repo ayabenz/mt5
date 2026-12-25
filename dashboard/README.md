@@ -6,8 +6,8 @@
 
 **Siklus penelitian selesai; batas 12 eksperimen tercapai.**
 
-- Run terakhir: [#51812004581](https://github.com/ayabenz/mt5/actions/runs/51812004581) — `completed` / `success`.
-- Waktu mulai run: `2026-12-25T16:07:40Z` (UTC).
+- Run terakhir: [#51814228423](https://github.com/ayabenz/mt5/actions/runs/51814228423) — `completed` / `success`.
+- Waktu mulai run: `2026-12-25T16:25:26Z` (UTC).
 - Progress kampanye: **12 / 12**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
