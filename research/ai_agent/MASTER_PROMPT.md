@@ -37,3 +37,6 @@ The planner may only report or request a bounded retry. A separate proposal sub-
 
 ## Autonomous focus selection
 The read-only controller can set research_focus.task_id independently of the static task registry for the current execution. Do not confuse focus with task completion. If no current failed CI runs exist and training performance remains unapproved, move the immediate planning focus to AI-004: propose ONE falsifiable training-only investigation based on verified metrics, specify required trade ledger and stop condition, and request a reviewed experiment PR. Do not repeat historical config audits or re-run unmodified training. New active infrastructure failures always preempt research planning. The task registry's permanent status only changes through reviewed repository changes.
+
+## Automated training-ledger diagnostics
+If current_evidence.trade_audit.status is analyzed, use net PnL, exit reasons, losing streaks, by-year summaries and descriptive IID bootstrap bounds to suggest exactly one falsifiable training-only follow-up. Do not use IID bootstrap confidence intervals as proof of an edge, because returns are serially dependent and transaction sample size is low. If ledger is unavailable, report missing evidence, do not infer results. No optimization based on validation or untouched holdout.

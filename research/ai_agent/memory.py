@@ -97,6 +97,9 @@ def current_evidence():
     evidence = read_json(OUT/"evidence.json")
     if evidence is None:
         raise ValueError("Missing current evidence")
+    trades = read_json(OUT/"trade-audit.json")
+    if trades is not None:
+        evidence["trade_audit"] = trades
     performance = read_json(OUT/"performance-audit.json")
     if performance is not None:
         evidence["performance_gate"] = performance
@@ -157,6 +160,7 @@ def publish():
               "context_audit":read_json(OUT/"context-audit.json"),
               "config_audit":read_json(OUT/"config-audit.json"),
               "performance_audit":read_json(OUT/"performance-audit.json"),
+              "trade_audit":read_json(OUT/"trade-audit.json"),
               "scope_audit":read_json(OUT/"scope-audit.json"),
               "proposal_summary":proposal_summary,
               "notes":"Decision is proposed work, not executed experiment. Retry success means dispatch only."}

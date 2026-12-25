@@ -56,3 +56,6 @@ The reviewed existing dukascopy-v3-training.yml in ea-ci already runs automatica
 
 ## Deterministic focus advancement (without self-authorizing edits)
 The latest controller prioritizes active CI failures (AI-003); otherwise, when baseline training metrics exist but none is approved, it moves the invocation's research focus to AI-004 (training-only evidence-led hypothesis). This is runtime focus, not an unreviewed status mutation in TASKS.json or a claim of task completion. Model remains limited to proposals and reviewed patch PRs. When no evidence is available, it stops and describes the missing artifact. Unit tests enforce priority and nonmutation.
+
+## Automatic training ledger examination
+The agent runs a fail-closed, read-only training ledger audit on the frozen four-arm Dukascopy V3 artifact: ledger reconciliation, net/mean trade PnL, longest losing streak, exit reasons, per-year aggregates, and fixed-seed descriptive IID bootstrap interval. Invalid/out-of-period data stops the audit, missing artifacts produce unavailable status; no trading approval or candidate selection is implied. Current model context and journal receive the bounded analysis for the next evidence-based hypothesis.
