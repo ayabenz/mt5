@@ -1,0 +1,55 @@
+name: AI strategy independent quality gates
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - 'research/strategy_lab/**'
+      - '.github/workflows/ai-strategy-quality-gates.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ai-strategy-quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  policy-and-causality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONPATH: research/strategy_lab:research/ai_agent:research/dukascopy
+    steps:
+      - name: Fetch exact source without git SHA-1 assumptions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > src.tar.gz
+          tar -xzf src.tar.gz --strip-components=1
+          rm src.tar.gz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install test-only dependencies
+        run: python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3'
+      - name: Compile code and run all independent synthetic tests
+        env:
+          QUOTUM_API_KEY: ''
+          RCLONE_CONFIG_B64: ''
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          python -m compileall -q research/strategy_lab
+          python -m unittest discover -s research/strategy_lab -p 'test_*.py' -v
+          python -m unittest discover -s research/dukascopy -p 'test_backtest_v3.py' -v
+      - name: Validate no unsafe auto-promotion
+        run: |
+          python - <<'PY'
+          from strategy_validation import training_gate
+          assert not training_gate({"trades":11,"profit_factor":2.0,
+                     "max_equity_drawdown_estimate":.05,"net_closed_pnl_idr":100,
+                     "halted_by_total_dd":False})
+          assert not training_gate({"trades":500,"profit_factor":1.4,
+                     "max_equity_drawdown_estimate":.05,"net_closed_pnl_idr":100,
+                     "halted_by_total_dd":False})
+          print("FROZEN_PROMOTION_GATES_HOLD")
+          PY
