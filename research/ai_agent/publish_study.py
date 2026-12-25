@@ -49,17 +49,17 @@ def publish():
     source=doc["source_run_id"]
     latest=api("GET",REPO+"/actions/workflows/dukascopy-v3-training.yml/runs?branch=ea-ci&status=completed&per_page=5")
     success=[x for x in latest.get("workflow_runs",[]) if x.get("conclusion")=="success"]
-    if not success or latest["workflow_runs"][0]["id"]!=source:
+    if not success or max(x["id"] for x in success)!=source:
         raise ValueError("Training run changed since study selection")
     file="research/agent_studies/study_"+doc["study_id"]+".json"
     head=api("GET",REPO+"/git/ref/heads/ea-ci")["object"]["sha"]
-    tree=api("GET",REPO+"/git/trees/"+head+"?recursive=1")
+    base_tree=api("GET",REPO+"/git/commits/"+head)["tree"]["sha"]
+    tree=api("GET",REPO+"/git/trees/"+base_tree+"?recursive=1")
     if any(x.get("path")==file for x in tree.get("tree",[])):
         print("Study already committed; no duplicate")
         return
     if tree.get("truncated"):
         raise ValueError("Repository tree truncated")
-    base_tree=api("GET",REPO+"/git/commits/"+head)["tree"]["sha"]
     normalized=json.dumps(doc,sort_keys=True,allow_nan=False,indent=2)+"\n"
     newtree=api("POST",REPO+"/git/trees",{
         "base_tree":base_tree,
