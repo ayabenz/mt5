@@ -210,6 +210,20 @@ def render(experiments,runs,jobs,generation=1,previous_count=0):
             head.extend([
                 f"- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **{number(sr.get('profit_factor'))}**, net **Rp{money(sr.get('net_closed_pnl_idr'))}**.",
             ])
+        shadow=recent.get("low_risk_diagnostic")
+        if isinstance(shadow,dict) and shadow.get("shadow_only") is True:
+            sr=shadow.get("result",{})
+            sd=shadow.get("diagnosis",{})
+            head.extend([
+                "",
+                "### Full-period shadow diagnostics — NOT for EA promotion",
+                "",
+                "- Risk: **0.1%/transaksi** dengan lot pecahan sintetis; ambang DD dicatat, bukan penghenti trading.",
+                f"- Full-training trades: **{sr.get('trades','n/a')}**; PF: **{number(sr.get('profit_factor'))}**; average realized R: **{number(sd.get('realized_r',{}).get('mean'))}**.",
+                f"- Observed max drawdown: **{pct(sr.get('max_equity_drawdown_estimate'))}**; final open position: **{safe_text(sr.get('open_position_at_end','n/a'))}**.",
+                "- Hasil shadow bukan estimasi eksekusi broker dan **tidak dipakai** untuk meloloskan kandidat ke validation.",
+            ])
+
     head.extend(["","## Performance — kualitas riset",""])
     if best:
         r=best["candidate_result"]
