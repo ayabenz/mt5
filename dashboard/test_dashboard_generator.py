@@ -23,7 +23,7 @@ class DashboardTests(unittest.TestCase):
     def test_complete_budget_blocks_next(self):
         items=[record(i+1) for i in range(12)]
         state=summarize(items,runs(),[])
-        self.assertIn("12/12",state["next"])
+        self.assertIn("Audit expectancy",state["next"])
         self.assertFalse(state["strategy_approved"])
     def test_active_job_reflected(self):
         state=summarize([],runs("in_progress",None),
