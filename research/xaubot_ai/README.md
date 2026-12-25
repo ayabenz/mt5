@@ -31,9 +31,18 @@ python research/xaubot_ai/ticks_to_m5.py \
   --report /path/to/m5_aggregation_provenance.json
 ```
 
-Important: real XAUUSD weekend closures and session pauses create legitimate missing five-minute slots. **The current ML training adapter intentionally fails on any such gaps rather than pretending the history is contiguous.** A later market-hours-aware gap manifest and multi-month walk-forward export are needed before historical classification or P/L comparisons can run. The converter cannot certify tick-history completeness on its own.
+Important: real XAUUSD weekend closures and session pauses create legitimate missing five-minute slots. The current ML adapter **retains gaps, resets indicators at each gap, and excludes forward classification labels that cross sessions**. It never invents OHLC bars; the converter alone cannot prove full tick completeness. For robust generalization, multi-month training and rolling walk-forward remain necessary.
 
 The CSV path **is not committed** and is not downloaded by the default workflow. Real input produces classification accuracy only; to compare net profit against Strategy 1, the next phase requires an order-free historical tick-level execution simulator with bid/ask, brokerage charges, news history, min lot, fixed 18,000 IDR/USD risk bound, 1% risk/order, 3% daily DD, 10% max DD, one-position limit and matching tester period. Training = Jan 2023–Apr 2025, validation = May 2025–Jan 2026, untouched holdout = Feb–Nov 2026. Never tune on holdout.
+
+## Causal SMC structure research (phase 2)
+- New `walk_forward.py` is **signal-quality analysis only**, not the upstream XAUBot trading strategy.
+- Uses last 12 **previous completed M5** highs/lows to compute breakout-of-structure flags, range-position and normalized candle body.
+- No future pivots, no zigzag / hindsight swing confirmation. Gap boundaries reset the 12-candle window, and no target label crosses a closure.
+- Uses the same valid samples for baseline 12-feature XAUBot classifier and the 16-feature causal SMC ablation. Three fixed expanding chronological training/test splits at 40%/60%/80% are **within February 2025 training**, separated by a five-M5-bar purge.
+- Accuracy and Brier are reported for each fold plus the naive majority baseline. **These are not profit factors**, and adjacent horizon labels overlap.
+- HMM hidden regimes are **not** yet connected. An HMM must use past-only *filtered* states, not offline smoothed regimes that see future candles. Its implementation and tests are a separate gate.
+- The February 2025 artifact is not a multi-month independent out-of-sample test. Do not optimize thresholds or promote an EA based on it.
 
 ## Caveats
 - XAUBot's published PF 2.64 is **not independently reproduced** on our feed.
