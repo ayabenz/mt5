@@ -35,7 +35,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APPROVED_SOURCE_SHA: 'f4bd6469c6311fba41eb5a832837e1cbdfe897be2a91db160b0649b1a7fc81d1'
+  APPROVED_SOURCE_SHA: '3e2f01d2b57264291f2726753accc873fb9ffa35a64adf5dab4bd66ee1ee7458'
 
 jobs:
   strategy-watchdog:
@@ -73,7 +73,7 @@ jobs:
           set -euo pipefail
           python -m unittest discover -s research/strategy_lab -p 'test_research_manager.py' -v
           python -m unittest discover -s research/strategy_lab -p 'test_resume_research.py' -v
-      - name: Resume next audited generation, at most one new campaign per UTC day
+      - name: Resume next audited generation without daily campaign throttle
         env:
           GH_TOKEN: ${{ github.token }}
           PYTHONPATH: research/strategy_lab
