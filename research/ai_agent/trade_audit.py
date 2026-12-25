@@ -36,6 +36,12 @@ def summarize_trades(trades, seed=20261225):
     n=len(pnl)
     if not n:
         return {"trades":0,"status":"no_trades","strategy_approved":False}
+    winners=[x for x in pnl if x>0]
+    losers=[x for x in pnl if x<0]
+    average_win=sum(winners)/len(winners) if winners else None
+    average_loss=sum(losers)/len(losers) if losers else None
+    break_even=(abs(average_loss)/(average_win+abs(average_loss))
+                if average_win is not None and average_loss is not None else None)
     rng=random.Random(seed)
     # Descriptive IID bootstrap only: serial dependence may make this overconfident.
     sims=sorted(sum(rng.choices(pnl,k=n))/n for _ in range(1000))
@@ -43,6 +49,10 @@ def summarize_trades(trades, seed=20261225):
             "net_pnl_idr":round(sum(pnl),2),
             "mean_pnl_idr":round(sum(pnl)/n,2),
             "win_fraction":sum(x>0 for x in pnl)/n,
+            "mean_winning_trade_idr":round(average_win,2) if average_win is not None else None,
+            "mean_losing_trade_idr":round(average_loss,2) if average_loss is not None else None,
+            "break_even_win_fraction_at_observed_payoffs":round(break_even,6) if break_even is not None else None,
+            "win_fraction_minus_break_even":round(sum(x>0 for x in pnl)/n-break_even,6) if break_even is not None else None,
             "longest_consecutive_loss":longest,
             "exit_reasons":dict(sorted(reasons.items())),
             "by_year":dict(sorted(years.items())),
