@@ -152,7 +152,13 @@ def propose_with_ai(history,key,allowed=None):
       "When allowed, prefer candidate entry expression_v1 with schema like: "
       +json.dumps(program_schema,sort_keys=True)+". "
       "Available kinds: ema,sma,rsi,roc,zscore,bollinger_upper,bollinger_lower,"
-      "donchian_high,donchian_low,volume_sma,volume_ratio,atr. "
+      "donchian_high,donchian_low,volume_sma,volume_ratio,atr,formula. "
+      "For kind formula add a formula AST field. Formula atoms: {ref:close}, "
+      "{ref:previous_ind_id_of_same_timeframe}, {value:number}. "
+      "Formula ops add/sub/mul/div with left,right; lag with arg,bars(1..60); "
+      "rolling_mean/rolling_std/rolling_min/rolling_max with arg,window(2..240). "
+      "Use formula to INVENT original causal technical indicators while "
+      "reusing mathematically defensible concepts from public research. "
       "Timeframes M5,M15,H1. Fields id,kind,frame,period(2..240),source "
       "(open,high,low,close,volume). Indicator IDs must be unique. "
       "Rule structure: {op:gt/lt/gte/lte/cross_up/cross_down,"
@@ -175,7 +181,7 @@ def propose_with_ai(history,key,allowed=None):
              "goal":"falsifiable, structurally novel hypothesis; no profit guarantee"}
     # Evidence budget is independent from model token capacity; no 8-run cutoff.
     user_content=json.dumps(context,allow_nan=False)
-    if len(user_content)>480000:
+    if len(user_content)>2500000:
         context["prior"]=prior[-120:]
         context["evidence_truncated"]=True
         user_content=json.dumps(context,allow_nan=False)

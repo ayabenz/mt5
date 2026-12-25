@@ -1,5 +1,5 @@
 import unittest
-from open_strategy import validate_program,compile_program
+from open_strategy import validate_program,compile_program,calculate_formula
 GOOD={"entry":"expression_v1",
  "indicators":[
   {"id":"fast","kind":"ema","frame":"M5","period":12,"source":"close"},
@@ -22,6 +22,22 @@ class OpenStrategies(unittest.TestCase):
   with self.assertRaises(ValueError):validate_program(c)
   c=copy.deepcopy(GOOD);c["indicators"][0]["period"]=5000
   with self.assertRaises(ValueError):validate_program(c)
+ def test_original_composite_indicator_allowed(self):
+  import copy
+  p=copy.deepcopy(GOOD)
+  p["indicators"].append({"id":"invented","kind":"formula","frame":"M5","period":20,
+    "source":"close","formula":{"op":"div",
+        "left":{"op":"sub","left":{"ref":"close"},"right":{"ref":"fast"}},
+        "right":{"op":"rolling_std","arg":{"ref":"close"},"window":30}}})
+  self.assertEqual(validate_program(p)["indicators"][-1]["kind"],"formula")
+ def test_formula_rejects_future_and_arbitrary_code(self):
+  import copy
+  p=copy.deepcopy(GOOD)
+  p["indicators"].append({"id":"unsafe","kind":"formula","frame":"M5","period":14,
+    "source":"close","formula":{"op":"lag","arg":{"ref":"close"},"bars":-1}})
+  with self.assertRaises(ValueError):validate_program(p)
+  p["indicators"][-1]["formula"]={"op":"python","expr":"exec('bad')"}
+  with self.assertRaises(ValueError):validate_program(p)
  def test_rejects_unbounded_exit(self):
   import copy
   c=copy.deepcopy(GOOD);c["exit"]["sl_atr"]=12.0
