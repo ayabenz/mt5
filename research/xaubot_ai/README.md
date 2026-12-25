@@ -41,8 +41,18 @@ The CSV path **is not committed** and is not downloaded by the default workflow.
 - No future pivots, no zigzag / hindsight swing confirmation. Gap boundaries reset the 12-candle window, and no target label crosses a closure.
 - Uses the same valid samples for baseline 12-feature XAUBot classifier and the 16-feature causal SMC ablation. Three fixed expanding chronological training/test splits at 40%/60%/80% are **within February 2025 training**, separated by a five-M5-bar purge.
 - Accuracy and Brier are reported for each fold plus the naive majority baseline. **These are not profit factors**, and adjacent horizon labels overlap.
-- HMM hidden regimes are **not** yet connected. An HMM must use past-only *filtered* states, not offline smoothed regimes that see future candles. Its implementation and tests are a separate gate.
+- HMM research is now isolated in a separate past-only filtered-state ablation; neither HMM nor SMC has been promoted to trading.
 - The February 2025 artifact is not a multi-month independent out-of-sample test. Do not optimize thresholds or promote an EA based on it.
+
+## Two-state filtered HMM market-regime ablation (phase 3)
+
+- `hmm_walk_forward.py` models two latent regimes from closed M5 log-return and candle-range emissions. These regime states are **unlabeled**, not proven to mean 'trending', 'sideways', or 'profitable'.
+- HMM model parameters and `StandardScaler` are fitted **only on a training prefix**, independently for each expanding chronological fold; five-bar embargo before each test window.
+- Current and future test candles never participate in HMM training. The state probability feature is calculated by **forward recursion** of the Gaussian HMM (`P(state_t | observations <= t)`), never full-series `predict_proba`/backward smoothing.
+- The state filter resets after gaps and missing candles. Only fully closed M5 candles and next-five-bar labels within the same continuous market segment are used.
+- Two XGBoost variants are fit/evaluated on exactly the same valid test samples: original 12-feature XAUBot and XAUBot + two HMM state probabilities; compare both against a training-majority baseline.
+- The HMM technique follows the broad feature family of XAUBot's regime detector, **not** its unverified trading rule, ensemble policy or real order execution implementation. No market regime is auto-traded.
+- Results from a single February 2025 month must not be used to tune hidden states or pick a profitable model. Future work requires **contiguous multi-month training**, genuine out-of-sample validation, and bid/ask tick execution with historical USD news safeguards.
 
 ## Caveats
 - XAUBot's published PF 2.64 is **not independently reproduced** on our feed.
