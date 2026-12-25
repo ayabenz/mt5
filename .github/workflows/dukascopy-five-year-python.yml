@@ -1,4 +1,4 @@
-name: Dukascopy XAUUSD Jan2021-Dec2026 M1 full archive and Python research
+name: Dukascopy repair 2026 only and reuse 2021-2025 archive for Python backtest
 on:
   workflow_dispatch:
   push:
@@ -22,11 +22,6 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - {year: '2021', start: '2021-01-01', end: '2022-01-01'}
-          - {year: '2022', start: '2022-01-01', end: '2023-01-01'}
-          - {year: '2023', start: '2023-01-01', end: '2024-01-01'}
-          - {year: '2024', start: '2024-01-01', end: '2025-01-01'}
-          - {year: '2025', start: '2025-01-01', end: '2026-01-01'}
           - {year: '2026', start: '2026-01-01', end: '2026-12-25'}
     steps:
       - name: Fetch SHA256 repository via GitHub REST tarball
