@@ -43,7 +43,13 @@
     {
       "id": "AI-004",
       "status": "pending",
-      "title": "Bounded autonomous training experiments and baseline comparison"
+      "title": "Bounded autonomous training experiments and baseline comparison",
+      "acceptance": [
+        "Compare training candidates with immutable baseline and numeric gate without trading approval",
+        "No validation/holdout optimization",
+        "Bound new experiments and archive evidence"
+      ],
+      "evidence": "Performance gate added as training-only diagnostic; live approval remains false. Awaiting CI validation."
     },
     {
       "id": "AI-005",

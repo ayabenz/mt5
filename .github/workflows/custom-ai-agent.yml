@@ -25,6 +25,7 @@ jobs:
       model_step: ${{ steps.model.outcome }}
       policy_step: ${{ steps.policy.outcome }}
       evidence_step: ${{ steps.evidence.outcome }}
+      performance_step: ${{ steps.performance.outcome }}
       memory_step: ${{ steps.memory.outcome }}
     if: github.ref == 'refs/heads/ea-ci'
     runs-on: ubuntu-latest
@@ -51,6 +52,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python research/ai_agent/evidence.py
+      - name: Assess bounded training metrics against baseline
+        id: performance
+        run: python research/ai_agent/performance_gate.py
       - name: Verify activation and secret presence
         id: config
         env:
@@ -78,6 +82,7 @@ jobs:
             agent-output/context-audit.json
             agent-output/config-audit.json
             agent-output/scope-audit.json
+            agent-output/performance-audit.json
           if-no-files-found: ignore
           retention-days: 14
   retry:
@@ -158,6 +163,7 @@ jobs:
           MODEL_STEP: ${{ needs.planner.outputs.model_step }}
           POLICY_STEP: ${{ needs.planner.outputs.policy_step }}
           EVIDENCE_STEP: ${{ needs.planner.outputs.evidence_step }}
+          PERFORMANCE_STEP: ${{ needs.planner.outputs.performance_step }}
           MEMORY_STEP: ${{ needs.planner.outputs.memory_step }}
           RETRY_STEP: ${{ needs.retry.outputs.retry_step }}
         run: python research/ai_agent/memory.py publish

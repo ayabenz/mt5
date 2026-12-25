@@ -95,6 +95,9 @@ def current_evidence():
     evidence = read_json(OUT/"evidence.json")
     if evidence is None:
         raise ValueError("Missing current evidence")
+    performance = read_json(OUT/"performance-audit.json")
+    if performance is not None:
+        evidence["performance_gate"] = performance
     audit = read_json(OUT/"config-audit.json")
     if audit is not None:
         evidence["current_configuration"] = {k:audit[k] for k in ("activation","api_key_present","ready")}
@@ -132,12 +135,14 @@ def publish():
                           "config_step":os.environ.get("CONFIG_STEP",""),
                           "policy_step":os.environ["POLICY_STEP"],
                           "evidence_step":os.environ["EVIDENCE_STEP"],
+                          "performance_step":os.environ.get("PERFORMANCE_STEP",""),
                           "memory_step":os.environ["MEMORY_STEP"],
                           "retry_step":os.environ["RETRY_STEP"]},
               "evidence":read_json(OUT/"evidence.json"),
               "decision":read_json(OUT/"decision.json"),
               "context_audit":read_json(OUT/"context-audit.json"),
               "config_audit":read_json(OUT/"config-audit.json"),
+              "performance_audit":read_json(OUT/"performance-audit.json"),
               "scope_audit":read_json(OUT/"scope-audit.json"),
               "proposal_summary":proposal_summary,
               "notes":"Decision is proposed work, not executed experiment. Retry success means dispatch only."}
