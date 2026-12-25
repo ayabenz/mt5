@@ -19,8 +19,14 @@ def gh(method,path,data=None):
     return json.loads(raw) if raw else {}
 
 def current_file(path):
-    raw=gh("GET",REPO+"/contents/"+path+"?ref=main")
-    if raw.get("type")!="file" or not raw.get("sha"):
+    proc=subprocess.run(["gh","api","--method","GET",REPO+"/contents/"+path+"?ref=main"],
+                        capture_output=True,text=True,timeout=45)
+    if proc.returncode:
+        if "HTTP 404" in proc.stderr or "Not Found" in proc.stderr:
+            return None,None
+        raise RuntimeError("Cannot read dashboard destination: API unavailable")
+    raw=json.loads(proc.stdout)
+    if raw.get("type")!="file" or not raw.get("sha") or raw.get("encoding")!="base64":
         raise ValueError("Unexpected tracked dashboard file")
     return raw["sha"],base64.b64decode(raw["content"])
 
@@ -31,11 +37,13 @@ def publish():
         if desired==original:
             print("DASHBOARD_UNCHANGED",path)
             continue
-        gh("PUT",REPO+"/contents/"+path,{
+        payload={
             "branch":"main",
-            "sha":sha,
             "message":"docs(dashboard): refresh "+path.rsplit("/",1)[-1]+" from GitHub evidence",
-            "content":base64.b64encode(desired).decode()})
+            "content":base64.b64encode(desired).decode()}
+        if sha is not None:
+            payload["sha"]=sha
+        gh("PUT",REPO+"/contents/"+path,payload)
         print("DASHBOARD_UPDATED",path)
 
 if __name__=="__main__":
