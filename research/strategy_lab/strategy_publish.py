@@ -108,6 +108,13 @@ def main():
         "message":"research(ai): generation %d experiment %d (%s)"%(generation,record["experiment_sequence"],record["candidate_id"])})
     api("PATCH",REPO+"/git/refs/heads/ea-ci",{"sha":commit["sha"],"force":False})
     print("Generation experiment and audit committed:",commit["sha"])
+    # Candidate training qualification is advisory; validation never optimizes on OOS.
+    from strategy_validation import training_gate
+    if training_gate(report["candidate_result"]):
+        api("POST",REPO+"/actions/workflows/ai-strategy-validation.yml/dispatches",
+            {"ref":"ea-ci","inputs":{"generation":str(generation),
+                                  "candidate_id":record["candidate_id"]}})
+        print("FROZEN_CHRONOLOGICAL_VALIDATION_DISPATCHED",record["candidate_id"])
     if record["experiment_sequence"]<MAX_EXPERIMENTS:
         api("POST",REPO+"/actions/workflows/ai-strategy-lab.yml/dispatches",
             {"ref":"ea-ci","inputs":{"continue_research":"true"}})

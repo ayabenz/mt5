@@ -1,0 +1,175 @@
+name: AI strategy frozen candidate validation (never holdout)
+on:
+  workflow_dispatch:
+    inputs:
+      generation:
+        description: Verified generation number
+        required: true
+        type: string
+      candidate_id:
+        description: Exact SHA-derived candidate identity (20 hex)
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: frozen-strategy-validation
+  cancel-in-progress: false
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: research/strategy_lab:research/dukascopy
+    steps:
+      - name: Fetch immutable source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > src.tar.gz
+          tar -xzf src.tar.gz --strip-components=1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install policy dependencies and run tests
+        run: |
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3'
+          python -m unittest discover -s research/strategy_lab -p 'test_strategy_validation.py' -v
+      - name: Read frozen training winner and independently verify gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_ID: ${{ inputs.candidate_id }}
+          CANDIDATE_GENERATION: ${{ inputs.generation }}
+        run: |
+          python - <<'PY'
+          import base64,json,os,re,subprocess
+          from pathlib import Path
+          from strategy_validation import verify_frozen
+          candidate_id=os.environ["CANDIDATE_ID"]
+          generation=int(os.environ["CANDIDATE_GENERATION"])
+          if not re.fullmatch("[0-9a-f]{20}",candidate_id) or not 2<=generation<=999:
+              raise ValueError("Unrecognized candidate identity")
+          path="research/strategy_campaigns/generation_%03d/experiment_%s.json"%(generation,candidate_id)
+          raw=json.loads(subprocess.check_output(["gh","api",
+              "repos/ayabenz/mt5/contents/"+path+"?ref=ea-ci"],timeout=40))
+          evidence=json.loads(base64.b64decode(raw["content"]))
+          verify_frozen(evidence)
+          if evidence.get("generation")!=generation:
+              raise ValueError("Generation identity mismatch")
+          Path("frozen").mkdir(exist_ok=True)
+          Path("frozen/selected-candidate.json").write_text(json.dumps(evidence,sort_keys=True))
+          print("FROZEN_TRAINING_GATE_VERIFIED",candidate_id)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frozen-selected-training-candidate
+          path: frozen/selected-candidate.json
+          retention-days: 30
+  validation:
+    needs: freeze
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: hfm-demo-testing
+    permissions:
+      contents: read
+    env:
+      PYTHONPATH: research/strategy_lab:research/dukascopy
+    steps:
+      - name: Fetch reviewed validation code, no model secrets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > src.tar.gz
+          tar -xzf src.tar.gz --strip-components=1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: frozen-selected-training-candidate
+          path: frozen
+      - name: Install research dependencies
+        run: |
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3' 'pyarrow>=17,<24'
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+      - name: Fetch 2025-2026 shards and verify original SHA-256 manifests
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_B64:-}"
+          umask 077
+          conf="$RUNNER_TEMP/validation-rclone.conf"
+          trap 'rm -f "$conf"; unset RCLONE_CONFIG_B64' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          mkdir -p input
+          for year in 2025 2026; do
+            for ext in parquet manifest.json; do
+              rclone --config "$conf" copyto "hfm-drive:XAUUSD/M1/$year.$ext" "input/$year.$ext" \
+                --drive-root-folder-id '13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M' --retries 3 --log-level ERROR
+            done
+          done
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          for y in (2025,2026):
+              f=Path(f"input/{y}.parquet")
+              m=json.loads(Path(f"input/{y}.manifest.json").read_text())
+              assert m["symbol"]=="XAUUSD" and m["source_has_bid_ask_volume"] is True
+              assert hashlib.sha256(f.read_bytes()).hexdigest()==m["parquet_sha256"]
+          PY
+      - name: Validation-only execution; no holdout signals or parameter changes
+        env:
+          GH_TOKEN: ''
+          AI_API_KEY: ''
+        run: |
+          python research/strategy_lab/strategy_validation.py \
+            --frozen-candidate frozen/selected-candidate.json \
+            --output validation/report.json input/2025.parquet input/2026.parquet
+      - uses: actions/upload-artifact@v4
+        with:
+          name: untouched-parameter-validation-result
+          path: validation/report.json
+          retention-days: 30
+      - name: Secure cleanup of raw data files
+        if: always()
+        run: rm -rf input
+  publish:
+    needs: [freeze,validation]
+    if: needs.validation.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    env:
+      PYTHONPATH: research/strategy_lab:research/dukascopy
+    steps:
+      - name: Fetch trusted read-only source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > src.tar.gz
+          tar -xzf src.tar.gz --strip-components=1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install policy dependencies
+        run: python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3'
+      - uses: actions/download-artifact@v4
+        with:
+          name: frozen-selected-training-candidate
+          path: frozen
+      - uses: actions/download-artifact@v4
+        with:
+          name: untouched-parameter-validation-result
+          path: validation
+      - name: Publish immutable validation research only, never modify EA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AI_API_KEY: ''
+          RCLONE_CONFIG_B64: ''
+        run: python research/strategy_lab/publish_validation.py
