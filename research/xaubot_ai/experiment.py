@@ -82,10 +82,21 @@ def evaluate(df):
     model=XGBClassifier(n_estimators=35,max_depth=2,learning_rate=0.05,random_state=41,
         objective="binary:logistic",eval_metric="logloss",n_jobs=2,tree_method="hist")
     model.fit(X[tr],y[tr]);prob=model.predict_proba(X[te])[:,1]
+    # Majority baseline is chosen from TRAINING labels only, never the test set.
+    majority=int(np.mean(y[tr])>=0.5)
+    model_accuracy=float(np.mean((prob>=0.5)==y[te]))
+    naive_accuracy=float(np.mean(y[te]==majority))
+    brier=float(np.mean((prob-y[te])**2))
     return {"rows":n,"market_segments":int(ids[-1]+1),
         "gaps_observed":int(ids[-1]),"labels_crossing_gaps":0,
         "train_rows":len(tr),"test_rows":len(te),"purge_bars":gap,"forecast_horizon":horizon,
-        "classification_accuracy":round(float(((prob>=0.5)==y[te]).mean()),6),
+        "classification_accuracy":round(model_accuracy,6),
+        "training_positive_rate":round(float(np.mean(y[tr])),6),
+        "test_positive_rate":round(float(np.mean(y[te])),6),
+        "majority_training_class":majority,
+        "majority_baseline_accuracy":round(naive_accuracy,6),
+        "accuracy_vs_majority":round(model_accuracy-naive_accuracy,6),
+        "brier_score":round(brier,6),
         "trades_executed":0,"profit_factor":None,"net_profit_idr":None,
         "news_tested":False,"real_tick_execution_tested":False,"upstream_sha":SHA}
 def main():
