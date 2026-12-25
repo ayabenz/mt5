@@ -137,16 +137,32 @@ def compact_shadow(shadow):
         "avg_realized_r":shadow.get("diagnosis",{}).get("realized_r",{}).get("mean"),
         "observation":shadow.get("diagnosis",{}).get("primary_observation")}
 
+def build_hypothesis_evidence(history):
+    """Keep entire available campaign context, without leaking raw trade ledgers."""
+    return [{"candidate":x["candidate"],"pf":x["profit_factor"],
+             "trades":x["trades"],"dd":x["max_drawdown"],
+             "net_pnl":x.get("net_pnl"),
+             "trade_diagnosis":compact_diagnosis(x.get("diagnosis"),x.get("trades")),
+             "shadow_diagnostic":compact_shadow(x.get("shadow"))}
+             for x in history]
+
+def build_research_context(prior,allowed,replay_context,sources):
+    """Separate current campaign observations from long-term replay evidence."""
+    if not isinstance(replay_context,dict) or replay_context.get("shadow_not_for_promotion") is not True:
+        raise ValueError("Audited diagnostic memory missing or unsafe")
+    return {"prior":prior,
+            "completed_replay_memory":replay_context,
+            "allowed_entries":list(allowed or ()),
+            "candidate_count_in_context":len(prior),
+            "public_research_references":sources,
+            "training":"2023-01 through 2025-04 (never OOS/holdout)",
+            "goal":"falsifiable, structurally novel hypothesis; no profit guarantee"}
+
 def propose_with_ai(history,key,allowed=None,replay_context=None):
     import time
     endpoint,model,_=settings()
     from api_resilience import MAX_ATTEMPTS
-    prior=[{"candidate":x["candidate"],"pf":x["profit_factor"],
-            "trades":x["trades"],"dd":x["max_drawdown"],
-            "net_pnl":x.get("net_pnl"),
-            "trade_diagnosis":compact_diagnosis(x.get("diagnosis"),x.get("trades")),
-            "shadow_diagnostic":compact_shadow(x.get("shadow"))}
-            for x in history]
+    prior=build_hypothesis_evidence(history)
     # The provider's advertised context window is NOT verified here. Stream
     # meaningful bounded research evidence rather than imposing an old 8-item
     # history. Context may grow as the external model supports it.
@@ -205,13 +221,7 @@ def propose_with_ai(history,key,allowed=None,replay_context=None):
       "Never call any public repository strategy 'proven profitable' "
       "without controlled independent evidence. "
       "If expression_v1 is not allowed choose one of the supplied legacy entries.")
-    context={"prior":prior,
-             "completed_replay_memory":replay_context,
-             "allowed_entries":list(allowed or ()),
-             "candidate_count_in_context":len(prior),
-             "public_research_references":sources,
-             "training":"2023-01 through 2025-04 (never OOS/holdout)",
-             "goal":"falsifiable, structurally novel hypothesis; no profit guarantee"}
+    context=build_research_context(prior,allowed,replay_context,sources)
     # Evidence budget is independent from model token capacity; no 8-run cutoff.
     user_content=json.dumps(context,allow_nan=False)
     if len(user_content)>2500000:
