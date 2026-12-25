@@ -1,0 +1,121 @@
+{
+  "holdout_evaluated": false,
+  "hypothesis": "Independent training-year consistency",
+  "interpretation": "Descriptive training-only, not a new strategy, no parameter tuning or MT5 tick parity.",
+  "result_sha256": "81f12ba92ff30c1d20b2e5ca494b58d30489c5bf9b166dd9e21b66cb819c7988",
+  "results": {
+    "baseline": {
+      "2023": {
+        "halted_by_total_dd": true,
+        "max_equity_drawdown_estimate": 0.10333750999842864,
+        "mean_realized_r_multiple": -0.289159,
+        "net_closed_pnl_idr": -620025.06,
+        "profit_factor": 0.6035557729459802,
+        "trades": 53
+      },
+      "2024": {
+        "halted_by_total_dd": true,
+        "max_equity_drawdown_estimate": 0.10295501360959652,
+        "mean_realized_r_multiple": -0.348943,
+        "net_closed_pnl_idr": -617730.08,
+        "profit_factor": 0.4644510422235999,
+        "trades": 36
+      },
+      "2025": {
+        "halted_by_total_dd": true,
+        "max_equity_drawdown_estimate": 0.10109022902314925,
+        "mean_realized_r_multiple": -0.450644,
+        "net_closed_pnl_idr": -552558.83,
+        "profit_factor": 0.406671759118017,
+        "trades": 26
+      }
+    },
+    "body_strength_ge_0p50": {
+      "2023": {
+        "halted_by_total_dd": true,
+        "max_equity_drawdown_estimate": 0.10205614370969626,
+        "mean_realized_r_multiple": -0.31096,
+        "net_closed_pnl_idr": -583808.64,
+        "profit_factor": 0.536107925222149,
+        "trades": 41
+      },
+      "2024": {
+        "halted_by_total_dd": true,
+        "max_equity_drawdown_estimate": 0.10323206898115916,
+        "mean_realized_r_multiple": -0.437708,
+        "net_closed_pnl_idr": -619392.41,
+        "profit_factor": 0.36148883623632694,
+        "trades": 29
+      },
+      "2025": {
+        "halted_by_total_dd": true,
+        "max_equity_drawdown_estimate": 0.10443682130723174,
+        "mean_realized_r_multiple": -0.263846,
+        "net_closed_pnl_idr": -572839.36,
+        "profit_factor": 0.5862257152736441,
+        "trades": 42
+      }
+    },
+    "both_filters": {
+      "2023": {
+        "halted_by_total_dd": true,
+        "max_equity_drawdown_estimate": 0.10343291220107048,
+        "mean_realized_r_multiple": -0.545421,
+        "net_closed_pnl_idr": -570057.86,
+        "profit_factor": 0.3275176194330804,
+        "trades": 26
+      },
+      "2024": {
+        "halted_by_total_dd": true,
+        "max_equity_drawdown_estimate": 0.10028370465875043,
+        "mean_realized_r_multiple": -0.180082,
+        "net_closed_pnl_idr": -585274.17,
+        "profit_factor": 0.6580639902823963,
+        "trades": 62
+      },
+      "2025": {
+        "halted_by_total_dd": false,
+        "max_equity_drawdown_estimate": 0.03628310200724006,
+        "mean_realized_r_multiple": -0.083113,
+        "net_closed_pnl_idr": -59422.08,
+        "profit_factor": 0.917927863311468,
+        "trades": 26
+      }
+    },
+    "relative_volume_ge_1p2": {
+      "2023": {
+        "halted_by_total_dd": true,
+        "max_equity_drawdown_estimate": 0.1053799825083963,
+        "mean_realized_r_multiple": -0.200918,
+        "net_closed_pnl_idr": -454982.03,
+        "profit_factor": 0.7301145970426698,
+        "trades": 62
+      },
+      "2024": {
+        "halted_by_total_dd": true,
+        "max_equity_drawdown_estimate": 0.10383857270038661,
+        "mean_realized_r_multiple": -0.242468,
+        "net_closed_pnl_idr": -606668.29,
+        "profit_factor": 0.6534643169972758,
+        "trades": 61
+      },
+      "2025": {
+        "halted_by_total_dd": false,
+        "max_equity_drawdown_estimate": 0.08278355815234889,
+        "mean_realized_r_multiple": -0.351217,
+        "net_closed_pnl_idr": -496701.35,
+        "profit_factor": 0.5325150998997532,
+        "trades": 33
+      }
+    }
+  },
+  "risk_limits_unchanged": true,
+  "schema_version": 1,
+  "simulation_changed": false,
+  "source_run_id": 51792638043,
+  "strategy_approved": false,
+  "study": "yearly_robustness",
+  "study_id": "deccc89e6ab9d3b01c00",
+  "training_only": true,
+  "validation_evaluated": false
+}
