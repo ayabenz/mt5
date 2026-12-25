@@ -43,7 +43,7 @@ class ResearchContract(unittest.TestCase):
         self.assertTrue(set(signal.signal.unique()).issubset({-1,0,1}))
 
     def test_min_lot_over_risk_rejected(self):
-        df=sample(n=3)
+        df=sample(start="2024-01-02 08:00",n=3)
         event=pd.DataFrame({"signal":[1],"atr14":[100_000.],"segment":[0]},
                            index=[df.index[0]])
         out=mod.simulate(df,event,0.,0.)
