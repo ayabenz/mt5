@@ -1,0 +1,62 @@
+name: XAUBot AI feature research (no orders)
+on:
+  workflow_dispatch:
+  push:
+    branches: [ea-ci]
+    paths:
+      - 'research/xaubot_ai/**'
+      - '.github/workflows/xaubot-ai-research-smoke.yml'
+permissions:
+  contents: read
+concurrency:
+  group: xaubot-research-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  research-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout MT5 branch (no credential persistence)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout externally pinned XAUBot AI (untrusted code; no secrets)
+        uses: actions/checkout@v4
+        with:
+          repository: GifariKemal/xaubot-ai
+          ref: 10301c8665443d2b83569840df65de49b6890cbe
+          path: _vendor/xaubot-ai
+          persist-credentials: false
+      - name: Verify exact upstream version
+        shell: bash
+        run: |
+          test "$(git -C _vendor/xaubot-ai rev-parse HEAD)" = '10301c8665443d2b83569840df65de49b6890cbe'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: research/xaubot_ai/requirements.txt
+      - name: Install research-only Python dependencies
+        run: python -m pip install -r research/xaubot_ai/requirements.txt
+      - name: Run no-order contract unit tests
+        run: python -m unittest discover -s research/xaubot_ai -p 'test_*.py' -v
+      - name: Execute synthetic feature causality and time-split smoke
+        run: |
+          python research/xaubot_ai/experiment.py --upstream _vendor/xaubot-ai --synthetic-smoke --out output/xaubot-smoke.json
+      - name: Fail closed on any profit or trading claim
+        run: |
+          python - <<'PY'
+          import json
+          m=json.load(open('output/xaubot-smoke.json'))
+          assert m['upstream_sha']=='10301c8665443d2b83569840df65de49b6890cbe'
+          assert m['trades_executed']==0
+          assert m['net_profit_idr'] is None and m['profit_factor'] is None
+          assert m['source_type']=='SYNTHETIC_SMOKE_NOT_PERFORMANCE'
+          assert not m['news_tested'] and not m['real_tick_execution_tested']
+          print('XAUBOT_NO_ORDER_CONTRACT_PASSED')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xaubot-ai-synthetic-research-contract
+          path: output/xaubot-smoke.json
+          retention-days: 7
