@@ -19,7 +19,7 @@ class PublisherTests(unittest.TestCase):
         diff="--- a/"+TARGET+"\n+++ b/"+TARGET+"\n@@ -1 +1,2 @@\n old\n+import os\n"
         with self.assertRaises(ValueError):
             stage_patch("old\n",TARGET,diff)
-    def test_draft_commit_only_two_allowlisted_paths(self):
+    def test_direct_commit_exactly_one_allowlisted_path(self):
         proposal={"action":"propose_patch","target_file":TARGET,
             "unified_diff":"--- a/"+TARGET+"\n+++ b/"+TARGET+"\n@@ -1 +1 @@\n-old\n+new\n",
             "diagnosis":"A reproducible failure","test_plan":"Test regression locally"}
@@ -39,7 +39,7 @@ class PublisherTests(unittest.TestCase):
                 Path("proposal").mkdir()
                 Path("proposal/patch-proposal.json").write_text(json.dumps(proposal))
                 Path("validation").mkdir()
-                Path("validation/validated-source-sha256.txt").write_text(hashlib.sha256(b"new\\n").hexdigest())
+                Path("validation/validated-source-sha256.txt").write_text(hashlib.sha256(b"new\n").hexdigest())
                 p=Path(TARGET);p.parent.mkdir(parents=True);p.write_text("old\n")
                 with patch.dict(os.environ,{"GITHUB_RUN_ID":"123","GITHUB_SHA":"a"*40}):
                     with patch("publish_proposal.gh",side_effect=fake_gh):
@@ -56,7 +56,7 @@ class PublisherTests(unittest.TestCase):
         self.assertFalse(calls[-1][2]["force"])
     def test_rejects_stale_validation_digest(self):
         proposal={"action":"propose_patch","target_file":TARGET,
-            "unified_diff":"--- a/"+TARGET+"\\n+++ b/"+TARGET+"\\n@@ -1 +1 @@\\n-old\\n+new\\n",
+            "unified_diff":"--- a/"+TARGET+"\n+++ b/"+TARGET+"\n@@ -1 +1 @@\n-old\n+new\n",
             "diagnosis":"A reproducible failure","test_plan":"Test regression locally"}
         with tempfile.TemporaryDirectory() as tmp:
             previous=os.getcwd()
@@ -66,7 +66,7 @@ class PublisherTests(unittest.TestCase):
                 Path("proposal/patch-proposal.json").write_text(json.dumps(proposal))
                 Path("validation").mkdir()
                 Path("validation/validated-source-sha256.txt").write_text("0"*64)
-                t=Path(TARGET);t.parent.mkdir(parents=True);t.write_text("old\\n")
+                t=Path(TARGET);t.parent.mkdir(parents=True);t.write_text("old\n")
                 with patch.dict(os.environ,{"GITHUB_RUN_ID":"123","GITHUB_SHA":"a"*40}):
                     with patch("publish_proposal.gh",side_effect=AssertionError("unexpected write")):
                         with self.assertRaises(ValueError):
@@ -83,7 +83,7 @@ class PublisherTests(unittest.TestCase):
                 os.chdir(tmp)
                 Path("proposal").mkdir()
                 Path("proposal/patch-proposal.json").write_text(json.dumps(obj))
-                with patch.dict(os.environ,{"GITHUB_RUN_ID":"123","GITHUB_SHA":"a"*64}):
+                with patch.dict(os.environ,{"GITHUB_RUN_ID":"123","GITHUB_SHA":"a"*40}):
                     with patch("publish_proposal.gh",side_effect=AssertionError("unexpected write")):
                         publish()
             finally:
