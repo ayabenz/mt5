@@ -106,6 +106,8 @@ jobs:
           m=json.load(open('output/xaubot-histdata-feb2025.json'))
           assert m['source_type']=='CSV_UNVERIFIED_FOR_EXECUTION'
           assert m['market_segments']>1
+          assert m['gaps_observed']==m['market_segments']-1
+          assert m['purge_bars']==m['forecast_horizon']==5
           assert m['labels_crossing_gaps']==0
           assert m['trades_executed']==0 and m['net_profit_idr'] is None and m['profit_factor'] is None
           assert m['upstream_sha']=='10301c8665443d2b83569840df65de49b6890cbe'
