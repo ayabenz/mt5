@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 from strategy_lab import candidate_id
 from strategy_validation import verify_frozen,RISK
+from trade_diagnosis import check_diagnosis
 
 REPO="repos/ayabenz/mt5"
 
@@ -30,6 +31,7 @@ def check(source,report):
         or report.get("end_exclusive")!="2026-02-01"
         or set(report.get("data_sha256",{}))!={"2025.parquet","2026.parquet"}):
         raise ValueError("Validation report failed immutable independent checks")
+    check_diagnosis({"diagnosis":report.get("diagnosis"),"candidate_result":report.get("result")})
     return {"schema_version":1,"generation":source["generation"],
             "candidate_id":candidate_id(candidate),"frozen_candidate":candidate,
             "training_candidate_pf":source["candidate_result"]["profit_factor"],

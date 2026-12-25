@@ -10,6 +10,7 @@ from pathlib import Path
 import pandas as pd
 from strategy_lab import validate,candidate_id,strategy_signals
 from backtest_v3 import simulate
+from trade_diagnosis import analyze
 
 VAL_START=pd.Timestamp("2025-05-01",tz="UTC")
 VAL_END=pd.Timestamp("2026-02-01",tz="UTC")
@@ -54,7 +55,9 @@ def validate_period(frame,candidate,files):
     signals=strategy_signals(frame,candidate)
     trade_bars=frame.loc[(frame.index>=VAL_START)&(frame.index<VAL_END)]
     decisions=signals.loc[(signals.index>=VAL_START)&(signals.index<VAL_END)]
-    result=simulate(trade_bars,decisions,3.5,.05)
+    result=simulate(trade_bars,decisions,3.5,.05,include_trades=True)
+    diagnosis=analyze(result)
+    result.pop("trade_ledger",None)
     fields=("trades","profit_factor","net_closed_pnl_idr",
             "max_equity_drawdown_estimate","halted_by_total_dd",
             "eligible_signals","rejected")
@@ -64,6 +67,7 @@ def validate_period(frame,candidate,files):
             "market_data":"Dukascopy bid/ask M1 OHLCV",
             "data_sha256":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
             "candidate_id":candidate_id(candidate),"candidate":validate(candidate),
+            "diagnosis":diagnosis,
             "result":{k:result.get(k) for k in fields},
             "limitations":"Not MT5 tick parity. No historical USD news, swap/margin, BE/trailing, broker parity or live execution."}
 
