@@ -1,5 +1,8 @@
 # XAUBot AI — three independent training months, February–April 2025
 
+**AUDIT CORRECTION (2026-12-25): APRIL NUMBERS BELOW SUPERSEDED PENDING A STRICT UTC CUTOFF RERUN.** April provider files end in UTC on May 1; May 2025 is our validation partition. Source-month membership alone was insufficient to prevent boundary leakage. The previous April run and cross-month aggregate must not be used to evaluate or select a strategy. Rerun workflow [April strict UTC cutoff](https://github.com/ayabenz/mt5/actions/runs/51729341652) is in progress; updated independent aggregate is required.
+
+
 Prepared 2026-12-25; development branch `ea-ci`; no live/demo orders, no MQL5 EA strategy promotion.
 
 ## Verified historical sources and GitHub Actions runs
