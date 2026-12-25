@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APPROVED_SOURCE_SHA: '40ee30eee9a1082c81ea899b8364edbf0e7d6ca1b7a724180200e8662ec25589'
+  APPROVED_SOURCE_SHA: 'b970b37bbb451d0dd96d06283397f9d57fc767cb469a6367f0889108ad4c3ae0'
 
 jobs:
   bootstrap-smoke:
@@ -145,6 +145,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python research/ai_agent/evidence.py
+      - name: Examine frozen training trades and uncertainty
+        id: trade_audit
+        run: python research/ai_agent/trade_audit.py
       - name: Evaluate training performance (never approve trading)
         id: performance
         run: python research/ai_agent/performance_gate.py
@@ -179,6 +182,7 @@ jobs:
             agent-output/config-audit.json
             agent-output/scope-audit.json
             agent-output/performance-audit.json
+            agent-output/trade-audit.json
             agent-output/freshness-audit.json
             agent-output/upstream-audit.json
           if-no-files-found: ignore
