@@ -26,7 +26,12 @@ def structure(df,window=12):
     Compute separately in each continuous segment. No repainting future pivots.
     Candle timestamp is its completed/close timestamp, available only afterwards.
     """
-    base.verify(df)
+    # Structure features are defined on short prefixes too; the shared
+    # classifier input contract (>=300 bars) is enforced in compare().
+    # This independent causal transform never needs future sample counts.
+    if df.height<window+1:raise ValueError("Insufficient prior candles for structure features")
+    if not {"time","open","high","low","close"}.issubset(df.columns):
+        raise ValueError("Missing OHLC structure columns")
     n=df.height
     high=np.asarray(df["high"].to_numpy(),dtype=float)
     low=np.asarray(df["low"].to_numpy(),dtype=float)
