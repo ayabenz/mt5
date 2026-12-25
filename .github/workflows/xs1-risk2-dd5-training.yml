@@ -5,6 +5,9 @@ on:
     branches: [ea-ci]
     paths:
       - '.github/workflows/xs1-risk2-dd5-training.yml'
+      - 'diagnostics/run-xs1-risk2-dd5.ps1'
+      - 'src/XAUUSD_HistData_Scalper_Risk2_DD5.mq5'
+      - 'configs/histdata_risk2_dd5.set'
   workflow_dispatch:
 
 permissions:
