@@ -74,6 +74,7 @@ jobs:
         run: python research/ai_agent/staleness_gate.py
       - name: Query custom endpoint if enabled
         id: model
+        continue-on-error: true
         if: steps.config.outputs.ready == 'true' && steps.freshness.outputs.changed == 'true'
         env:
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
@@ -87,6 +88,7 @@ jobs:
             agent-output/decision.json
             agent-output/context-audit.json
             agent-output/config-audit.json
+            agent-output/api-health.json
             agent-output/scope-audit.json
             agent-output/performance-audit.json
             agent-output/trade-audit.json

@@ -40,6 +40,10 @@ def decide(raw, runs):
     return obj
 
 def call_model(evidence, key, records):
+    """Attempt at most three bounded requests, with no secret-bearing diagnostics."""
+    import time
+    from api_resilience import (MAX_ATTEMPTS,retry_wait,safe_retry_after,
+                                classify_http,audit)
     system, context = build_context(evidence, records)
     payload = {"model": MODEL, "messages": [{"role":"system","content":system},
                {"role":"user","content":json.dumps(context, allow_nan=False)}],
@@ -47,39 +51,76 @@ def call_model(evidence, key, records):
     req = urllib.request.Request(BASE + "/chat/completions",
         data=json.dumps(payload).encode(), headers={"Authorization":"Bearer "+key,
         "Content-Type":"application/json"}, method="POST")
-    try:
-        with urllib.request.build_opener(NoRedirect()).open(req, timeout=90) as response:
-            body = response.read(262145)
-        if len(body) > 262144:
-            raise ValueError("Oversized response")
-        raw = json.loads(body)["choices"][0]["message"]["content"]
-        if not isinstance(raw, str) or key in raw:
-            raise ValueError("Unsafe response")
-        return raw
-    except urllib.error.HTTPError as exc:
-        raise RuntimeError("Endpoint HTTP status "+str(exc.code)) from None
-    except Exception:
-        raise RuntimeError("Endpoint transport or response error") from None
+    opener=urllib.request.build_opener(NoRedirect())
+    for attempt in range(1,MAX_ATTEMPTS+1):
+        category="other"
+        retry_after=None
+        try:
+            with opener.open(req, timeout=75) as response:
+                body=response.read(262145)
+            if len(body)>262144:
+                category="invalid_response"
+                raise ValueError("Oversized response")
+            raw=json.loads(body)["choices"][0]["message"]["content"]
+            if not isinstance(raw,str) or key in raw:
+                category="invalid_response"
+                raise ValueError("Unsafe response")
+            return raw,audit("success",attempts=attempt)
+        except urllib.error.HTTPError as exc:
+            category=classify_http(exc.code)
+            retry_after=safe_retry_after(exc.headers.get("Retry-After") if exc.headers else None)
+        except (urllib.error.URLError,TimeoutError,OSError):
+            category="network"
+        except (ValueError,TypeError,KeyError,IndexError):
+            category="invalid_response"
+        wait=retry_wait(category,attempt,retry_after)
+        if wait is not None:
+            time.sleep(wait)
+            continue
+        return None,audit("unavailable",category=category,attempts=attempt,
+                          retry_after=retry_after)
+    raise AssertionError("Unreachable retry state")
 
 def main():
-    key = os.environ.get("AI_API_KEY", "")
+    from api_resilience import active_cooldown,audit
+    out=Path("agent-output")
+    out.mkdir(exist_ok=True)
+    health=out/"api-health.json"
+    key=os.environ.get("AI_API_KEY","")
     if not key:
-        print("AI_API_KEY missing; endpoint not tested")
+        health.write_text(json.dumps(audit("unavailable","auth"),indent=2))
+        print("AI endpoint unavailable: key not configured")
         return 2
-    evidence = current_evidence()
+    evidence=current_evidence()
     try:
-        records = json.loads(Path("agent-output/journal-history.json").read_text())
-        decision = decide(call_model(evidence, key, records), evidence["runs"])
-    except (ValueError, RuntimeError) as exc:
-        print("Agent rejected response:", str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__)
+        records=json.loads((out/"journal-history.json").read_text())
+        pending=active_cooldown(records)
+        if pending:
+            health.write_text(json.dumps({"status":"cooldown_skipped","category":pending["category"],
+                "cooldown_until":pending["cooldown_until"],"attempts":0,
+                "secret_exposed":False},indent=2))
+            print("AI circuit breaker open; deterministic training studies remain eligible")
+            return 1
+        raw, state=call_model(evidence,key,records)
+        health.write_text(json.dumps(state,indent=2))
+        if raw is None:
+            print("AI endpoint temporarily unavailable; fallback study permitted")
+            return 1
+        decision=decide(raw,evidence["runs"])
+    except (ValueError,RuntimeError) as exc:
+        print("Agent decision rejected:",type(exc).__name__)
+        if not health.exists():
+            health.write_text(json.dumps(audit("unavailable","invalid_response"),indent=2))
         return 1
-    accepted, reason = validate_scope(decision, evidence)
-    Path("agent-output/scope-audit.json").write_text(json.dumps({"model_proposal_accepted":accepted,"reason":reason,"proposed_action":decision["action"]},indent=2))
+    accepted, reason=validate_scope(decision,evidence)
+    (out/"scope-audit.json").write_text(json.dumps({
+        "model_proposal_accepted":accepted,"reason":reason,
+        "proposed_action":decision["action"]},indent=2))
     if not accepted:
-        decision = safe_report(evidence, reason)
-    Path("agent-output/decision.json").write_text(json.dumps(decision, indent=2))
+        decision=safe_report(evidence,reason)
+    (out/"decision.json").write_text(json.dumps(decision,indent=2))
     print("Agent decision validated; see artifact")
     return 0
 
-if __name__ == "__main__":
+if __name__=="__main__":
     sys.exit(main())

@@ -210,6 +210,7 @@ def publish():
               "decision":read_json(OUT/"decision.json"),
               "context_audit":read_json(OUT/"context-audit.json"),
               "config_audit":read_json(OUT/"config-audit.json"),
+              "api_health":read_json(OUT/"api-health.json"),
               "performance_audit":read_json(OUT/"performance-audit.json"),
               "trade_audit":read_json(OUT/"trade-audit.json"),
               "scope_audit":read_json(OUT/"scope-audit.json"),
