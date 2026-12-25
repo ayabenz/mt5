@@ -97,9 +97,11 @@ ShutdownTerminal=1
   if($setContent -notmatch '(?m)^FixedUSDIDRRate=18000\.0\s*$' -or
      $setContent -notmatch '(?m)^MaxSpreadPrice=0\.50\s*$' -or
      $setContent -notmatch '(?m)^RiskPercent=2\.0\s*$' -or
-     $setContent -notmatch '(?m)^DailyDDPercent=5\\.0\\s*
+     $setContent -notmatch '(?m)^DailyDDPercent=5\.0\s*$' -or
+     $setContent -notmatch '(?m)^MaxDDPercent=10\.0\s*$' -or
+     $setContent -notmatch '(?m)^RewardRisk=2\.0\s*$' -or
      $setContent -notmatch '(?m)^AllowTesterWithoutNews=true\s*$'){
-    throw 'EA technical-only test settings differ from audited risk/news policy'
+    throw 'Risk 2%/daily DD 5%/max DD 10% or technical-only setting mismatch'
   }
   $configTester=Join-Path $env:RUNNER_TEMP 'histdata-smoke-tester.ini'
   $testerCfg=@"
