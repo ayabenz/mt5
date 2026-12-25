@@ -6,8 +6,8 @@
 
 **Sedang berjalan: queued**
 
-- Run terakhir: [#51836315439](https://github.com/ayabenz/mt5/actions/runs/51836315439) — `pending` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T19:26:38Z` (UTC).
+- Run terakhir: [#51836432385](https://github.com/ayabenz/mt5/actions/runs/51836432385) — `pending` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T19:27:40Z` (UTC).
 - Generasi saat ini: **5**, progress **3 / 12**; selesai pada generasi sebelumnya: **48**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
