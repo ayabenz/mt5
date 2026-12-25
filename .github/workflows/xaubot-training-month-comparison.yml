@@ -36,7 +36,7 @@ jobs:
             -n xaubot-histdata-feb2025-sanitized -D comparison/feb2025
           gh run download 51727873898 -R "$GITHUB_REPOSITORY" \
             -n xaubot-histdata-mar2025-sanitized -D comparison/mar2025
-          gh run download 51728143017 -R "$GITHUB_REPOSITORY" \
+          gh run download 51729341652 -R "$GITHUB_REPOSITORY" \
             -n xaubot-histdata-apr2025-sanitized -D comparison/apr2025
           for month in feb2025 mar2025 apr2025; do
             test "$(find "comparison/$month" -maxdepth 1 -type f -name '*.json' | wc -l)" -eq 3
