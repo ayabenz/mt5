@@ -41,7 +41,7 @@ class PublisherTests(unittest.TestCase):
                 Path("validation").mkdir()
                 Path("validation/validated-source-sha256.txt").write_text(hashlib.sha256(b"new\n").hexdigest())
                 p=Path(TARGET);p.parent.mkdir(parents=True);p.write_text("old\n")
-                with patch.dict(os.environ,{"GITHUB_RUN_ID":"123","GITHUB_SHA":"a"*64}):
+                with patch.dict(os.environ,{"GITHUB_RUN_ID":"123","GITHUB_SHA":"a"*64,"APPROVED_SOURCE_SHA":"a"*64}):
                     with patch("publish_proposal.gh",side_effect=fake_gh):
                         with patch("publish_proposal.gh_get",side_effect=fake_get):
                             publish()
@@ -67,7 +67,7 @@ class PublisherTests(unittest.TestCase):
                 Path("validation").mkdir()
                 Path("validation/validated-source-sha256.txt").write_text("0"*64)
                 t=Path(TARGET);t.parent.mkdir(parents=True);t.write_text("old\n")
-                with patch.dict(os.environ,{"GITHUB_RUN_ID":"123","GITHUB_SHA":"a"*64}):
+                with patch.dict(os.environ,{"GITHUB_RUN_ID":"123","GITHUB_SHA":"a"*64,"APPROVED_SOURCE_SHA":"a"*64}):
                     with patch("publish_proposal.gh",side_effect=AssertionError("unexpected write")):
                         with self.assertRaises(ValueError):
                             publish()
@@ -83,7 +83,7 @@ class PublisherTests(unittest.TestCase):
                 os.chdir(tmp)
                 Path("proposal").mkdir()
                 Path("proposal/patch-proposal.json").write_text(json.dumps(obj))
-                with patch.dict(os.environ,{"GITHUB_RUN_ID":"123","GITHUB_SHA":"a"*64}):
+                with patch.dict(os.environ,{"GITHUB_RUN_ID":"123","GITHUB_SHA":"a"*64,"APPROVED_SOURCE_SHA":"a"*64}):
                     with patch("publish_proposal.gh",side_effect=AssertionError("unexpected write")):
                         publish()
             finally:
