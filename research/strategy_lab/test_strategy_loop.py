@@ -20,10 +20,14 @@ class PlannerTests(unittest.TestCase):
              "strategy_approved":False,"risk_parameters_modified":False,
              "training_start":"2023-01-01","training_end_exclusive":"2025-05-01",
              "data_sha256":{str(y)+".parquet":"0"*64 for y in (2023,2024,2025)},
+             "risk_policy":{"risk_per_trade_pct":2.0,"daily_dd_pct":5.0,"max_total_dd_pct":10.0},
              "training_m1_bars":800000,"independent_training_years":{str(y):{} for y in (2023,2024,2025)},
              "technical_only_no_historical_news":True,"no_mt5_tick_parity":True,
              "baseline":{},"candidate_result":{},"research_note":"Research only"}
         self.assertFalse(check(plan,report)["strategy_approved"])
+        report["risk_policy"]["risk_per_trade_pct"]=1.0
+        with self.assertRaises(ValueError):check(plan,report)
+        report["risk_policy"]["risk_per_trade_pct"]=2.0
         report["validation_evaluated"]=True
         with self.assertRaises(ValueError):check(plan,report)
 

@@ -25,6 +25,8 @@ def check(plan,report):
         report["strategy_approved"] is not False or
         report["risk_parameters_modified"] is not False):
         raise ValueError("Training and risk gates failed")
+    if report.get("risk_policy")!={"risk_per_trade_pct":2.0,"daily_dd_pct":5.0,"max_total_dd_pct":10.0}:
+        raise ValueError("Wrong risk campaign")
     if report["training_start"]!="2023-01-01" or report["training_end_exclusive"]!="2025-05-01":
         raise ValueError("Unexpected training split")
     if set(report["data_sha256"])!={"2023.parquet","2024.parquet","2025.parquet"}:
@@ -41,6 +43,7 @@ def check(plan,report):
        "experiment_budget":MAX_EXPERIMENTS,"training_only":True,
        "strategy_approved":False,"training_start":"2023-01-01",
        "training_end_exclusive":"2025-05-01",
+       "risk_policy":report["risk_policy"],
        "data_sha256":report["data_sha256"],
        "baseline":report["baseline"],"candidate_result":report["candidate_result"],
        "independent_training_years":report["independent_training_years"],
@@ -50,7 +53,7 @@ def main():
     plan=json.loads(Path("proposal/plan.json").read_text())
     report=json.loads(Path("results/report.json").read_text())
     record=check(plan,report)
-    target="research/strategy_experiments/experiment_"+record["candidate_id"]+".json"
+    target="research/strategy_experiments_risk2_dailydd5/experiment_"+record["candidate_id"]+".json"
     sha=api("GET",REPO+"/git/ref/heads/ea-ci")["object"]["sha"]
     base_tree=api("GET",REPO+"/git/commits/"+sha)["tree"]["sha"]
     tree=api("GET",REPO+"/git/trees/"+base_tree+"?recursive=1")
@@ -59,7 +62,7 @@ def main():
     if target in paths:
         print("Candidate already published; no changes")
         return
-    if len([p for p in paths if p.startswith("research/strategy_experiments/experiment_")])>=MAX_EXPERIMENTS:
+    if len([p for p in paths if p.startswith("research/strategy_experiments_risk2_dailydd5/experiment_")])>=MAX_EXPERIMENTS:
         raise ValueError("Experiment budget already used")
     content=json.dumps(record,sort_keys=True,allow_nan=False,indent=2)+"\n"
     newtree=api("POST",REPO+"/git/trees",{"base_tree":base_tree,

@@ -26,7 +26,7 @@ def gh(path):
     return json.loads(subprocess.check_output(["gh","api",path],timeout=30))
 
 def prior_experiments():
-    path=REPO+"/contents/research/strategy_experiments?ref=ea-ci"
+    path=REPO+"/contents/research/strategy_experiments_risk2_dailydd5?ref=ea-ci"
     task=subprocess.run(["gh","api",path],capture_output=True,text=True,timeout=30)
     if task.returncode:
         if "404" in task.stderr or "Not Found" in task.stderr:return []
