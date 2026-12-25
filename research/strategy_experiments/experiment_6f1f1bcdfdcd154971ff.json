@@ -1,0 +1,86 @@
+{
+  "baseline": {
+    "eligible_signals": 60,
+    "halted_by_total_dd": true,
+    "max_equity_drawdown_estimate": 0.10333750999842864,
+    "net_closed_pnl_idr": -620025.06,
+    "open_position_at_end": false,
+    "profit_factor": 0.6035557729459802,
+    "rejected": {
+      "daily_limit": 0,
+      "invalid_signal": 0,
+      "max_dd": 0,
+      "minlot": 7,
+      "spread": 0
+    },
+    "trades": 53
+  },
+  "candidate": {
+    "entry": "trend_pullback",
+    "min_body": 0.6,
+    "min_relative_volume": 1.2,
+    "min_trend_atr": 0.25,
+    "rsi_ceiling_buy": 71,
+    "rsi_ceiling_sell": 46,
+    "rsi_floor_buy": 56,
+    "rsi_floor_sell": 29
+  },
+  "candidate_id": "6f1f1bcdfdcd154971ff",
+  "candidate_result": {
+    "eligible_signals": 34,
+    "halted_by_total_dd": true,
+    "max_equity_drawdown_estimate": 0.10175556563799645,
+    "net_closed_pnl_idr": -551024.24,
+    "open_position_at_end": false,
+    "profit_factor": 0.3694792095434356,
+    "rejected": {
+      "daily_limit": 0,
+      "invalid_signal": 0,
+      "max_dd": 0,
+      "minlot": 6,
+      "spread": 1
+    },
+    "trades": 27
+  },
+  "data_sha256": {
+    "2023.parquet": "11de8e09b9e6108bf16489d58a56166191fcb819152163c0b8446dcfab1ce6e8",
+    "2024.parquet": "8c500442561d6b87284a069dd3ee6b7a496c735713b12567d45d89e5296bedcd",
+    "2025.parquet": "f40f9a8e7db0a62bf29d50da1e41a4fc76f87085cd56e786a4f7b3a9de3617f7"
+  },
+  "experiment_budget": 12,
+  "experiment_sequence": 10,
+  "hypothesis": "XAUUSD trend pullback strategy with strict volume confirmation and strong trend filter.",
+  "independent_training_years": {
+    "2023": {
+      "halted_by_total_dd": true,
+      "independent_equity_reset": true,
+      "max_equity_drawdown_estimate": 0.10175556563799645,
+      "net_closed_pnl_idr": -551024.24,
+      "profit_factor": 0.3694792095434356,
+      "trades": 27
+    },
+    "2024": {
+      "halted_by_total_dd": true,
+      "independent_equity_reset": true,
+      "max_equity_drawdown_estimate": 0.10131247240531431,
+      "net_closed_pnl_idr": -595435.58,
+      "profit_factor": 0.6328120669812396,
+      "trades": 55
+    },
+    "2025": {
+      "halted_by_total_dd": false,
+      "independent_equity_reset": true,
+      "max_equity_drawdown_estimate": 0.03598199428535253,
+      "net_closed_pnl_idr": -215891.97,
+      "profit_factor": 0.3670280985462743,
+      "trades": 9
+    }
+  },
+  "limitations": "Training-only bar proxy; costs fixed at 3.5 USD/lot/side and 0.05 USD/oz slippage. News/BE/trailing/tick parity not validated.",
+  "origin": "ai",
+  "schema_version": 1,
+  "strategy_approved": false,
+  "training_end_exclusive": "2025-05-01",
+  "training_only": true,
+  "training_start": "2023-01-01"
+}
