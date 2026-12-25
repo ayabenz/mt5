@@ -19,7 +19,7 @@ def collect():
         for row in data["workflow_runs"]:
             if row["path"].split("@")[0] != ".github/workflows/"+workflow:
                 continue
-                        runs.append({"id":row["id"],"workflow":workflow,"conclusion":row["conclusion"],
+            runs.append({"id":row["id"],"workflow":workflow,"conclusion":row["conclusion"],
                          "attempt":row["run_attempt"],"status":row["status"]})
     return {"runs":runs, "scope":"training only; no validation or holdout",
             "metrics":[], "limitations":"No raw logs, no trade ledger, no verified performance metrics unless present below."}
