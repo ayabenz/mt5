@@ -4,10 +4,10 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Fetch exact ea-ci source**
+**Sedang berjalan: queued**
 
-- Run terakhir: [#51838400137](https://github.com/ayabenz/mt5/actions/runs/51838400137) — `in\_progress` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T19:44:23Z` (UTC).
+- Run terakhir: [#51838505971](https://github.com/ayabenz/mt5/actions/runs/51838505971) — `pending` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T19:45:17Z` (UTC).
 - Generasi saat ini: **5**, progress **11 / 12**; selesai pada generasi sebelumnya: **48**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
@@ -61,6 +61,7 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 
 ## Errors — kegagalan dan pemulihan
 
+- [Run #51838400137](https://github.com/ayabenz/mt5/actions/runs/51838400137) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
 - [Run #51836148452](https://github.com/ayabenz/mt5/actions/runs/51836148452) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
 - Watchdog: hanya mengulang satu kali kegagalan infrastruktur sementara yang diizinkan; kegagalan validasi strategi tidak diulang otomatis.
 
