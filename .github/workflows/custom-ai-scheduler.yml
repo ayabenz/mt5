@@ -12,6 +12,7 @@ on:
   workflow_run:
     workflows:
       - 'Custom AI research agent'
+      - 'Autonomous AI strategy laboratory (training-only)'
       - 'Dukascopy training-only signal audit and frozen volume ablation'
       - 'Dukascopy V3 entry-minute parity research training-only'
       - 'Dukascopy V3 simulated trade-to-tick reconciliation training only'
@@ -39,7 +40,7 @@ env:
 
 jobs:
   strategy-watchdog:
-    if: github.event_name == 'schedule'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Autonomous AI strategy laboratory (training-only)' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 6
     permissions:
