@@ -1,0 +1,93 @@
+{
+  "baseline": {
+    "eligible_signals": 14,
+    "halted_by_total_dd": true,
+    "max_equity_drawdown_estimate": 0.10453312087824226,
+    "net_closed_pnl_idr": -627198.73,
+    "open_position_at_end": false,
+    "profit_factor": 0.3941238098775509,
+    "rejected": {
+      "daily_limit": 0,
+      "invalid_signal": 0,
+      "max_dd": 0,
+      "minlot": 0,
+      "spread": 0
+    },
+    "trades": 14
+  },
+  "campaign_started_at_utc": "2026-12-25T18:19:19.862663+00:00",
+  "candidate": {
+    "entry": "channel_breakout_12",
+    "min_body": 0.4,
+    "min_relative_volume": 1.2,
+    "min_trend_atr": 0.25,
+    "rsi_ceiling_buy": 70,
+    "rsi_ceiling_sell": 48,
+    "rsi_floor_buy": 52,
+    "rsi_floor_sell": 30
+  },
+  "candidate_id": "bfbec40fad69fe519cee",
+  "candidate_result": {
+    "eligible_signals": 15,
+    "halted_by_total_dd": true,
+    "max_equity_drawdown_estimate": 0.10316437260184978,
+    "net_closed_pnl_idr": -333910.29,
+    "open_position_at_end": false,
+    "profit_factor": 0.6581449020601022,
+    "rejected": {
+      "daily_limit": 0,
+      "invalid_signal": 0,
+      "max_dd": 0,
+      "minlot": 0,
+      "spread": 0
+    },
+    "trades": 15
+  },
+  "data_sha256": {
+    "2023.parquet": "11de8e09b9e6108bf16489d58a56166191fcb819152163c0b8446dcfab1ce6e8",
+    "2024.parquet": "8c500442561d6b87284a069dd3ee6b7a496c735713b12567d45d89e5296bedcd",
+    "2025.parquet": "f40f9a8e7db0a62bf29d50da1e41a4fc76f87085cd56e786a4f7b3a9de3617f7"
+  },
+  "experiment_budget": 12,
+  "experiment_sequence": 1,
+  "generation": 3,
+  "hypothesis": "Deterministic bounded candidate after AI outage; training-only",
+  "independent_training_years": {
+    "2023": {
+      "halted_by_total_dd": true,
+      "independent_equity_reset": true,
+      "max_equity_drawdown_estimate": 0.10316437260184978,
+      "net_closed_pnl_idr": -333910.29,
+      "profit_factor": 0.6581449020601022,
+      "trades": 15
+    },
+    "2024": {
+      "halted_by_total_dd": true,
+      "independent_equity_reset": true,
+      "max_equity_drawdown_estimate": 0.10596970604470955,
+      "net_closed_pnl_idr": -235216.04,
+      "profit_factor": 0.7909864823511235,
+      "trades": 18
+    },
+    "2025": {
+      "halted_by_total_dd": true,
+      "independent_equity_reset": true,
+      "max_equity_drawdown_estimate": 0.11082624107381127,
+      "net_closed_pnl_idr": -664957.45,
+      "profit_factor": 0.6655355915984046,
+      "trades": 35
+    }
+  },
+  "limitations": "Training-only bar proxy; costs fixed at 3.5 USD/lot/side and 0.05 USD/oz slippage. News/BE/trailing/tick parity not validated.",
+  "origin": "bounded_fallback",
+  "risk_policy": {
+    "daily_dd_pct": 5.0,
+    "max_total_dd_pct": 10.0,
+    "risk_per_trade_pct": 2.0
+  },
+  "schema_version": 1,
+  "strategy_approved": false,
+  "training_end_exclusive": "2025-05-01",
+  "training_only": true,
+  "training_start": "2023-01-01"
+}
