@@ -24,8 +24,8 @@ on:
         type: boolean
         default: false
   schedule:
-    # Lightweight evidence probe every 15 minutes; no AI call when unchanged.
-    - cron: '7,22,37,52 * * * *'
+    # Hourly watchdog/evidence probe; no AI call for unchanged evidence.
+    - cron: '13 * * * *'
 
 permissions:
   contents: read
@@ -35,9 +35,45 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APPROVED_SOURCE_SHA: '164db388a137738be97d84e87a14bc5a547f21c7e18a99e75064cb74b89b2ef6'
+  APPROVED_SOURCE_SHA: 'bca5365760cfb83eead7b0fce48d528dfe4c722ee6ffaf61a99c80c11f3e02a0'
 
 jobs:
+  strategy-watchdog:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Fetch pinned reviewed watchdog without AI or broker secrets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test strict one-retry-only policy
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s research/ai_agent -p 'test_strategy_watchdog.py' -v
+      - name: Inspect strategy lab and recover only transient infrastructure failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WATCHDOG_APPLY: 'true'
+        run: python research/ai_agent/strategy_watchdog.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: strategy-watchdog-audit
+          path: agent-output/strategy-watchdog.json
+          if-no-files-found: ignore
+          retention-days: 14
+
   bootstrap-smoke:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
