@@ -1,0 +1,41 @@
+{
+  "holdout_evaluated": false,
+  "hypothesis": "Additional adverse-cost stress (no refills or price-path inference)",
+  "interpretation": "Descriptive training-only, not a new strategy, no parameter tuning or MT5 tick parity.",
+  "result_sha256": "67f0178d4bc80f60d20ccea8f0897203649d6fbb2edbf968af0f8d115a4c391c",
+  "results": {
+    "baseline": {
+      "cost_stressed_net_pnl_idr": -640545.06,
+      "observed_net_pnl_idr": -620025.06,
+      "stress_extra_commission_idr": 20520.0,
+      "stress_extra_commission_usd_per_lot_per_side": 1.0
+    },
+    "body_strength_ge_0p50": {
+      "cost_stressed_net_pnl_idr": -600008.64,
+      "observed_net_pnl_idr": -583808.64,
+      "stress_extra_commission_idr": 16200.0,
+      "stress_extra_commission_usd_per_lot_per_side": 1.0
+    },
+    "both_filters": {
+      "cost_stressed_net_pnl_idr": -579417.86,
+      "observed_net_pnl_idr": -570057.86,
+      "stress_extra_commission_idr": 9360.0,
+      "stress_extra_commission_usd_per_lot_per_side": 1.0
+    },
+    "relative_volume_ge_1p2": {
+      "cost_stressed_net_pnl_idr": -478742.03,
+      "observed_net_pnl_idr": -454982.03,
+      "stress_extra_commission_idr": 23760.0,
+      "stress_extra_commission_usd_per_lot_per_side": 1.0
+    }
+  },
+  "risk_limits_unchanged": true,
+  "schema_version": 1,
+  "simulation_changed": false,
+  "source_run_id": 51792638043,
+  "strategy_approved": false,
+  "study": "execution_cost_stress",
+  "study_id": "39a360bba01e04c516e0",
+  "training_only": true,
+  "validation_evaluated": false
+}
