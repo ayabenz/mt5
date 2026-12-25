@@ -55,12 +55,13 @@ def convert(path,out,report,expected_sha):
     ohlc[1]=max(ohlc[1],bid);ohlc[2]=min(ohlc[2],bid)
     ohlc[3]=bid;ohlc[4]+=1
    total+=1;previous_ms=ms
-  emit()
+  # Do not emit the most recent bucket: without a later tick we cannot
+  # establish that its five-minute candle has closed.
  if total<2 or bars<2:raise ValueError("Insufficient source ticks/bars")
  result={"source_sha256":actual,"bars_sha256":digest(out),"source_ticks":total,
   "closed_m5_bid_bars":bars,"first_bar_open_utc":first,"last_bar_close_utc":last,
   "observed_gaps":gaps,"missing_five_minute_slots":gap_minutes//5,
-  "bar_close_timestamp_utc":True,"source":"HISTDATA_NORMALIZED_BID","orders_sent":0,
+  "bar_close_timestamp_utc":True,"trailing_unconfirmed_bar_dropped":1,"source":"HISTDATA_NORMALIZED_BID","orders_sent":0,
   "tick_execution_model_verified":False,"historical_news_tested":False}
  report.write_text(json.dumps(result,sort_keys=True,indent=2)+"\n",encoding="utf-8")
  print("XAUBOT_HISTDATA_BARS",json.dumps(result,sort_keys=True))
