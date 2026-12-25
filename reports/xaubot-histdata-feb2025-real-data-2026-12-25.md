@@ -14,6 +14,14 @@ Upstream pinned `GifariKemal/xaubot-ai@10301c8665443d2b83569840df65de49b6890cbe`
 
 First successful workflow: https://github.com/ayabenz/mt5/actions/runs/51718447651
 
+Independent re-run with a **training-majority baseline**, https://github.com/ayabenz/mt5/actions/runs/51718991082, all jobs SUCCESS:
+- ML XGBoost accuracy **50.3654%** of 1,505 test observations.
+- Naive always-predict-training-majority accuracy **50.1661%** on identical observations.
+- Absolute improvement **+0.1993 percentage points**, not statistically established as an actionable signal. Overlapping 5-bar horizons introduce dependence between test labels.
+- Training positive-class share **54.4135%**, test positive-class share **50.1661%**; that distribution shift is evidence against trusting a single month's training estimate.
+- Probability Brier score **0.252727** (an imperfect forecast; lower is better), without independently validated financial significance.
+
+
 | Metric | Actual |
 |---|---:|
 | Original HistData quotes normalized | 5,815,784 |
@@ -27,7 +35,7 @@ First successful workflow: https://github.com/ayabenz/mt5/actions/runs/517184476
 | Order submissions | **0** |
 | Profit Factor, IDR net profit | **Not measured** |
 
-**Interpretation:** No convincing evidence of predictive trading edge. Classification accuracy is not win rate, net profit or the published XAUBot 2.64 PF. A separate training-majority-class baseline comparison is required for even preliminary predictive attribution; full execution and spread/slippage/news simulation are absent. All dates and tests remain within project training window; no validation or untouched holdout accessed.
+**Interpretation:** No convincing evidence of predictive trading edge. Classification accuracy is not win rate, net profit or the published XAUBot 2.64 PF. The training-majority baseline was evaluated and ML outperformed it by only 0.1993 percentage points, not a demonstrated trading edge. Full execution and spread/slippage/news simulation are absent. All dates and tests remain within project training window; no validation or untouched holdout accessed.
 
 ## Infrastructure fixes
 
