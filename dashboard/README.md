@@ -4,11 +4,11 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: queued**
+**Sedang berjalan: propose**
 
-- Run terakhir: [#51838505971](https://github.com/ayabenz/mt5/actions/runs/51838505971) — `pending` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T19:45:17Z` (UTC).
-- Generasi saat ini: **5**, progress **11 / 12**; selesai pada generasi sebelumnya: **48**.
+- Run terakhir: [#51839053141](https://github.com/ayabenz/mt5/actions/runs/51839053141) — `queued` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T19:50:02Z` (UTC).
+- Generasi saat ini: **5**, progress **12 / 12**; selesai pada generasi sebelumnya: **48**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
@@ -26,13 +26,14 @@
 | [9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_d45cd80fbb5788d6daac.json) | bounded\_fallback | volatility\_squeeze\_breakout | 0.900 | -137.801 | 11.61% | 22 | DD stop |
 | [10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_a47a328cf0c9f1ec7926.json) | bounded\_fallback | liquidity\_sweep\_reversal | 0.223 | -430.985 | 10.42% | 7 | DD stop |
 | [11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_6fa88dccebd224a800b7.json) | bounded\_fallback | volatility\_squeeze\_breakout | 0.443 | -511.837 | 11.52% | 12 | DD stop |
+| [12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_65b4ca2a5cc51b6ef887.json) | bounded\_fallback | liquidity\_sweep\_reversal | 0.422 | -444.371 | 10.83% | 10 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_6fa88dccebd224a800b7.json) — `volatility\_squeeze\_breakout`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_65b4ca2a5cc51b6ef887.json) — `liquidity\_sweep\_reversal`.
 
-- BUY RSI: **54–68**; SELL RSI: **32–46**.
-- Minimum body: **0.4**; relative volume: **1.0**; trend separation/ATR: **0.1**.
+- BUY RSI: **52–70**; SELL RSI: **30–48**.
+- Minimum body: **0.4**; relative volume: **0.0**; trend separation/ATR: **0.25**.
 - Asal proposal: `bounded\_fallback`.
 - Hipotesis: Deterministic bounded candidate after AI outage; training-only.
 
@@ -41,11 +42,18 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 ## Failure diagnosis — bukti transaksi (training)
 
 - Observasi utama: `total\_drawdown\_halt`.
-- Realized average R: **-0.407**; transaksi: **12**.
-- Exit: stop **9**; take **3**.
-- Exit pada entry bar: **0**; gap stop: **0**.
-- Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered.
-- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.357**, net **Rp-565.059**.
+- Realized average R: **-0.555**; transaksi: **10**.
+- Exit: stop **8**; take **2**.
+- Exit pada entry bar: **1**; gap stop: **1**.
+- Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered, entry\_minute\_exit\_microstructure\_sensitive.
+- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.305**, net **Rp-534.540**.
+
+### Full-period shadow diagnostics — NOT for EA promotion
+
+- Risk: **0.1%/transaksi** dengan lot pecahan sintetis; ambang DD dicatat, bukan penghenti trading.
+- Full-training trades: **65**; PF: **0.458**; average realized R: **-0.425**.
+- Observed max drawdown: **3.00%**; final open position: **False**.
+- Hasil shadow bukan estimasi eksekusi broker dan **tidak dipakai** untuk meloloskan kandidat ke validation.
 
 ## Performance — kualitas riset
 
@@ -57,7 +65,7 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 
 ## Next — pekerjaan berikutnya
 
-**Selesaikan job berjalan, verifikasi hasil, lalu lanjut hanya jika masih ada slot.**
+**Audit expectancy dan robustness, lalu segera mulai generasi berikutnya jika hipotesis baru yang valid tersedia; tidak ada batas satu kampanye per hari.**
 
 ## Errors — kegagalan dan pemulihan
 
