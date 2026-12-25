@@ -1,0 +1,55 @@
+name: AI Agent Dashboard — auto update
+on:
+  workflow_run:
+    workflows:
+      - 'Autonomous AI strategy laboratory (training-only)'
+    types: [completed]
+    branches: [ea-ci]
+  workflow_dispatch:
+  schedule:
+    - cron: '26 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ai-agent-dashboard.yml'
+      - 'dashboard/dashboard_generator.py'
+      - 'dashboard/test_dashboard_generator.py'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: ai-agent-dashboard-update
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.repository == 'ayabenz/mt5' && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Unit test dashboard without AI or broker secrets
+        run: python -m unittest discover -s dashboard -p 'test_*.py' -v
+      - name: Read live GitHub runs and publish independent report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python dashboard/dashboard_generator.py
+      - name: Commit dashboard only when source-backed state changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- dashboard/README.md dashboard/snapshot.json; then
+            echo "Dashboard unchanged; no commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dashboard/README.md dashboard/snapshot.json
+          git commit -m "docs(dashboard): sync autonomous AI strategy research status"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:main

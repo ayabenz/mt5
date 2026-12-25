@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Build a read-only, auditable AI research dashboard from live GitHub evidence.
+
+Never execute model output, change trading strategy, or claim training is approved.
+No third-party dependencies; this script runs on GitHub-hosted runners.
+"""
+import base64
+import datetime as dt
+import json
+import math
+import re
+import subprocess
+from pathlib import Path
+
+REPO="ayabenz/mt5"
+ROOT="repos/"+REPO
+BRANCH="ea-ci"
+WORKFLOW="ai-strategy-lab.yml"
+EXPERIMENT_DIR="research/strategy_experiments_risk2_dailydd5"
+BUDGET=12
+REQUIRED_RISK={"risk_per_trade_pct":2.0,"daily_dd_pct":5.0,"max_total_dd_pct":10.0}
+RUN_URL="https://github.com/"+REPO+"/actions/runs/"
+EXPERIMENT_URL="https://github.com/"+REPO+"/blob/"+BRANCH+"/"+EXPERIMENT_DIR+"/"
+
+def api(path):
+    data=subprocess.check_output(["gh","api",path],timeout=40)
+    return json.loads(data)
+
+def safe_text(s,limit=160):
+    """Never inject untrusted AI/model markdown or multiline instructions."""
+    s=str(s).replace("\r"," ").replace("\n"," ").strip()[:limit]
+    return re.sub(r"([\\`*_{}\[\]()<>|#~!])",r"\\\1",s)
+
+def number(n):
+    if n is None or isinstance(n,bool) or not isinstance(n,(int,float)) or not math.isfinite(n):
+        return "n/a"
+    return f"{n:.3f}"
+
+def money(n):
+    if n is None or not isinstance(n,(int,float)) or not math.isfinite(n):
+        return "n/a"
+    return f"{n:,.0f}".replace(",",".")
+
+def pct(n):
+    if n is None or not isinstance(n,(int,float)) or not math.isfinite(n):
+        return "n/a"
+    return f"{n*100:.2f}%"
+
+def read_experiments(fetch):
+    listing=fetch(ROOT+"/contents/"+EXPERIMENT_DIR+"?ref="+BRANCH)
+    if not isinstance(listing,list):
+        raise ValueError("Experiment directory does not contain a file listing")
+    paths=sorted(x["path"] for x in listing if x.get("type")=="file" and
+        re.fullmatch(r"experiment_[0-9a-f]{20}\.json",x.get("name","")))
+    if len(paths)!=len(listing) or len(paths)>BUDGET:
+        raise ValueError("Unexpected experiment files or exceeded budget")
+    experiments=[]
+    for p in paths:
+        response=fetch(ROOT+"/contents/"+p+"?ref="+BRANCH)
+        if response.get("encoding")!="base64":
+            raise ValueError("Unexpected GitHub file encoding")
+        raw=base64.b64decode(response["content"],validate=False)
+        d=json.loads(raw)
+        if (d.get("risk_policy")!=REQUIRED_RISK
+            or d.get("strategy_approved") is not False
+            or d.get("training_only") is not True
+            or d.get("training_start")!="2023-01-01"
+            or d.get("training_end_exclusive")!="2025-05-01"
+            or d.get("candidate_id") not in p):
+            raise ValueError("Experiment violates campaign provenance")
+        if not isinstance(d.get("candidate_result"),dict) or not isinstance(d.get("candidate"),dict):
+            raise ValueError("Malformed metrics or strategy spec")
+        d["_path"]=p
+        experiments.append(d)
+    experiments.sort(key=lambda e:e["experiment_sequence"])
+    sequences=[d["experiment_sequence"] for d in experiments]
+    if sequences!=list(range(1,len(sequences)+1)):
+        raise ValueError("Experiment sequence inconsistent")
+    return experiments
+
+def summarize(experiments,runs,jobs):
+    if not isinstance(runs,list) or not runs:
+        raise ValueError("Missing Strategy Lab run history")
+    latest=runs[0]
+    active=latest["status"]!="completed"
+    ongoing=[j for j in jobs if j.get("status") not in ("completed",)]
+    current=ongoing[0] if ongoing else None
+    count=len(experiments)
+    if active:
+        stage=current.get("name","queued") if current else "queued"
+        step=next((s["name"] for s in (current or {}).get("steps",[])
+                    if s.get("status")=="in_progress"),None)
+        now=f"Sedang berjalan: {safe_text(stage)}"
+        if step:now+=" — "+safe_text(step)
+    elif count>=BUDGET:
+        now="Siklus penelitian selesai; batas 12 eksperimen tercapai."
+    elif latest.get("conclusion")=="failure":
+        now="Eksperimen terakhir gagal; periksa log dan watchdog."
+    else:
+        now="Tidak ada job aktif pada pemeriksaan terakhir."
+    if count>=BUDGET:
+        next_task="Berhenti pada batas 12/12. Audit expectancy, biaya, drawdown, dan sumber data sebelum kampanye baru."
+    elif active:
+        next_task="Selesaikan job berjalan, verifikasi hasil, lalu lanjut hanya jika masih ada slot."
+    elif latest.get("conclusion")=="failure":
+        next_task="Diagnosa kegagalan; retry otomatis hanya untuk infrastruktur sementara yang diizinkan."
+    else:
+        next_task="Menunggu workflow berikutnya; kandidat baru belum diketahui sebelum proposal dibuat."
+    best=max((d for d in experiments if isinstance(d["candidate_result"].get("profit_factor"),(int,float))),
+             key=lambda x:x["candidate_result"]["profit_factor"],default=None)
+    return {"count":count,"budget":BUDGET,"now":now,"next":next_task,
+            "latest_run_id":latest["id"],"latest_run_status":latest["status"],
+            "latest_run_conclusion":latest.get("conclusion"),
+            "last_run_created_at":latest.get("created_at"),
+            "best_candidate_id":best["candidate_id"] if best else None,
+            "best_pf":best["candidate_result"]["profit_factor"] if best else None,
+            "strategy_approved":False,
+            "risk_policy":REQUIRED_RISK,
+            "experiment_data_window":"2023-01-01 to 2025-04-30 (training only)",
+            "note":"Python bid/ask M1 bar-proxy; news/MT5 real tick parity not proven."}
+
+def render(experiments,runs,jobs):
+    snap=summarize(experiments,runs,jobs)
+    latest=runs[0]
+    recent=experiments[-1] if experiments else None
+    best=next((e for e in experiments if e["candidate_id"]==snap["best_candidate_id"]),None)
+    bad=[r for r in runs[:20] if r.get("conclusion")=="failure"]
+    head=[
+        "# AI Agent Dashboard — XAUUSD",
+        "",
+        "> **Otomatis dari bukti GitHub, bukan prediksi profit.** Semua eksperimen adalah penelitian training Python. Tidak ada EA yang disetujui untuk akun real.",
+        "",
+        "## Now — sedang dikerjakan",
+        "",
+        f"**{snap['now']}**",
+        "",
+        f"- Run terakhir: [#{latest['id']}]({RUN_URL}{latest['id']}) — `{safe_text(latest['status'])}` / `{safe_text(latest.get('conclusion') or 'belum selesai')}`.",
+        f"- Waktu mulai run: `{safe_text(latest.get('created_at') or 'n/a')}` (UTC).",
+        f"- Progress kampanye: **{len(experiments)} / {BUDGET}**.",
+        "- Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.",
+        "",
+        "## Done — yang sudah selesai",
+        "",
+        "| # | Origin | Entry | PF | Net PnL (IDR) | Max DD | Trades | Hasil |",
+        "|---:|---|---|---:|---:|---:|---:|---|",
+    ]
+    for d in experiments:
+        r=d["candidate_result"]
+        halted=r.get("halted_by_total_dd") is True
+        outcome="DD stop" if halted else "Training only"
+        head.append("| "+ " | ".join([
+            f"[{d['experiment_sequence']}]({EXPERIMENT_URL}{d['_path'].split('/')[-1]})",
+            safe_text(d.get("origin","unknown"),40),
+            safe_text(d["candidate"].get("entry","unknown"),40),
+            number(r.get("profit_factor")),
+            money(r.get("net_closed_pnl_idr")),
+            pct(r.get("max_equity_drawdown_estimate")),
+            str(r.get("trades","n/a")),outcome])+" |")
+    if not experiments:head.append("| — | — | — | — | — | — | — | Belum ada hasil |")
+    head.extend(["","## Strategy — strategi yang dipakai",""])
+    if recent:
+        c=recent["candidate"]
+        head.extend([
+            f"**Strategi terakhir yang dipublikasikan:** [eksperimen #{recent['experiment_sequence']}]({EXPERIMENT_URL}{recent['_path'].split('/')[-1]}) — `{safe_text(c.get('entry','unknown'))}`.",
+            "",
+            f"- BUY RSI: **{c.get('rsi_floor_buy','?')}–{c.get('rsi_ceiling_buy','?')}**; SELL RSI: **{c.get('rsi_floor_sell','?')}–{c.get('rsi_ceiling_sell','?')}**.",
+            f"- Minimum body: **{c.get('min_body','?')}**; relative volume: **{c.get('min_relative_volume','?')}**; trend separation/ATR: **{c.get('min_trend_atr','?')}**.",
+            f"- Asal proposal: `{safe_text(recent.get('origin','unknown'))}`.",
+            f"- Hipotesis: {safe_text(recent.get('hypothesis','none'),300)}.",
+            "",
+            "Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diuji. Kandidat yang sedang berjalan dapat dilihat pada artifact `training-strategy-hypothesis` di run aktif.",
+        ])
+    else:head.append("Belum ada strategi terpublikasi.")
+    head.extend(["","## Performance — kualitas riset",""])
+    if best:
+        r=best["candidate_result"]
+        head.extend([
+            f"- PF tertinggi **pada training**: **{number(r.get('profit_factor'))}**, eksperimen [#{best['experiment_sequence']}]({EXPERIMENT_URL}{best['_path'].split('/')[-1]}).",
+            f"- Kandidat PF tertinggi: **{r.get('trades','?')} transaksi**, net **Rp{money(r.get('net_closed_pnl_idr'))}**, max DD **{pct(r.get('max_equity_drawdown_estimate'))}**.",
+        ])
+    head.extend([
+        "- Status promosi EA: **BELUM DISETUJUI**. Profit factor tinggi pada training saja tidak membuktikan kelayakan.",
+        "- Data: Dukascopy XAUUSD M1 bid/ask OHLCV; **training Januari 2023–April 2025**.",
+        "- Belum ada pengujian independen terhadap historis berita USD, parity real-tick MT5, maupun forward demo untuk kandidat Strategy Lab.",
+        "",
+        "## Next — pekerjaan berikutnya",
+        "",
+        f"**{snap['next']}**",
+        "",
+        "## Errors — kegagalan dan pemulihan",
+        "",
+    ])
+    if bad:
+        for r in bad[:5]:
+            head.append(f"- [Run #{r['id']}]({RUN_URL}{r['id']}) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).")
+    else:
+        head.append("- Tidak ada run berstatus `failure` dalam hingga 20 run Strategy Lab terbaru yang diperiksa.")
+    head.extend([
+        "- Watchdog: hanya mengulang satu kali kegagalan infrastruktur sementara yang diizinkan; kegagalan validasi strategi tidak diulang otomatis.",
+        "",
+        "## Links",
+        "",
+        "- [Workflow Strategy Lab](https://github.com/ayabenz/mt5/actions/workflows/ai-strategy-lab.yml)",
+        "- [Semua hasil eksperimen](https://github.com/ayabenz/mt5/tree/ea-ci/research/strategy_experiments_risk2_dailydd5)",
+        "- [AI Agent Journal](https://github.com/ayabenz/mt5/issues/3)",
+        "- [Commit development branch](https://github.com/ayabenz/mt5/commits/ea-ci/)",
+        "",
+        "---",
+        "",
+        "Dashboard dihasilkan otomatis setelah run Strategy Lab selesai, dengan pemeriksaan terjadwal tiap jam sebagai cadangan. Data berasal dari GitHub API, tidak dari estimasi model bahasa.",
+        "",
+    ])
+    return "\n".join(head),snap
+
+def main():
+    experiments=read_experiments(api)
+    data=api(ROOT+"/actions/workflows/"+WORKFLOW+"/runs?branch="+BRANCH+"&per_page=20")
+    runs=data["workflow_runs"]
+    if not runs:raise ValueError("No real Strategy Lab runs")
+    latest=runs[0]
+    jobs=api(ROOT+"/actions/runs/"+str(latest["id"])+"/jobs?per_page=100").get("jobs",[])
+    doc,snap=render(experiments,runs,jobs)
+    out=Path("dashboard")
+    out.mkdir(parents=True,exist_ok=True)
+    (out/"README.md").write_text(doc,encoding="utf-8")
+    (out/"snapshot.json").write_text(json.dumps(snap,indent=2,sort_keys=True,allow_nan=False)+"\n")
+    print("DASHBOARD_GENERATED",snap["count"],"/",snap["budget"],"latest_run",snap["latest_run_id"])
+
+if __name__=="__main__":
+    main()
