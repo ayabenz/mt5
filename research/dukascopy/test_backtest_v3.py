@@ -67,11 +67,11 @@ class EntryMinuteExecution(unittest.TestCase):
         self.assertEqual(r["trades"],0)
 
     def test_cannot_resume_after_max_dd(self):
-        df=bars([(100,101,90,90),(100,101,90,90)])
-        events=pd.DataFrame({"signal":[1,1],"atr14":[1.,1.],"segment":[0,0]},index=df.index)
+        df=bars([(100,100.5,99.9,100),(70,70.5,69,70),(100,100.5,99.8,100)])
+        events=pd.DataFrame({"signal":[1,1,1],"atr14":[1.,1.,1.],"segment":[0,0,0]},index=df.index)
         r=m.simulate(df,events,0,0)
-        self.assertLessEqual(r["trades"],1)
-        self.assertTrue(r["halted_by_total_dd"] or r["trades"]==1)
+        self.assertEqual(r["trades"],1)
+        self.assertTrue(r["halted_by_total_dd"])
 
 
 if __name__=="__main__":
