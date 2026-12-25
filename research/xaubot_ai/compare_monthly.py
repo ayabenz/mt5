@@ -31,6 +31,11 @@ def audit_month(month,base,smc,hmm):
                 raise ValueError(f"Fold mismatch {month} {k} {key}")
         if a["purge_bars"]!=5 or not a["train_end"]<a["test_start"]:
             raise ValueError("Invalid chronological split")
+        # Project training ends April 30, 2025 in UTC. The April provider
+        # archive uses EST source timestamps and otherwise spills into
+        # May 1 UTC (validation period). Fail closed on such artifacts.
+        if a["test_end"] >= "2025-05-01 00:00:00" or a["train_end"] >= "2025-05-01 00:00:00":
+            raise ValueError("Validation period May 2025 leaked into training evaluation")
         count=int(a["test_samples"])
         if count<40:raise ValueError("Insufficient test rows")
         naive=float(a["majority_baseline_accuracy"])
