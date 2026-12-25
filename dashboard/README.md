@@ -4,10 +4,10 @@
 
 ## Now — sedang dikerjakan
 
-**Siklus penelitian selesai; batas 12 eksperimen tercapai.**
+**Sedang berjalan: propose**
 
-- Run terakhir: [#51814228423](https://github.com/ayabenz/mt5/actions/runs/51814228423) — `completed` / `success`.
-- Waktu mulai run: `2026-12-25T16:25:26Z` (UTC).
+- Run terakhir: [#51814488883](https://github.com/ayabenz/mt5/actions/runs/51814488883) — `queued` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T16:27:34Z` (UTC).
 - Progress kampanye: **12 / 12**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
@@ -53,7 +53,7 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 
 ## Errors — kegagalan dan pemulihan
 
-- Tidak ada run berstatus `failure` dalam hingga 20 run Strategy Lab terbaru yang diperiksa.
+- [Run #51814306258](https://github.com/ayabenz/mt5/actions/runs/51814306258) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
 - Watchdog: hanya mengulang satu kali kegagalan infrastruktur sementara yang diizinkan; kegagalan validasi strategi tidak diulang otomatis.
 
 ## Links
