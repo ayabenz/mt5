@@ -13,7 +13,7 @@ class CausalSMC(unittest.TestCase):
  def test_prefix_invariance_no_future_pivot(self):
   df=wf.base.synthetic()
   full=wf.structure(df)
-  for i in (100,320,480):
+  for i in (320,400,480):
    prefix=wf.structure(df.head(i+1))
    np.testing.assert_allclose(full[i],prefix[-1],equal_nan=True,rtol=0,atol=0)
  def test_gap_resets_smc_history(self):
