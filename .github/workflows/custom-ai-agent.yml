@@ -42,7 +42,9 @@ jobs:
           python-version: '3.11'
       - name: Policy tests
         id: policy
-        run: python -m unittest discover -s research/ai_agent -v
+        run: |
+          python -m compileall -q research/ai_agent
+          python -m unittest discover -s research/ai_agent -v
       - name: Collect public training evidence
         id: evidence
         env:
