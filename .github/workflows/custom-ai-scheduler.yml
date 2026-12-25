@@ -175,7 +175,7 @@ jobs:
 
   journal:
     needs: [preflight, planner, propose, publish-proposal]
-    if: always() && needs.preflight.outputs.run_research == 'true' && github.ref == 'refs/heads/main'
+    if: always() && needs.preflight.outputs.run_research == 'true' && github.ref == 'refs/heads/main' && vars.AI_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
