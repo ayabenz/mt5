@@ -96,7 +96,7 @@ def first_touch(ticks, ts, direction, stop, take):
     return "stop" if bool(s.iloc[k]) else "take"
 
 
-def ambiguity_audit(ticks, source, bracket=.25, max_minutes=10000):
+def ambiguity_audit(ticks, source, bracket=1.0, max_minutes=10000):
     """Illustrative fixed $/oz barriers at first tick, each direction, per M1.
 
     Restrict to at most max_minutes to bound runtime; never report these
