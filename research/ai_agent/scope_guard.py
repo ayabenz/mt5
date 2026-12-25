@@ -1,11 +1,14 @@
 """Deterministic scope control. No model prose can authorize a new action."""
 import re
+from research_focus import confirmed_early_dd_halt
 
 def agenda(evidence):
     current=[r["run_id"] for r in evidence.get("failure_diagnostics",[]) if not r["superseded"]]
     if current:
         return {"kind":"diagnose_ci_failure","eligible_run_ids":current}
     focus=(evidence.get("trade_audit") or {})
+    if confirmed_early_dd_halt(focus):
+        return {"kind":"analyze_early_risk_halt","eligible_run_ids":[]}
     if focus.get("status")=="analyzed" and focus.get("training_only") is True:
         trade_years=set()
         for arm in (focus.get("arms") or {}).values():
@@ -23,7 +26,7 @@ def validate_scope(decision,evidence):
     if decision["action"]=="retry_failed" and decision["run_id"] not in plan["eligible_run_ids"]:
         return False,"retry_not_in_current_agenda"
     # No manufactured CI failures, unnecessary manual approvals or new PR requests.
-    if decision["action"]=="report" and plan["kind"] in ("verify_training_coverage","design_training_hypothesis"):
+    if decision["action"]=="report" and plan["kind"] in ("analyze_early_risk_halt","verify_training_coverage","design_training_hypothesis"):
         if re.search(r"\b(?:generate|trigger|introduce|re-introduce)\b.{0,50}\b(?:failed?|failure)\b|\b(?:manually? approve|approval)\b.{0,35}\bAI-003\b|\b(?:create|request|open)\b.{0,24}\bPR\b",decision["next_test"],re.I):
             return False,"superseded_ci_or_pr_reproposal"
     # Text is advisory only. Catch repeated configuration proposals when ready.
@@ -39,6 +42,9 @@ def safe_report(evidence,reason):
     if plan["kind"]=="diagnose_ci_failure":
         next_test="Inspect eligible current failure IDs and sanitized signatures: "+str(plan["eligible_run_ids"])
         diagnosis="AI-003 controller rejected model proposal: "+reason
+    elif plan["kind"]=="analyze_early_risk_halt":
+        next_test="Inspect the first 2023 max-total-DD event and preceding stop/take ledger; compare actual 2024/25 M1 source bars and M5 signals. Do not disable the 10% protection."
+        diagnosis="AI-004 controller rejected stale CI/PR recommendation: "+reason
     elif plan["kind"]=="verify_training_coverage":
         next_test="Audit source-bar counts and M5 signal/filter-rejection counts for 2024 through April 2025. Do not tune filters or claim missing data without evidence."
         diagnosis="AI-004 controller rejected stale CI/PR recommendation: "+reason

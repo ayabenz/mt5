@@ -13,6 +13,16 @@ class FocusTests(unittest.TestCase):
         result=choose_focus(ev,self.TASKS)
         self.assertEqual(result["task_id"],"AI-004")
         self.assertEqual(result["phase"],"training_hypothesis")
+    def test_confirmed_risk_halt_preempts_missing_data_speculation(self):
+        ev={"trade_audit":{"status":"analyzed","training_only":True,
+                "training_m1_bars_by_year":{"2023":352969,"2024":355892,"2025":115660},
+                "arms":{"baseline":{"trades":53,"by_year":{"2023":{"trades":53}},
+                    "halted_by_total_dd":True,
+                    "m5_signals_by_year":{"2023":3106,"2024":3046,"2025":1023}}}},
+            "performance_gate":{"arms":[{"arm":"baseline"}],"strategy_approved":False}}
+        focus=choose_focus(ev,self.TASKS)
+        self.assertEqual(focus["phase"],"analyze_early_risk_halt")
+        self.assertIn("10%",focus["reason"])
     def test_training_coverage_preempts_parameter_search(self):
         ev={"trade_audit":{"status":"analyzed","training_only":True,
                 "arms":{"baseline":{"trades":53,"by_year":{"2023":{"trades":53}}}}},

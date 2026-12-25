@@ -20,6 +20,12 @@ class GuardTests(unittest.TestCase):
         self.assertIn("stop_take_mismatch",result["signatures"])
         self.assertIn("missing_training_audit",result["signatures"])
         self.assertNotIn("private-secret-value",str(result))
+    def test_confirmed_early_halt_agenda(self):
+        ev={"trade_audit":{"status":"analyzed","training_only":True,
+                "training_m1_bars_by_year":{"2024":355892},
+                "arms":{"baseline":{"halted_by_total_dd":True,
+                    "m5_signals_by_year":{"2024":3046}}}}}
+        self.assertEqual(agenda(ev)["kind"],"analyze_early_risk_halt")
     def test_coverage_agenda_not_stuck_in_historical_failure(self):
         ev={"failure_diagnostics":[{"run_id":7,"superseded":True}],
             "trade_audit":{"status":"analyzed","training_only":True,

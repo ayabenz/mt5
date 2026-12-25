@@ -1,5 +1,15 @@
 """Deterministic next research focus, not an authorization to modify trading code."""
 
+def confirmed_early_dd_halt(trade_audit):
+    """Only classify halt as confirmed when source-year bars and signals exist."""
+    if trade_audit.get("status")!="analyzed" or trade_audit.get("training_only") is not True:
+        return False
+    baseline=(trade_audit.get("arms") or {}).get("baseline") or {}
+    bars=trade_audit.get("training_m1_bars_by_year") or {}
+    signals=baseline.get("m5_signals_by_year") or trade_audit.get("m5_signals_unfiltered_by_year") or {}
+    return (baseline.get("halted_by_total_dd") is True and
+            any(bars.get(y,0)>0 and signals.get(y,0)>0 for y in ("2024","2025")))
+
 def choose_focus(evidence,tasks):
     active_failures=[r for r in evidence.get("failure_diagnostics",[]) if not r.get("superseded",True)]
     if active_failures:
@@ -8,6 +18,11 @@ def choose_focus(evidence,tasks):
                 "eligible_run_ids":[r["run_id"] for r in active_failures],
                 "next_action":"Investigate sanitized error evidence; only an independently tested allowlisted research CI fix may be committed directly to ea-ci"}
     trade_audit=evidence.get("trade_audit") or {}
+    if confirmed_early_dd_halt(trade_audit):
+        return {"task_id":"AI-004","phase":"analyze_early_risk_halt",
+                "reason":"Verified 2024/2025 source bars and M5 signals exist, but baseline continuous simulation halted at total 10% equity drawdown during 2023",
+                "eligible_run_ids":[],
+                "next_action":"Inspect earliest 2023 max-DD event, stop/take chronology, signal-to-entry rejection causes, and broker-cost assumptions; retain max DD <=10% and do not optimize holdout"}
     if trade_audit.get("status")=="analyzed" and trade_audit.get("training_only") is True:
         arms_audit=trade_audit.get("arms") or {}
         traded_years=set()
