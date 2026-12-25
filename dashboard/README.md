@@ -4,10 +4,10 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Install fixed research dependencies**
+**Sedang berjalan: queued**
 
-- Run terakhir: [#51815447527](https://github.com/ayabenz/mt5/actions/runs/51815447527) — `in\_progress` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T16:35:12Z` (UTC).
+- Run terakhir: [#51815639623](https://github.com/ayabenz/mt5/actions/runs/51815639623) — `pending` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T16:36:45Z` (UTC).
 - Generasi saat ini: **2**, progress **3 / 12**; selesai pada generasi sebelumnya: **12**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
