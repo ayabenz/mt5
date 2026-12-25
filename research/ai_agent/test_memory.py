@@ -1,5 +1,5 @@
 import unittest
-from memory import build_context, INPUT_BYTES, archive_index, retrieve
+from memory import build_context, INPUT_BYTES, archive_index, retrieve, compact_model_evidence
 import json
 
 class ContextTests(unittest.TestCase):
@@ -10,6 +10,18 @@ class ContextTests(unittest.TestCase):
         self.assertGreaterEqual(context["journal_omitted"],22)
         self.assertEqual(context["recent_journal"][-1]["run_id"],29)
         self.assertLessEqual(len(prompt.encode())+len(json.dumps(context).encode()),INPUT_BYTES)
+    def test_trade_risk_summary_survives_context_compaction(self):
+        records=[{"run_id":i,"decision":{"next_test":"x"*1500}} for i in range(20)]
+        evidence={"runs":[{"id":i,"workflow":"dukascopy-v3-training.yml"} for i in range(30)],
+                  "performance_gate":{"strategy_approved":False,"arms":[{"arm":"baseline","blockers":["max_drawdown"]}]},
+                  "trade_audit":{"status":"analyzed","training_only":True,
+                      "arms":{"baseline":{"trades":53,"by_year":{"2023":{"trades":53}},
+                          "halted_by_total_dd":True}}}}
+        prompt,context=build_context(evidence,records)
+        self.assertTrue(context["current_evidence"]["trade_audit"]["arms"]["baseline"]["halted_by_total_dd"])
+        self.assertEqual(context["current_evidence"]["trade_audit"]["arms"]["baseline"]["by_year"]["2023"]["trades"],53)
+        self.assertLessEqual(len(prompt.encode())+len(json.dumps(context).encode()),INPUT_BYTES)
+        self.assertEqual(context["journal_total"],20)
     def test_required_context_fails_closed(self):
         with self.assertRaises(ValueError):
             build_context({"big":"x"*INPUT_BYTES},[])

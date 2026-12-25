@@ -57,14 +57,61 @@ def retrieve(records, evidence, active_task):
     selected = [r for _,r in ranked[:4] if score(r)>0]
     return compact(selected + recent)
 
+def compact_model_tasks(tasks,focus):
+    """Preserve active acceptance criteria, but summarize non-active task history."""
+    selected=[]
+    for item in tasks["tasks"]:
+        row={k:item.get(k) for k in ("id","status","title")}
+        if item.get("id")==focus["task_id"]:
+            row["acceptance"]=item.get("acceptance",[])[:8]
+            row["blockers"]=item.get("blockers",[])[:4]
+            row["evidence"]=str(item.get("evidence",""))[:500]
+        selected.append(row)
+    return {"active_task":tasks["active_task"],"focus_task":focus["task_id"],
+            "tasks":selected,"full_registry_in_journal":True}
+
+def compact_model_evidence(evidence):
+    """Bound model context while retaining per-year signal and drawdown flags."""
+    result={k:evidence[k] for k in ("scope","limitations","current_configuration") if k in evidence}
+    result["runs"]=sorted(evidence.get("runs",[]),key=lambda r:r.get("id",0),reverse=True)[:12]
+    result["metrics"]=(evidence.get("metrics") or [])[:4]
+    result["failure_diagnostics"]=(evidence.get("failure_diagnostics") or [])[:3]
+    gate=evidence.get("performance_gate") or {}
+    if gate:
+        result["performance_gate"]={
+            "training_only":gate.get("training_only"),
+            "strategy_approved":gate.get("strategy_approved"),
+            "arms":[{k:arm.get(k) for k in
+                     ("arm","passes_numeric_targets","blockers","profit_factor_delta_from_baseline")}
+                    for arm in gate.get("arms",[])[:4]]}
+    trade=evidence.get("trade_audit") or {}
+    if trade:
+        arms={}
+        for name,arm in list((trade.get("arms") or {}).items())[:4]:
+            arms[name]={k:arm.get(k) for k in
+                ("trades","net_pnl_idr","win_fraction","longest_consecutive_loss",
+                 "by_year","halted_by_total_dd","observed_max_dd_event_utc","m5_signals_by_year")}
+        result["trade_audit"]={
+            "status":trade.get("status"),"training_only":trade.get("training_only"),
+            "strategy_approved":trade.get("strategy_approved"),
+            "training_m1_bars_by_year":trade.get("training_m1_bars_by_year"),
+            "m5_signals_unfiltered_by_year":trade.get("m5_signals_unfiltered_by_year"),
+            "risk_halt_limitation":trade.get("risk_halt_limitation"),"arms":arms}
+    return result
+
 def build_context(evidence, records):
     prompt = (ROOT/"MASTER_PROMPT.md").read_text()
     tasks = json.loads((ROOT/"TASKS.json").read_text())
     focus = record_focus(evidence,tasks)
+    # Reject oversized arbitrary input; don't silently omit untrusted required evidence.
+    if len(json.dumps(evidence,ensure_ascii=True,allow_nan=False)) > INPUT_BYTES:
+        raise ValueError("Required context exceeds budget")
+    model_tasks=compact_model_tasks(tasks,focus)
+    model_evidence=compact_model_evidence(evidence)
     recent = retrieve(records, evidence, focus["task_id"])
     index = archive_index(records)
     while True:
-        context = {"tasks":tasks,"research_focus":focus,"controller_agenda":agenda(evidence),"current_evidence":evidence,"recent_journal":recent,
+        context = {"tasks":model_tasks,"research_focus":focus,"controller_agenda":agenda(evidence),"current_evidence":model_evidence,"recent_journal":recent,
                    "archive_index":index,"journal_total":len(records),"journal_omitted":len(records)-len(recent)}
         payload = json.dumps(context, ensure_ascii=True, allow_nan=False)
         if len(prompt.encode())+len(payload.encode()) <= INPUT_BYTES:
@@ -127,6 +174,9 @@ def publish():
     performance = read_json(OUT/"performance-audit.json")
     if performance is not None:
         evidence["performance_gate"] = performance
+    trades = read_json(OUT/"trade-audit.json")
+    if trades is not None:
+        evidence["trade_audit"] = trades
     focus = record_focus(evidence,tasks)
     freshness=read_json(OUT/"freshness-audit.json")
     upstream=read_json(OUT/"upstream-audit.json")
