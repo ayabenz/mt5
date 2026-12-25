@@ -53,9 +53,15 @@ def published_count():
     tree=github(REPO+"/git/trees/ea-ci?recursive=1")
     if tree.get("truncated"):
         raise ValueError("Incomplete tree")
-    return len([f for f in tree["tree"] if f.get("type")=="blob" and
-        f["path"].startswith("research/strategy_experiments_risk2_dailydd5/experiment_")
-        and f["path"].endswith(".json")])
+    files=[f["path"] for f in tree["tree"] if f.get("type")=="blob" and
+           f["path"].endswith(".json") and "/experiment_" in f["path"]]
+    gens=[int(p.split("/generation_")[1][:3]) for p in files
+          if p.startswith("research/strategy_campaigns/generation_")]
+    if gens:
+        prefix="research/strategy_campaigns/generation_%03d/experiment_"%max(gens)
+    else:
+        prefix="research/strategy_experiments_risk2_dailydd5/experiment_"
+    return sum(p.startswith(prefix) for p in files)
 
 def main():
     rows=github(REPO+"/actions/workflows/"+WORKFLOW+"/runs?branch=ea-ci&per_page=12").get("workflow_runs",[])
