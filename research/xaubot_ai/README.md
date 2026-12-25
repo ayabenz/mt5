@@ -21,6 +21,18 @@ python research/xaubot_ai/experiment.py --upstream _vendor/xaubot-ai \
   --csv /path/to/verified_m5_utc_closed.csv --out output/xaubot-histdata-direction-research.json
 ```
 
+A SHA256-checked converter is now available for the **existing audited normalized tick format** (the exact output of `scripts/prepare-histdata-mt5-utc.py`): `utc_timestamp_msc,bid,ask,source_volume` in `.csv.gz`. It creates bid-based M5 OHLCV, counts ticks as volume, records missing slots rather than filling them, and **drops the final bar whose close cannot be confirmed**. Provide the SHA256 of the gzipped file from its validated source manifest:
+
+```bash
+python research/xaubot_ai/ticks_to_m5.py \
+  --input /path/to/verified_histdata_utc_ticks.csv.gz \
+  --expected-sha256 YOUR_VERIFIED_GZ_SHA256 \
+  --out /path/to/verified_m5_utc_closed.csv \
+  --report /path/to/m5_aggregation_provenance.json
+```
+
+Important: real XAUUSD weekend closures and session pauses create legitimate missing five-minute slots. **The current ML training adapter intentionally fails on any such gaps rather than pretending the history is contiguous.** A later market-hours-aware gap manifest and multi-month walk-forward export are needed before historical classification or P/L comparisons can run. The converter cannot certify tick-history completeness on its own.
+
 The CSV path **is not committed** and is not downloaded by the default workflow. Real input produces classification accuracy only; to compare net profit against Strategy 1, the next phase requires an order-free historical tick-level execution simulator with bid/ask, brokerage charges, news history, min lot, fixed 18,000 IDR/USD risk bound, 1% risk/order, 3% daily DD, 10% max DD, one-position limit and matching tester period. Training = Jan 2023–Apr 2025, validation = May 2025–Jan 2026, untouched holdout = Feb–Nov 2026. Never tune on holdout.
 
 ## Caveats
