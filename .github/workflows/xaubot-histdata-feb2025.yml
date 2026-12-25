@@ -119,6 +119,23 @@ jobs:
           assert m['upstream_sha']=='10301c8665443d2b83569840df65de49b6890cbe'
           print('XAUBOT_REAL_HISTDATA_CLASSIFICATION_ONLY_VALIDATED')
           PY
+      - name: Compare causal 12-bar SMC breakout features in three fixed training folds
+        shell: bash
+        run: |
+          python research/xaubot_ai/walk_forward.py \
+            --upstream _vendor/xaubot-ai --csv input/m5-closed.csv \
+            --out output/xaubot-feb2025-smc-walkforward.json
+          python - <<'PY'
+          import json
+          m=json.load(open('output/xaubot-feb2025-smc-walkforward.json'))
+          assert len(m['folds'])==3 and m['trades_executed']==0
+          assert m['labels_crossing_gaps']==0
+          assert m['selection_approved'] is False
+          for fold in m['folds']:
+              assert fold['purge_bars']==5
+              assert fold['train_samples']>=120 and fold['test_samples']>=40
+          print('XAUBOT_SMC_THREE_FOLD_CAUSAL_RESEARCH_VALIDATED')
+          PY
       - name: Remove raw training tick and bar data before artifact publishing
         if: always()
         shell: bash
@@ -128,5 +145,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: xaubot-histdata-feb2025-sanitized
-          path: output/xaubot-histdata-feb2025.json
+          path: |
+            output/xaubot-histdata-feb2025.json
+            output/xaubot-feb2025-smc-walkforward.json
           retention-days: 7
