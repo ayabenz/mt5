@@ -71,7 +71,7 @@ def main():
     for month in MONTHS:
         folder=args.root/month
         def read(name):
-            return json.loads((folder/name).read_text("utf8-sig"))
+            return json.loads((folder/name).read_text("utf-8-sig"))
         rows.extend(audit_month(month,
              read(f"xaubot-histdata-{month}.json"),
              read(f"xaubot-{month}-smc-walkforward.json"),
