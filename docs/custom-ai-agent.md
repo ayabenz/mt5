@@ -41,3 +41,6 @@ custom-ai-scheduler.yml is staged on ea-ci, not active on main. Native schedule 
 
 ## Duplicate-run suppression
 The controller hashes current allowlisted training evidence and compares it with successful journaled model calls at the exact same ea-ci source SHA. When identical, both the model and proposal jobs skip and a new journal record still captures the execution; a changed commit, new training evidence or previously failed model invocation permits reevaluation. This reduces token usage but does not guarantee all data-dependent updates are seen beyond the allowlisted evidence.
+
+## Isolated source patch draft PR (AI-003)
+When an active allowlisted failure yields a valid single-file unified diff, the publisher now checks applicability with git apply in a temporary directory, parses resulting Python source without executing it, rejects newly introduced high-risk imports, verifies pinned ea-ci SHA and prepares a **DRAFT PR** containing the modified Python research file plus the review document. No EA/MQL5 source, workflows, master prompt or risk configuration is eligible. No code from the model runs in privileged job. A human must review and separately validate/backtest before merging the development PR. The full real API/PR path remains untested until a qualifying failure; mock tests verify exact payload paths and draft base.
