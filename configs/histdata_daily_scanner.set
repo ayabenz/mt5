@@ -1,0 +1,4 @@
+; Scanner is no-order and research-only, never enable real account trading
+TechnicalOnlyNewsExemption=true
+MaxSpreadPrice=0.50
+FixedUSDIDRRate=18000.0
