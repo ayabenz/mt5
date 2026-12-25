@@ -77,7 +77,7 @@ jobs:
             --technical-only-no-news --output output/training-four-arm-audit-v3.json
           python - <<'PY'
           import json
-          o=json.load(open("output/training-four-arm-audit.json"))
+          o=json.load(open("output/training-four-arm-audit-v3.json"))
           assert o["holdout_untouched"] and o["training_only_no_validation_evaluated"]
           assert len(o["arms"])==4 and o["selection_approved"] is False
           b=o["arms"]["baseline"]
