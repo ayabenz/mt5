@@ -10,8 +10,18 @@ class Contract(unittest.TestCase):
    m.verify(m.synthetic().reverse())
  def test_missing_bar(self):
   df=m.synthetic()
-  with self.assertRaisesRegex(ValueError,"irregular"):
-   m.verify(df.slice(0,300).vstack(df.slice(301)))
+  gapped=df.slice(0,300).vstack(df.slice(301))
+  m.verify(gapped)
+  ids=m.segments(gapped)
+  self.assertEqual(ids[299],0)
+  self.assertEqual(ids[300],1)
+ def test_misaligned_bar_rejected(self):
+  from datetime import timedelta
+  df=m.synthetic()
+  times=df["time"].to_list()
+  times[300]=times[300]+timedelta(seconds=1)
+  with self.assertRaisesRegex(ValueError,"misaligned"):
+   m.verify(df.with_columns(__import__("polars").Series("time",times)))
  def test_feature_whitelist(self):
   for x in ("target","target_return","future_close","swing_high"):
    self.assertNotIn(x,m.FEATURES)
