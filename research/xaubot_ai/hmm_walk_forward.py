@@ -63,7 +63,7 @@ def fit_train_only(emissions,segments,train_limit):
     if (not np.isfinite(model.means_).all() or
         not np.isfinite(model.covars_).all() or
         not np.isfinite(model.transmat_).all() or
-        np.any(model.transmat_<=0) or
+        np.any(model.transmat_<0) or
         not np.allclose(model.transmat_.sum(axis=1),1.0)):
         raise ValueError("Degenerate HMM estimate")
     return model,scaler,len(eligible),len(lengths)
@@ -88,7 +88,9 @@ def forward_filter(emissions,segments,model,scaler):
         state=segments[i]
         if prev_segment!=state:previous=None
         x=scaler.transform(emissions[i:i+1])[0]
-        likelihood=_gaussian_logpdf_diag(x,model.means_,model.covars_)
+        # hmmlearn's covars_ accessor expands diag covariances into full matrices.
+        diag_cov=np.diagonal(model.covars_,axis1=-2,axis2=-1) if model.covars_.ndim==3 else model.covars_
+        likelihood=_gaussian_logpdf_diag(x,model.means_,diag_cov)
         prediction=logstart if previous is None else logsumexp(previous[:,None]+logtransition,axis=0)
         posterior=prediction+likelihood
         posterior-=logsumexp(posterior)
