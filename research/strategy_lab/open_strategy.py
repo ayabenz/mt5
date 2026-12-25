@@ -13,7 +13,7 @@ import pandas as pd
 
 KINDS={"ema","sma","rsi","roc","zscore","bollinger_upper",
        "bollinger_lower","donchian_high","donchian_low",
-       "volume_sma","volume_ratio","atr"}
+       "volume_sma","volume_ratio","atr","formula"}
 FRAMES={"M5":("5min",5),"M15":("15min",15),"H1":("1h",60)}
 PRICE_SOURCES={"open","high","low","close","volume"}
 OPERATORS={"gt","lt","gte","lte","cross_up","cross_down","and","or","not"}
@@ -30,6 +30,58 @@ def _finite(x):
 def _strict_keys(obj,keys):
     return type(obj) is dict and set(obj)==set(keys)
 
+def validate_formula(node,known,depth=0,state=None):
+    """Typed numeric AST for user-invented indicators; no eval/exec."""
+    if state is None:state={"nodes":0}
+    state["nodes"]+=1
+    if state["nodes"]>36 or depth>5 or type(node) is not dict:
+        raise ValueError("Formula exceeds bounded complexity")
+    if len(node)==1:
+        if "ref" in node and type(node["ref"]) is str and node["ref"] in known:
+            return {"ref":node["ref"]}
+        if "value" in node and _finite(node["value"]) and abs(node["value"])<=100000:
+            return {"value":float(node["value"])}
+    op=node.get("op")
+    if op in ("add","sub","mul","div") and _strict_keys(node,{"op","left","right"}):
+        return {"op":op,"left":validate_formula(node["left"],known,depth+1,state),
+                "right":validate_formula(node["right"],known,depth+1,state)}
+    if op=="lag" and _strict_keys(node,{"op","arg","bars"}):
+        if type(node["bars"]) is not int or not 1<=node["bars"]<=60:
+            raise ValueError("Formula lag must be strictly historical")
+        return {"op":op,"bars":node["bars"],
+                "arg":validate_formula(node["arg"],known,depth+1,state)}
+    if op in ("rolling_mean","rolling_std","rolling_min","rolling_max") and _strict_keys(node,{"op","arg","window"}):
+        if type(node["window"]) is not int or not 2<=node["window"]<=240:
+            raise ValueError("Invalid formula window")
+        return {"op":op,"window":node["window"],
+                "arg":validate_formula(node["arg"],known,depth+1,state)}
+    raise ValueError("Unsupported formula operation")
+
+def calculate_formula(node,frame,prior):
+    values={"open":frame.bid_open.astype(float),"high":frame.bid_high.astype(float),
+            "low":frame.bid_low.astype(float),"close":frame.bid_close.astype(float),
+            "volume":frame.bid_volume.astype(float),**prior}
+    groups=frame["segment"]
+    def calc(e):
+        if "ref" in e:return values[e["ref"]]
+        if "value" in e:return pd.Series(e["value"],index=frame.index)
+        op=e["op"]
+        a=calc(e["arg"]) if "arg" in e else None
+        if op=="lag":return a.groupby(groups).shift(e["bars"])
+        if op.startswith("rolling_"):
+            w=e["window"]; grouped=a.groupby(groups)
+            if op=="rolling_mean":return grouped.transform(lambda s:s.rolling(w,min_periods=w).mean())
+            if op=="rolling_std":return grouped.transform(lambda s:s.rolling(w,min_periods=w).std(ddof=0))
+            if op=="rolling_min":return grouped.transform(lambda s:s.rolling(w,min_periods=w).min())
+            return grouped.transform(lambda s:s.rolling(w,min_periods=w).max())
+        a,b=calc(e["left"]),calc(e["right"])
+        if op=="add":return a+b
+        if op=="sub":return a-b
+        if op=="mul":return a*b
+        return a/b.replace(0,np.nan)
+    out=calc(node).replace([np.inf,-np.inf],np.nan)
+    return out
+
 def validate_program(candidate):
     if not _strict_keys(candidate,CANDIDATE_KEYS) or candidate["entry"]!="expression_v1":
         raise ValueError("Expression candidate must have the exact schema")
@@ -39,15 +91,23 @@ def validate_program(candidate):
     known=set(PRICE_SOURCES)|{"atr14"}
     checked=[]
     for spec in indicators:
-        if not _strict_keys(spec,{"id","kind","frame","period","source"}):
+        is_formula=type(spec) is dict and spec.get("kind")=="formula"
+        fields={"id","kind","frame","period","source"} | ({"formula"} if is_formula else set())
+        if not _strict_keys(spec,fields):
             raise ValueError("Unexpected indicator fields")
         i,k,tf,period,source=(spec[x] for x in ("id","kind","frame","period","source"))
         if (type(i) is not str or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,30}",i)
             or i in known or k not in KINDS or tf not in FRAMES
             or type(period) is not int or not 2<=period<=240 or source not in PRICE_SOURCES):
             raise ValueError("Invalid indicator specification")
+        extra={}
+        if is_formula:
+            # Only previously declared indicators in the SAME timeframe may be
+            # referenced. Cycles, future indexing and arbitrary Python are impossible.
+            local=set(PRICE_SOURCES)|{x["id"] for x in checked if x["frame"]==tf}
+            extra["formula"]=validate_formula(spec["formula"],local)
         known.add(i)
-        checked.append({"id":i,"kind":k,"frame":tf,"period":period,"source":source})
+        checked.append({"id":i,"kind":k,"frame":tf,"period":period,"source":source,**extra})
     state={"nodes":0}
     def check_expression(node,depth):
         state["nodes"]+=1
@@ -85,8 +145,10 @@ def validate_program(candidate):
             "buy_rule":buy,"sell_rule":sell,
             "exit":{"sl_atr":float(ex["sl_atr"]),"reward_risk":float(ex["reward_risk"])}}
 
-def _series(frame,spec):
+def _series(frame,spec,prior=None):
     kind,period=spec["kind"],spec["period"]
+    if kind=="formula":
+        return calculate_formula(spec["formula"],frame,prior or {})
     source=spec["source"]
     col={"open":"bid_open","high":"bid_high","low":"bid_low",
          "close":"bid_close","volume":"bid_volume"}[source]
@@ -156,8 +218,10 @@ def compile_program(frame,candidate):
         if not configured:continue
         higher=frames[tf].copy()
         duration=FRAMES[tf][1]
+        by_id={}
         for spec in configured:
-            higher[spec["id"]]=_series(higher,spec)
+            by_id[spec["id"]]=_series(higher,spec,by_id)
+            higher[spec["id"]]=by_id[spec["id"]]
         higher=higher[["segment"]+[s["id"] for s in configured]]
         higher["available"]=higher.index+pd.Timedelta(minutes=duration)
         aligned=pd.merge_asof(aligned.sort_values("decision"),higher.sort_values("available"),
@@ -166,9 +230,11 @@ def compile_program(frame,candidate):
         if "segment_x" in aligned:aligned=aligned.rename(columns={"segment_x":"segment"})
         for spec in configured:
             values[spec["id"]]=aligned[spec["id"]]
+    m5_values={}
     for spec in p["indicators"]:
         if spec["frame"]=="M5":
-            values[spec["id"]]=_series(m5,spec)
+            m5_values[spec["id"]]=_series(m5,spec,m5_values)
+            values[spec["id"]]=m5_values[spec["id"]]
     # Merge_asof changes the index, so force every feature to positional vectors.
     items={name:pd.Series(np.asarray(v,dtype=float),index=aligned.index)
            for name,v in values.items()}
