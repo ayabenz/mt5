@@ -62,3 +62,6 @@ The agent runs a fail-closed, read-only training ledger audit on the frozen four
 
 ## PR-free direct repairs on ea-ci
 For an unsuperseded current CI failure affecting one allowlisted Python research module only, model may suggest a single bounded diff. A separate read-only no-secret validation job stages the exact patch and runs the Dukascopy Python regression suite. A separate write-only publisher revalidates patch applicability and digest, checks GitHub branch SHA against source, and updates **ea-ci** using a non-force Git ref update. It never modifies main, EA source, workflows, risk controls, tests or the untouched holdout. No PR is created. Validation failure or a moved branch means no write. This is not an autonomous trading strategy editor and no model code runs in a credentialed job.
+
+## Autonomous research focus after healthy CI
+The controller no longer loops over superseded AI-003 failures. When all observed frozen training trades occur in 2023, it prioritizes a *coverage investigation*, not premature parameter tuning; absent trades are not asserted to be absent source data. Direct commits to ea-ci remain available solely for validated allowlisted research CI repairs. No PR generation, no trading or risk-limit changes. The model cannot authorize new experiments merely by prose.

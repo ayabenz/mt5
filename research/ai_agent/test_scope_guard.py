@@ -20,6 +20,15 @@ class GuardTests(unittest.TestCase):
         self.assertIn("stop_take_mismatch",result["signatures"])
         self.assertIn("missing_training_audit",result["signatures"])
         self.assertNotIn("private-secret-value",str(result))
+    def test_coverage_agenda_not_stuck_in_historical_failure(self):
+        ev={"failure_diagnostics":[{"run_id":7,"superseded":True}],
+            "trade_audit":{"status":"analyzed","training_only":True,
+                "arms":{"baseline":{"trades":53,"by_year":{"2023":{"trades":53}}}}}}
+        self.assertEqual(agenda(ev)["kind"],"verify_training_coverage")
+    def test_rejects_manufactured_failure_on_training_focus(self):
+        ev={"performance_gate":{"arms":[{"arm":"baseline"}],"strategy_approved":False}}
+        d={"action":"report","run_id":None,"next_test":"Trigger a new failure for AI-003 validation"}
+        self.assertEqual(validate_scope(d,ev),(False,"superseded_ci_or_pr_reproposal"))
     def test_safe_fallback(self):
         self.assertEqual(safe_report({},"blocked")["action"],"report")
 
