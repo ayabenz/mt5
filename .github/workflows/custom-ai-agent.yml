@@ -119,7 +119,7 @@ jobs:
           subprocess.run(["gh","run","rerun",str(rid),"--failed","--repo","ayabenz/mt5"],check=True,timeout=30)
           PY
   journal:
-    needs: [planner, retry]
+    needs: [planner, retry, propose, publish-proposal]
     if: always() && github.ref == 'refs/heads/ea-ci'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -141,10 +141,18 @@ jobs:
         with:
           name: custom-ai-research-decision
           path: agent-output
+      - name: Download optional AI proposal metadata
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: custom-ai-patch-proposal
+          path: proposal
       - name: Append actual outcomes to persistent journal
         env:
           GH_TOKEN: ${{ github.token }}
           PLANNER_RESULT: ${{ needs.planner.result }}
+          PROPOSE_RESULT: ${{ needs.propose.result }}
+          PUBLISH_PROPOSAL_RESULT: ${{ needs.publish-proposal.result }}
           RETRY_RESULT: ${{ needs.retry.result }}
           CONFIG_STEP: ${{ needs.planner.outputs.config_step }}
           MODEL_STEP: ${{ needs.planner.outputs.model_step }}

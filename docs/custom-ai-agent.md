@@ -30,3 +30,5 @@ Log retrieval fix: use gh run view --job <id> --log instead of gh api job logs, 
 
 ## Review-only AI patch proposals
 On ea-ci pushes with AI_ENABLED=true, the propose job consumes sanitized training diagnostics and requests a unified diff only when an allowlisted current failure is not superseded. AI code is **never executed or applied**. The independent publish-proposal job holds write permission but no AI/broker/Drive credentials; it writes a markdown proposal on ai-proposal/<run_id> and attempts a DRAFT PR targeting ea-ci. Repository policy may forbid workflow-created PRs; this is unverified until a real qualifying failure. No direct edit to existing code, no main merge, no real trading. Branch creation and PR are only attempted if validated model output recommends a patch. Reviewer must independently apply and validate changes.
+
+The journal now waits for proposal/publisher job results and records proposal action and target (never the diff body). Unit tests specifically cover valid unified diff header handling.

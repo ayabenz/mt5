@@ -115,6 +115,8 @@ def prepare():
 def publish():
     # Only controller outputs; never publish raw logs or credentials.
     tasks = json.loads((ROOT/"TASKS.json").read_text())
+    proposal=read_json(Path("proposal/patch-proposal.json"))
+    proposal_summary=({"action":proposal.get("action"),"target_file":proposal.get("target_file")} if proposal else None)
     record = {"run_id":int(os.environ["GITHUB_RUN_ID"]),
               "attempt":int(os.environ["GITHUB_RUN_ATTEMPT"]),
               "sha":os.environ["GITHUB_SHA"],
@@ -124,6 +126,8 @@ def publish():
                          "query model if enabled","retry only if explicitly authorized"],
               "outcomes":{"planner":os.environ["PLANNER_RESULT"],
                           "retry":os.environ["RETRY_RESULT"],
+                          "propose":os.environ.get("PROPOSE_RESULT",""),
+                          "publish_proposal":os.environ.get("PUBLISH_PROPOSAL_RESULT",""),
                           "model_step":os.environ["MODEL_STEP"],
                           "config_step":os.environ.get("CONFIG_STEP",""),
                           "policy_step":os.environ["POLICY_STEP"],
@@ -135,6 +139,7 @@ def publish():
               "context_audit":read_json(OUT/"context-audit.json"),
               "config_audit":read_json(OUT/"config-audit.json"),
               "scope_audit":read_json(OUT/"scope-audit.json"),
+              "proposal_summary":proposal_summary,
               "notes":"Decision is proposed work, not executed experiment. Retry success means dispatch only."}
     existing=load_records()
     if any(r["run_id"]==record["run_id"] and r["attempt"]==record["attempt"] for r in existing):
