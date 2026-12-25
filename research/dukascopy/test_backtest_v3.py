@@ -62,6 +62,15 @@ class EntryMinuteExecution(unittest.TestCase):
         self.assertEqual(r["gap_stops"],1)
         self.assertLess(r["net_closed_pnl_idr"],-30000)
 
+    def test_bounded_strategy_exit_policy(self):
+        df=bars([(100,101,98,100)])
+        signal=event(df.index[0])
+        m.simulate(df,signal,0,0,exit_policy={"sl_atr":2.0,"reward_risk":2.5})
+        with self.assertRaises(ValueError):
+            m.simulate(df,signal,0,0,exit_policy={"sl_atr":50,"reward_risk":1})
+        with self.assertRaises(ValueError):
+            m.simulate(df,signal,0,0,exit_policy={"sl_atr":1.5,"reward_risk":1,"risk":.99})
+
     def test_user_authorized_risk_policy(self):
         df=bars([(100,101.0,98.0,100)])
         event_frame=event(df.index[0])

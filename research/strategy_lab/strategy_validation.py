@@ -53,9 +53,10 @@ def validate_period(frame,candidate,files):
     # Signal preparation sees ONLY periods strictly before validation end.
     frame=frame.loc[(frame.index>=WARMUP_START)&(frame.index<VAL_END)]
     signals=strategy_signals(frame,candidate)
+    exit_policy=candidate.get("exit") if candidate.get("entry")=="expression_v1" else None
     trade_bars=frame.loc[(frame.index>=VAL_START)&(frame.index<VAL_END)]
     decisions=signals.loc[(signals.index>=VAL_START)&(signals.index<VAL_END)]
-    result=simulate(trade_bars,decisions,3.5,.05,include_trades=True)
+    result=simulate(trade_bars,decisions,3.5,.05,include_trades=True,exit_policy=exit_policy)
     diagnosis=analyze(result)
     result.pop("trade_ledger",None)
     fields=("trades","profit_factor","net_closed_pnl_idr",

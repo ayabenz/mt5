@@ -22,6 +22,9 @@ ENTRIES={"trend_pullback","trend_breakout","trend_retest","channel_breakout_6","
 MAX_EXPERIMENTS=12
 
 def validate(candidate):
+    if type(candidate) is dict and candidate.get("entry")=="expression_v1":
+        from open_strategy import validate_program
+        return validate_program(candidate)
     if type(candidate) is not dict or set(candidate)!=CANDIDATE_KEYS:
         raise ValueError("Unknown candidate fields")
     if candidate["entry"] not in ENTRIES or type(candidate["entry"]) is not str:
@@ -55,6 +58,9 @@ def align_higher(m5,higher,duration,prefix):
 
 def strategy_signals(frame,candidate):
     c=validate(candidate)
+    if c["entry"]=="expression_v1":
+        from open_strategy import compile_program
+        return compile_program(frame,c)
     if frame.index.tz is None or frame.index.has_duplicates:
         raise ValueError("Timezone-aware unique bid/ask M1 required")
     m5=indicator_bars(closed_bars(frame,"5min",5))
@@ -149,11 +155,12 @@ def training_report(frame,candidate,files):
     import hashlib
     entry=strategy_signals(frame,c)
     baseline=signals(frame)
-    candidate_result=simulate(frame,entry,3.5,.05,include_trades=True)
+    exit_policy=c.get("exit") if c["entry"]=="expression_v1" else None
+    candidate_result=simulate(frame,entry,3.5,.05,include_trades=True,exit_policy=exit_policy)
     diagnosis=analyze(candidate_result)
     candidate_result.pop("trade_ledger",None)
     # Same frozen signals, higher transaction costs; no parameter tuning.
-    stressed=simulate(frame,entry,7.0,.10)
+    stressed=simulate(frame,entry,7.0,.10,exit_policy=exit_policy)
     base_result=simulate(frame,baseline,3.5,.05)
     annual={}
     for year,lo,hi in [("2023","2023-01-01","2024-01-01"),
@@ -163,7 +170,7 @@ def training_report(frame,candidate,files):
         de=(entry.index>=pd.Timestamp(lo,tz="UTC"))&(entry.index<pd.Timestamp(hi,tz="UTC"))
         part=frame.loc[mask]
         if part.empty: raise ValueError("Missing calendar year")
-        r=simulate(part,entry.loc[de],3.5,.05)
+        r=simulate(part,entry.loc[de],3.5,.05,exit_policy=exit_policy)
         annual[year]={k:r.get(k) for k in
             ("trades","net_closed_pnl_idr","profit_factor","max_equity_drawdown_estimate",
              "halted_by_total_dd")}

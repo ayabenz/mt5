@@ -102,7 +102,7 @@ def signals(df):
 
 
 def simulate(df, decision, commission, slippage, cash=6_000_000.,
-             fx=18_000., risk=.02, include_trades=False):
+             fx=18_000., risk=.02, include_trades=False, exit_policy=None):
     """Simulate entry at first quote (M1 open) after completed M5 signal.
 
     In the entry minute, check STOP before TP (conservative path when OHLC
@@ -112,6 +112,16 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
     """
     if not (0 < risk <= .02 and fx > 0 and cash > 0 and commission >= 0 and slippage >= 0):
         raise ValueError("Invalid risk/currency/cost inputs")
+    if exit_policy is None:
+        sl_atr,rr=1.5,1.5
+    else:
+        if (type(exit_policy) is not dict or set(exit_policy)!={"sl_atr","reward_risk"}
+            or type(exit_policy["sl_atr"]) not in (int,float)
+            or type(exit_policy["reward_risk"]) not in (int,float)
+            or float(exit_policy["sl_atr"]) not in (.75,1.,1.5,2.,2.5,3.)
+            or float(exit_policy["reward_risk"]) not in (1.,1.25,1.5,2.,2.5,3.)):
+            raise ValueError("Unsafe or malformed exit policy")
+        sl_atr,rr=float(exit_policy["sl_atr"]),float(exit_policy["reward_risk"])
     initial = cash
     peak = cash
     day_start = cash
@@ -205,7 +215,7 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
         if spread<0 or spread>.50:
             rejected["spread"]+=1
             continue
-        dist=1.5*float(row["atr14"])
+        dist=sl_atr*float(row["atr14"])
         if not math.isfinite(dist) or dist<=0:
             rejected["invalid_signal"]+=1
             continue
@@ -217,7 +227,7 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
             continue
         pos=dict(risk_budget_idr=lot*per_lot_loss,entry_atr14=float(row["atr14"]),
                  entry=entry,sl=entry-direction*dist,
-                 tp=entry+direction*1.5*dist,lot=min(lot,100),
+                 tp=entry+direction*rr*dist,lot=min(lot,100),
                  dir=direction,time=ts,
                  source_features={k:float(row[k]) for k in
                     ("rel_volume","body_strength","trend_sep_atr") if k in row.index})
