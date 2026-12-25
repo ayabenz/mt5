@@ -2,6 +2,10 @@
 # No PR creation: bounded fixes may commit directly to ea-ci only after isolated CI tests.
 name: Pinned AI autonomous research loop
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/custom-ai-scheduler.yml'
   pull_request:
     paths:
       - '.github/workflows/custom-ai-scheduler.yml'
