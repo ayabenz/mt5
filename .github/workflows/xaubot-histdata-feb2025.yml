@@ -83,6 +83,14 @@ jobs:
           python scripts/prepare-histdata-mt5-utc.py \
             --zip input/source.zip --manifest input/manifest.json --month 202502 \
             --output input/utc-ticks.csv.gz --report input/normalization.json
+          python - <<'PY'
+          import json
+          n=json.load(open('input/normalization.json'))
+          assert n['source_month']=='202502' and n['ticks']==5815784
+          assert n['source_zip_sha256']=='324884445f32fb0fa744d907416183c02b2f879cc4119722e5d9727cd01714b1'
+          assert not n['observed_clock_rollbacks']
+          print('HISTDATA_FEB2025_COMPLETE_SOURCE_ROWS_VERIFIED', n['ticks'])
+          PY
           sha=$(sha256sum input/utc-ticks.csv.gz | cut -d ' ' -f1)
           python research/xaubot_ai/ticks_to_m5.py \
             --input input/utc-ticks.csv.gz --expected-sha256 "$sha" \
