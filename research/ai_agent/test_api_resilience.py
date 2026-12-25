@@ -42,9 +42,9 @@ class EndpointRetryTests(unittest.TestCase):
         error=urllib.error.HTTPError("https://example.invalid",429,"rate",{"Retry-After":"3600"},None)
         opener=MagicMock()
         opener.open.side_effect=error
-        with patch("agent.build_context",return_value=("policy",{"runs":[]})), \\
-             patch("agent.urllib.request.build_opener",return_value=opener), \\
-             patch("time.sleep") as sleep:
+        with (patch("agent.build_context",return_value=("policy",{"runs":[]})), 
+             patch("agent.urllib.request.build_opener",return_value=opener), 
+             patch("time.sleep") as sleep):
             raw,state=call_model({"runs":[]},"TEST_TOKEN",[])
         self.assertIsNone(raw)
         self.assertEqual(state["category"],"rate_limit")
@@ -56,9 +56,9 @@ class EndpointRetryTests(unittest.TestCase):
         success=io.BytesIO(json.dumps({"choices":[{"message":{"content":"ok"}}]}).encode())
         opener=MagicMock()
         opener.open.side_effect=[error,success]
-        with patch("agent.build_context",return_value=("policy",{})), \\
-             patch("agent.urllib.request.build_opener",return_value=opener), \\
-             patch("time.sleep") as sleep:
+        with (patch("agent.build_context",return_value=("policy",{})), 
+             patch("agent.urllib.request.build_opener",return_value=opener), 
+             patch("time.sleep") as sleep):
             raw,state=call_model({"runs":[]},"TEST_TOKEN",[])
         self.assertEqual(raw,"ok")
         self.assertEqual(state["status"],"success")
@@ -67,9 +67,9 @@ class EndpointRetryTests(unittest.TestCase):
     def test_401_never_retries(self):
         error=urllib.error.HTTPError("https://example.invalid",401,"auth",{},None)
         opener=MagicMock();opener.open.side_effect=error
-        with patch("agent.build_context",return_value=("policy",{})), \\
-             patch("agent.urllib.request.build_opener",return_value=opener), \\
-             patch("time.sleep") as sleep:
+        with (patch("agent.build_context",return_value=("policy",{})), 
+             patch("agent.urllib.request.build_opener",return_value=opener), 
+             patch("time.sleep") as sleep):
             raw,state=call_model({"runs":[]},"TEST_TOKEN",[])
         self.assertIsNone(raw)
         self.assertEqual(state["category"],"auth")
