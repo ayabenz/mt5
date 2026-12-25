@@ -1,6 +1,6 @@
 import unittest
 from datetime import datetime,timezone
-from research_manager import audit,can_start_campaign,directory,permitted_entries,REQUIRED_RISK
+from research_manager import audit,directory,permitted_entries,REQUIRED_RISK
 class ManagerTests(unittest.TestCase):
     def test_audit_negative_never_promotes(self):
         rows=[{"experiment_sequence":i+1,"candidate_id":str(i),
@@ -15,9 +15,7 @@ class ManagerTests(unittest.TestCase):
         self.assertEqual(directory(1),"research/strategy_experiments_risk2_dailydd5")
         self.assertEqual(directory(2),"research/strategy_campaigns/generation_002")
         self.assertNotEqual(directory(1),directory(2))
-    def test_daily_limit_and_generation_grammar(self):
-        now=datetime(2026,12,25,17,tzinfo=timezone.utc)
-        self.assertFalse(can_start_campaign(["2026-12-25T02:00:00+00:00"],now))
-        self.assertTrue(can_start_campaign(["2026-12-24T02:00:00+00:00"],now))
+    def test_generation_grammar_without_daily_gate(self):
         self.assertIn("trend_retest",permitted_entries(2))
+        self.assertIn("trend_impulse",permitted_entries(3))
 if __name__=="__main__":unittest.main()
