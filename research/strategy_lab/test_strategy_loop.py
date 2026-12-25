@@ -14,6 +14,7 @@ class PlannerTests(unittest.TestCase):
         self.assertNotEqual(candidate_id(x),candidate_id(y))
         g,_=fallback([{"candidate_id":candidate_id(x)}],("trend_retest",),{candidate_id(x)})
         self.assertEqual(g["entry"],"trend_retest")
+        self.assertNotIn("code",g)
     def test_model_receives_diagnostic_evidence_not_raw_trades(self):
         d=compact_diagnosis({"primary_observation":"total_drawdown_halt",
                              "realized_r":{"mean":-0.4},

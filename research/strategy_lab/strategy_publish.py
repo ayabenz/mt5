@@ -57,6 +57,7 @@ def check(plan,report):
        "origin":plan["origin"],"experiment_sequence":plan["experiment_sequence"],
        "experiment_budget":MAX_EXPERIMENTS,"generation":plan["generation"],
        "campaign_started_at_utc":plan.get("campaign_started_at_utc"),
+       "research_references":plan.get("research_references",[]),
        "training_only":True,
        "strategy_approved":False,"training_start":"2023-01-01",
        "training_end_exclusive":"2025-05-01",

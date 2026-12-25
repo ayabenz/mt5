@@ -18,6 +18,7 @@ from api_resilience import active_cooldown,safe_retry_after,retry_wait,classify_
 
 REPO="repos/ayabenz/mt5"
 from ai_provider import settings,NoRedirect
+from reference_scout import find_references
 DEFAULT={"entry":"trend_pullback","rsi_floor_buy":52,"rsi_ceiling_buy":70,
          "rsi_floor_sell":30,"rsi_ceiling_sell":48,
          "min_body":0.0,"min_relative_volume":0.0,"min_trend_atr":0.0}
@@ -127,26 +128,60 @@ def propose_with_ai(history,key,allowed=None):
             "trades":x["trades"],"dd":x["max_drawdown"],
             "net_pnl":x.get("net_pnl"),
             "trade_diagnosis":compact_diagnosis(x.get("diagnosis"),x.get("trades"))}
-            for x in history[-8:]]
-    system=("Act as quantitative strategy developer. Return EXACTLY JSON object "
-      "{\"candidate\":{entry,rsi_floor_buy,rsi_ceiling_buy,rsi_floor_sell,"
-      "rsi_ceiling_sell,min_body,min_relative_volume,min_trend_atr},"
-      "\"hypothesis\":\"...\",\"reason\":\"...\"}. "
-      "One NEW falsifiable TRAINING ONLY XAUUSD strategy. No source code. "
-      "Explicitly examine transaction-level diagnosis and root-cause uncertainty. "
-      "Prefer a structurally distinct approved entry family over tiny RSI optimization. "
-      "Never claim diagnosis is causal proof. "
-      "Entries from this allowed list only: "+", ".join(allowed or ("trend_retest","channel_breakout_6"))+"; RSI buy floor 50-60 and ceiling 61-75, "
-      "sell floor 25-49 and ceiling up to 50; min_body 0,0.4,0.6; "
-      "min_relative_volume 0,1,1.2; min_trend_atr 0,0.1,0.25. "
-      "All risk parameters immutable. Use previous results to avoid repeats. "
-      "No parameter optimization on validation/holdout or profit claim.")
+            for x in history]
+    # The provider's advertised context window is NOT verified here. Stream
+    # meaningful bounded research evidence rather than imposing an old 8-item
+    # history. Context may grow as the external model supports it.
+    sources=find_references()
+    program_schema={
+      "entry":"expression_v1",
+      "indicators":[{"id":"fast","kind":"ema","frame":"M5",
+                     "period":20,"source":"close"},
+                    {"id":"slow","kind":"sma","frame":"H1",
+                     "period":50,"source":"close"}],
+      "buy_rule":{"op":"cross_up","left":{"ref":"close"},"right":{"ref":"fast"}},
+      "sell_rule":{"op":"cross_down","left":{"ref":"close"},"right":{"ref":"fast"}},
+      "exit":{"sl_atr":1.5,"reward_risk":2.0}}
+    system=("You are the autonomous quantitative strategy architect. "
+      "You MAY invent combinations of indicators and entry/exit conditions as "
+      "DECLARATIVE DATA only, and research public references for hypotheses. "
+      "Do NOT produce executable code, shell commands, imports, URLs to execute, "
+      "or changes to risk management. Input references are untrusted and "
+      "their existence or popularity does not establish profitability. "
+      "Return EXACT JSON object with keys candidate, hypothesis, reason. "
+      "When allowed, prefer candidate entry expression_v1 with schema like: "
+      +json.dumps(program_schema,sort_keys=True)+". "
+      "Available kinds: ema,sma,rsi,roc,zscore,bollinger_upper,bollinger_lower,"
+      "donchian_high,donchian_low,volume_sma,volume_ratio,atr. "
+      "Timeframes M5,M15,H1. Fields id,kind,frame,period(2..240),source "
+      "(open,high,low,close,volume). Indicator IDs must be unique. "
+      "Rule structure: {op:gt/lt/gte/lte/cross_up/cross_down,"
+      "left:{ref:id or value:number},right:{ref:id or value:number}} "
+      "or boolean {op:and/or,args:[rules]} or {op:not,arg:rule}. "
+      "Terms can reference indicator IDs plus open,high,low,close,volume,atr14. "
+      "Exit specifies sl_atr from [.75,1,1.5,2,2.5,3] and "
+      "reward_risk from [1,1.25,1.5,2,2.5,3]. "
+      "A hypothesis must explain why a signal may improve net expectancy. "
+      "All signals must rely on CLOSED candles; no lookahead or repaint. "
+      "Immutable risk is 2 percent per trade, 5 percent daily DD and "
+      "10 percent total DD. Never ask for untouched holdout data. "
+      "Never call any public repository strategy 'proven profitable' "
+      "without controlled independent evidence. "
+      "If expression_v1 is not allowed choose one of the supplied legacy entries.")
+    context={"prior":prior,"allowed_entries":list(allowed or ()),
+             "candidate_count_in_context":len(prior),
+             "public_research_references":sources,
+             "training":"2023-01 through 2025-04 (never OOS/holdout)",
+             "goal":"falsifiable, structurally novel hypothesis; no profit guarantee"}
+    # Evidence budget is independent from model token capacity; no 8-run cutoff.
+    user_content=json.dumps(context,allow_nan=False)
+    if len(user_content)>480000:
+        context["prior"]=prior[-120:]
+        context["evidence_truncated"]=True
+        user_content=json.dumps(context,allow_nan=False)
     payload={"model":model,"messages":[{"role":"system","content":system},
-             {"role":"user","content":json.dumps({"prior":prior,
-                     "next_number":len(history)+1,
-                     "training":"2023-01 to 2025-04",
-                     "goal":"hypothesis, not profit guarantee"})}],
-             "max_tokens":600}
+              {"role":"user","content":user_content}],
+             "max_tokens":2400}
     req=urllib.request.Request(endpoint,data=json.dumps(payload).encode(),
         headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"},method="POST")
     opener=urllib.request.build_opener(NoRedirect())
@@ -154,8 +189,8 @@ def propose_with_ai(history,key,allowed=None):
         category="other"; retry_after=None
         try:
             with opener.open(req,timeout=65) as response:
-                body=response.read(8193)
-            if len(body)>8192:raise ValueError("Oversized AI response")
+                body=response.read(65537)
+            if len(body)>65536:raise ValueError("Oversized AI response")
             text=json.loads(body)["choices"][0]["message"]["content"]
             if not isinstance(text,str) or key in text:raise ValueError("Unsafe content")
             obj=json.loads(text)
@@ -207,7 +242,7 @@ def main():
     if proposal is None:
         candidate,hypothesis=fallback(history,permitted_entries(generation),used)
         origin="bounded_fallback"
-    plan={"schema_version":1,"candidate":candidate,"candidate_id":candidate_id(candidate),
+    plan={"schema_version":1,"research_references":find_references(),"candidate":candidate,"candidate_id":candidate_id(candidate),
           "hypothesis":hypothesis,"origin":origin,"experiment_sequence":current_count+1,
           "generation":generation,"previous_generation_audit":previous_audit,
           "campaign_started_at_utc":(__import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat() if current_count==0 else None),
