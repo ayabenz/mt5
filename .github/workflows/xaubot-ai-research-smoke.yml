@@ -16,9 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout MT5 branch (no credential persistence)
+      - name: Checkout MT5 development branch (no credential persistence)
         uses: actions/checkout@v4
         with:
+          ref: ea-ci
           persist-credentials: false
       - name: Checkout externally pinned XAUBot AI (untrusted code; no secrets)
         uses: actions/checkout@v4
