@@ -40,6 +40,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
+      issues: read
     steps:
       - name: Fetch immutable reviewed source (no secrets)
         env:
@@ -58,6 +60,15 @@ jobs:
           set -euo pipefail
           python -m compileall -q research/ai_agent
           python -m unittest discover -s research/ai_agent -v
+      - name: Dry-run upstream gate against GitHub API (no secrets, no dispatch)
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_RECHECK: 'false'
+        run: |
+          set -euo pipefail
+          python research/ai_agent/autopilot_gate.py
+          test -s agent-output/upstream-audit.json
 
   preflight:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
