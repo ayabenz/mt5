@@ -31,10 +31,12 @@
         "Model proposes evidence-linked next diagnostic test without repeating completed config checks",
         "No raw logs, code execution or source modification",
         "Extract fixed exception signatures locally without exporting raw logs",
-        "Reject stale configuration proposals and superseded retries deterministically"
+        "Reject stale configuration proposals and superseded retries deterministically",
+        "If a current failure occurs, produce a bounded diff proposal and review-only draft PR; no auto-apply"
       ],
       "blockers": [
-        "Root cause cannot be established from step metadata alone; isolated patch generation remains pending."
+        "Root cause cannot be established from step metadata alone; isolated patch generation remains pending.",
+        "End-to-end draft PR creation remains untested because all observed allowlisted failures were superseded."
       ],
       "evidence": "Run 51773605984 passed controller guard; model repeated completed configuration work and was rejected. Local log retrieval returned unavailable; switch to gh run view --job ... --log to handle redirect. Manual GitHub logs confirmed stop/take assertion and absent audit JSON file."
     },

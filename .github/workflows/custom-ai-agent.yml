@@ -153,3 +153,61 @@ jobs:
           MEMORY_STEP: ${{ needs.planner.outputs.memory_step }}
           RETRY_STEP: ${{ needs.retry.outputs.retry_step }}
         run: python research/ai_agent/memory.py publish
+  propose:
+    needs: planner
+    if: github.ref == 'refs/heads/ea-ci' && needs.planner.result == 'success' && vars.AI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      proposed: ${{ steps.generate.outputs.proposed }}
+    steps:
+      - name: Fetch pinned sources, read-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/download-artifact@v4
+        with:
+          name: custom-ai-research-decision
+          path: agent-output
+      - name: Create bounded proposal without applying code
+        id: generate
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: python research/ai_agent/patch_proposal.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: custom-ai-patch-proposal
+          path: agent-output/patch-proposal.json
+          retention-days: 14
+  publish-proposal:
+    needs: propose
+    if: github.ref == 'refs/heads/ea-ci' && needs.propose.outputs.proposed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Fetch pinned controller without API credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/download-artifact@v4
+        with:
+          name: custom-ai-patch-proposal
+          path: proposal
+      - name: Publish unapplied diff as draft PR to ea-ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python research/ai_agent/publish_proposal.py
