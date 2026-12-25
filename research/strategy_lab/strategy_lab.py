@@ -152,6 +152,8 @@ def training_report(frame,candidate,files):
     candidate_result=simulate(frame,entry,3.5,.05,include_trades=True)
     diagnosis=analyze(candidate_result)
     candidate_result.pop("trade_ledger",None)
+    # Same frozen signals, higher transaction costs; no parameter tuning.
+    stressed=simulate(frame,entry,7.0,.10)
     base_result=simulate(frame,baseline,3.5,.05)
     annual={}
     for year,lo,hi in [("2023","2023-01-01","2024-01-01"),
@@ -179,6 +181,12 @@ def training_report(frame,candidate,files):
             "candidate_m5_signals":int(entry.signal.ne(0).sum()),
             "baseline_m5_signals":int(baseline.signal.ne(0).sum()),
             "diagnosis":diagnosis,
+            "execution_cost_stress":{"commission_usd_per_lot_side":7.0,
+               "slippage_usd_per_oz":0.10,
+               "result":{k:stressed.get(k) for k in
+                   ("trades","profit_factor","net_closed_pnl_idr",
+                    "max_equity_drawdown_estimate","halted_by_total_dd")},
+               "same_frozen_signals":True,"training_only":True},
             "baseline":{k:base_result.get(k) for k in fields},
             "candidate_result":{k:candidate_result.get(k) for k in fields},
             "independent_training_years":annual,

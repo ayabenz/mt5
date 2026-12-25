@@ -39,8 +39,14 @@ class PlannerTests(unittest.TestCase):
              "baseline":{},"candidate_result":{"trades":0},
              "diagnosis":{"schema_version":1,"trade_count":0,"training_only":True,
                           "cannot_establish_causality":True},
+             "execution_cost_stress":{"commission_usd_per_lot_side":7.0,
+                 "slippage_usd_per_oz":0.10,"same_frozen_signals":True,
+                 "training_only":True,"result":{}},
              "research_note":"Research only"}
         self.assertFalse(check(plan,report)["strategy_approved"])
+        report["execution_cost_stress"]["same_frozen_signals"]=False
+        with self.assertRaises(ValueError):check(plan,report)
+        report["execution_cost_stress"]["same_frozen_signals"]=True
         report["risk_policy"]["risk_per_trade_pct"]=1.0
         with self.assertRaises(ValueError):check(plan,report)
         report["risk_policy"]["risk_per_trade_pct"]=2.0

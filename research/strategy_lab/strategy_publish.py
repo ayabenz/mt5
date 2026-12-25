@@ -40,6 +40,14 @@ def check(plan,report):
     if report["training_m1_bars"]<500000 or set(report["independent_training_years"])!={"2023","2024","2025"}:
         raise ValueError("Inadequate training evidence")
     check_diagnosis(report)
+    stress=report.get("execution_cost_stress")
+    if (not isinstance(stress,dict) or
+        stress.get("commission_usd_per_lot_side")!=7.0 or
+        stress.get("slippage_usd_per_oz")!=.10 or
+        stress.get("same_frozen_signals") is not True or
+        stress.get("training_only") is not True or
+        not isinstance(stress.get("result"),dict)):
+        raise ValueError("Execution cost stress evidence missing")
     if plan["experiment_budget"]!=MAX_EXPERIMENTS or not 1<=plan["experiment_sequence"]<=MAX_EXPERIMENTS:
         raise ValueError("Experiment budget exceeded")
     if report["technical_only_no_historical_news"] is not True or report["no_mt5_tick_parity"] is not True:
@@ -55,6 +63,7 @@ def check(plan,report):
        "risk_policy":report["risk_policy"],
        "data_sha256":report["data_sha256"],
        "diagnosis":report["diagnosis"],
+       "execution_cost_stress":report["execution_cost_stress"],
        "baseline":report["baseline"],"candidate_result":report["candidate_result"],
        "independent_training_years":report["independent_training_years"],
        "limitations":report["research_note"]}
