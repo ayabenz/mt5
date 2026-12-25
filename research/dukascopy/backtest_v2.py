@@ -30,9 +30,12 @@ def rsi(series):
 
 def closed_bars(df, frequency, minutes):
     df = df.copy()
-    # Data gaps MUST reset the indicator warmup. Weekend/session breaks also
-    # reset. Never forward fill absent source minutes.
-    df["segment"] = df.index.to_series().diff().gt(MINUTE).cumsum().to_numpy()
+    # Never synthesize missing minutes: incomplete timeframe candles are
+    # excluded by count. Retain EMA state across normal intraday/weekend
+    # closures like MT5, but reset on abnormally long market/data outages.
+    # Resetting after EVERY missing minute incorrectly suppresses all H1
+    # EMA50 signals on Dukascopy due to daily session closures.
+    df["segment"] = df.index.to_series().diff().gt(pd.Timedelta(hours=72)).cumsum().to_numpy()
     parts = []
     for _, group in df.groupby("segment", sort=True):
         bars = group.resample(frequency, label="left", closed="left").agg({
