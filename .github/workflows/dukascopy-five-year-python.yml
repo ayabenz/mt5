@@ -26,10 +26,15 @@ jobs:
           - {year: '2025', start: '2025-01-01', end: '2026-01-01'}
           - {year: '2026', start: '2026-01-01', end: '2026-12-25'}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ea-ci
-          persist-credentials: false
+      - name: Fetch SHA256 repository via GitHub REST tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" -o repository.tar.gz
+          tar -xzf repository.tar.gz --strip-components=1
+          rm repository.tar.gz
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - uses: actions/setup-python@v5
@@ -91,10 +96,15 @@ jobs:
     timeout-minutes: 50
     environment: hfm-demo-testing
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ea-ci
-          persist-credentials: false
+      - name: Fetch SHA256 repository via GitHub REST tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" -o repository.tar.gz
+          tar -xzf repository.tar.gz --strip-components=1
+          rm repository.tar.gz
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - run: |
