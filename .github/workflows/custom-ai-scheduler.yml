@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APPROVED_SOURCE_SHA: 'f0670c62f602d4a5401c207ba284f19f2b17ced6ef83542027d9de434f907dc0'
+  APPROVED_SOURCE_SHA: '2b1935f346dbbda11e405edf9cc3750b110019a5209108cfc31c55023c923548'
 
 jobs:
   bootstrap-smoke:
@@ -421,7 +421,7 @@ jobs:
     timeout-minutes: 8
     permissions:
       contents: write
-      actions: read
+      actions: write
     steps:
       - name: Fetch pinned independently validated publisher
         env:
