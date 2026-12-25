@@ -62,6 +62,40 @@ class EntryMinuteExecution(unittest.TestCase):
         self.assertEqual(r["gap_stops"],1)
         self.assertLess(r["net_closed_pnl_idr"],-30000)
 
+    def test_shadow_full_period_keeps_trading_after_total_dd(self):
+        # Initial sharp stop violates 10% under production 2% sizing,
+        # but 0.1% shadow risk must keep evaluating later entries.
+        df=bars([(100,100.5,99.8,100),
+                 (60,60.5,59.8,60),
+                 (100,100.5,98.0,99),
+                 (100,100.5,98.0,99)])
+        ev=pd.DataFrame({"signal":[1,1,1,1],
+                         "atr14":[1.,1.,1.,1.],
+                         "segment":[0,0,0,0]},index=df.index)
+        production=m.simulate(df,ev,0,0)
+        shadow=m.simulate(df,ev,0,0,risk=.001,
+                          diagnostic_only=True,include_trades=True)
+        self.assertTrue(production["halted_by_total_dd"])
+        self.assertFalse(shadow["halted_by_total_dd"])
+        self.assertTrue(shadow["evaluated_to_end_of_input"])
+        self.assertTrue(shadow["shadow_fractional_lots"])
+        self.assertFalse(shadow["valid_for_ea_promotion"])
+        self.assertGreater(shadow["trades"],production["trades"])
+        self.assertLess(shadow["trade_ledger"][0]["lot"],.01)
+
+    def test_shadow_is_never_default_or_promotable(self):
+        df=bars([(100,101,98,100)])
+        base=m.simulate(df,event(df.index[0]),0,0)
+        self.assertFalse(base["diagnostic_only"])
+        self.assertTrue(base["drawdown_limits_enforced"])
+        self.assertEqual(base["risk_per_trade_pct"],2.0)
+        with self.assertRaises(ValueError):
+            m.simulate(df,event(df.index[0]),0,0,risk=.02,
+                       diagnostic_only=True)
+        with self.assertRaises(ValueError):
+            m.simulate(df,event(df.index[0]),0,0,risk=.001,
+                       diagnostic_only="yes")
+
     def test_bounded_strategy_exit_policy(self):
         df=bars([(100,101,98,100)])
         signal=event(df.index[0])
