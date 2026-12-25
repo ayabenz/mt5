@@ -176,7 +176,7 @@ def main():
     df = pd.concat([pd.read_parquet(x) for x in a.inputs]).sort_index()
     if df.index.has_duplicates or df.empty or df.index.tz is None:
         raise ValueError("Unsorted/duplicate/empty/non-UTC input")
-    if not df.index.is_monotonic_increasing or df.index.min() < pd.Timestamp("2021-12-25",tz="UTC") or df.index.max() >= pd.Timestamp("2026-12-25",tz="UTC"):
+    if not df.index.is_monotonic_increasing or df.index.min() < pd.Timestamp("2021-01-01",tz="UTC") or df.index.max() >= pd.Timestamp("2026-12-25",tz="UTC"):
         raise ValueError("Period validation failed")
     if (df.ask_open < df.bid_open).any():
         raise ValueError("Crossed prices")
