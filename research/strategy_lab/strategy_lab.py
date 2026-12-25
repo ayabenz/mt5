@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Guarded strategy grammar and closed-candle generation for research only.
+
+Model JSON is untrusted data. All market logic here is reviewed source code.
+Never relax the fixed V3 simulator execution and risk limits.
+"""
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from backtest_v3 import closed_bars, indicator_bars, signals, simulate
+
+START=pd.Timestamp("2023-01-01",tz="UTC")
+END=pd.Timestamp("2025-05-01",tz="UTC")
+CANDIDATE_KEYS={"entry","rsi_floor_buy","rsi_ceiling_buy","rsi_floor_sell",
+                "rsi_ceiling_sell","min_body","min_relative_volume","min_trend_atr"}
+ENTRIES={"trend_pullback","trend_breakout"}
+MAX_EXPERIMENTS=12
+
+def validate(candidate):
+    if type(candidate) is not dict or set(candidate)!=CANDIDATE_KEYS:
+        raise ValueError("Unknown candidate fields")
+    if candidate["entry"] not in ENTRIES or type(candidate["entry"]) is not str:
+        raise ValueError("Unknown strategy entry grammar")
+    integers=("rsi_floor_buy","rsi_ceiling_buy","rsi_floor_sell","rsi_ceiling_sell")
+    if not all(type(candidate[k]) is int for k in integers):
+        raise ValueError("RSI boundaries must be integers")
+    if not (50<=candidate["rsi_floor_buy"]<=60
+            <candidate["rsi_ceiling_buy"]<=75
+            and 25<=candidate["rsi_floor_sell"]<candidate["rsi_ceiling_sell"]<=50):
+        raise ValueError("RSI boundaries outside guarded research envelope")
+    allowed={"min_body":(0.0,0.4,0.6),
+             "min_relative_volume":(0.0,1.0,1.2),
+             "min_trend_atr":(0.0,0.1,0.25)}
+    if any(type(candidate[k]) not in (int,float) or
+           float(candidate[k]) not in values for k,values in allowed.items()):
+        raise ValueError("Filter outside bounded vocabulary")
+    return {k:candidate[k] for k in sorted(CANDIDATE_KEYS)}
+
+def candidate_id(candidate):
+    c=validate(candidate)
+    return hashlib.sha256(json.dumps(c,sort_keys=True,separators=(",",":")).encode()).hexdigest()[:20]
+
+def align_higher(m5,higher,duration,prefix):
+    higher=higher[["segment","ema20","ema50"]].copy()
+    higher["available"]=higher.index+pd.Timedelta(minutes=duration)
+    higher=higher.rename(columns={"ema20":prefix+"_ema20","ema50":prefix+"_ema50"})
+    return pd.merge_asof(m5.sort_values("decision"),higher.sort_values("available"),
+        left_on="decision",right_on="available",by="segment",direction="backward",
+        tolerance=pd.Timedelta(hours=4)).drop(columns=["available"],errors="ignore")
+
+def strategy_signals(frame,candidate):
+    c=validate(candidate)
+    if frame.index.tz is None or frame.index.has_duplicates:
+        raise ValueError("Timezone-aware unique bid/ask M1 required")
+    m5=indicator_bars(closed_bars(frame,"5min",5))
+    m15=indicator_bars(closed_bars(frame,"15min",15))
+    h1=indicator_bars(closed_bars(frame,"1h",60))
+    m5["decision"]=m5.index+pd.Timedelta(minutes=5)
+    m5=align_higher(m5,m15,15,"m15")
+    m5=align_higher(m5,h1,60,"h1")
+    bull=(m5.ema20>m5.ema50)&(m5.m15_ema20>m5.m15_ema50)&(m5.h1_ema20>m5.h1_ema50)
+    bear=(m5.ema20<m5.ema50)&(m5.m15_ema20<m5.m15_ema50)&(m5.h1_ema20<m5.h1_ema50)
+    if c["entry"]=="trend_pullback":
+        buy=(m5.bid_low<=m5.ema20)&(m5.bid_close>m5.ema20)
+        sell=(m5.bid_high>=m5.ema20)&(m5.bid_close<m5.ema20)
+    else:
+        # Previous 3 CLOSED M5 candles only; current candle cannot see future.
+        high=m5.groupby("segment").bid_high.transform(
+            lambda x:x.shift(1).rolling(3,min_periods=3).max())
+        low=m5.groupby("segment").bid_low.transform(
+            lambda x:x.shift(1).rolling(3,min_periods=3).min())
+        buy=m5.bid_close>high
+        sell=m5.bid_close<low
+    vol=m5.bid_volume+m5.ask_volume
+    past_vol=vol.groupby(m5.segment).transform(
+        lambda x:x.shift(1).rolling(20,min_periods=20).mean())
+    relative=(vol/past_vol.where(past_vol.gt(0))).replace([np.inf,-np.inf],np.nan)
+    body=(m5.bid_close-m5.bid_open).abs()/(
+        m5.bid_high-m5.bid_low).replace(0,np.nan)
+    sep=(m5.ema20-m5.ema50).abs()/m5.atr14.replace(0,np.nan)
+    common=body.ge(c["min_body"])&sep.ge(c["min_trend_atr"])
+    if c["min_relative_volume"]>0:
+        common &= relative.ge(c["min_relative_volume"])
+    buy &= bull&common&(m5.bid_close>m5.bid_open)&m5.rsi14.between(
+        c["rsi_floor_buy"],c["rsi_ceiling_buy"])
+    sell &= bear&common&(m5.bid_close<m5.bid_open)&m5.rsi14.between(
+        c["rsi_floor_sell"],c["rsi_ceiling_sell"])
+    m5["signal"]=np.select([buy.fillna(False),sell.fillna(False)],[1,-1],default=0)
+    m5["rel_volume"]=relative
+    m5["body_strength"]=body
+    m5["trend_sep_atr"]=sep
+    return m5.set_index("decision")[["signal","atr14","segment",
+                                      "rel_volume","body_strength","trend_sep_atr"]]
+
+def training_report(frame,candidate,files):
+    c=validate(candidate)
+    if frame.empty or frame.index.tz is None or frame.index.has_duplicates:
+        raise ValueError("Invalid input chronology")
+    if frame.index.min()<START or frame.index.max()>=END or len(frame)<500000:
+        raise ValueError("Incomplete or out-of-sample training data")
+    if sorted(p.stem for p in files)!=["2023","2024","2025"]:
+        raise ValueError("Training shards must be 2023, 2024, 2025 only")
+    import hashlib
+    entry=strategy_signals(frame,c)
+    baseline=signals(frame)
+    candidate_result=simulate(frame,entry,3.5,.05)
+    base_result=simulate(frame,baseline,3.5,.05)
+    annual={}
+    for year,lo,hi in [("2023","2023-01-01","2024-01-01"),
+                       ("2024","2024-01-01","2025-01-01"),
+                       ("2025","2025-01-01","2025-05-01")]:
+        mask=(frame.index>=pd.Timestamp(lo,tz="UTC"))&(frame.index<pd.Timestamp(hi,tz="UTC"))
+        de=(entry.index>=pd.Timestamp(lo,tz="UTC"))&(entry.index<pd.Timestamp(hi,tz="UTC"))
+        part=frame.loc[mask]
+        if part.empty: raise ValueError("Missing calendar year")
+        r=simulate(part,entry.loc[de],3.5,.05)
+        annual[year]={k:r.get(k) for k in
+            ("trades","net_closed_pnl_idr","profit_factor","max_equity_drawdown_estimate",
+             "halted_by_total_dd")}
+        annual[year]["independent_equity_reset"]=True
+    fields=("trades","net_closed_pnl_idr","profit_factor","max_equity_drawdown_estimate",
+            "halted_by_total_dd","eligible_signals","rejected","open_position_at_end")
+    return {"candidate":c,"candidate_id":candidate_id(c),
+            "training_only":True,"validation_evaluated":False,"holdout_evaluated":False,
+            "strategy_approved":False,"risk_parameters_modified":False,
+            "technical_only_no_historical_news":True,"no_mt5_tick_parity":True,
+            "data_sha256":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
+            "training_start":"2023-01-01","training_end_exclusive":"2025-05-01",
+            "training_m1_bars":len(frame),
+            "candidate_m5_signals":int(entry.signal.ne(0).sum()),
+            "baseline_m5_signals":int(baseline.signal.ne(0).sum()),
+            "baseline":{k:base_result.get(k) for k in fields},
+            "candidate_result":{k:candidate_result.get(k) for k in fields},
+            "independent_training_years":annual,
+            "research_note":"Training-only bar proxy; costs fixed at 3.5 USD/lot/side and 0.05 USD/oz slippage. News/BE/trailing/tick parity not validated."}
+
+def main():
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--candidate",required=True,type=Path)
+    parser.add_argument("--output",required=True,type=Path)
+    parser.add_argument("shards",nargs="+",type=Path)
+    a=parser.parse_args()
+    c=validate(json.loads(a.candidate.read_text()))
+    files=sorted(a.shards)
+    if {p.stem for p in files}!={"2023","2024","2025"}:
+        raise ValueError("Wrong year shards")
+    frame=pd.concat([pd.read_parquet(p) for p in files]).sort_index()
+    frame=frame.loc[(frame.index>=START)&(frame.index<END)]
+    report=training_report(frame,c,files)
+    a.output.parent.mkdir(parents=True,exist_ok=True)
+    a.output.write_text(json.dumps(report,sort_keys=True,allow_nan=False,indent=2)+"\n")
+    print("LAB_TRAINING",report["candidate_id"],report["candidate_result"]["trades"],
+          report["candidate_result"]["profit_factor"],report["candidate_result"]["max_equity_drawdown_estimate"])
+
+if __name__=="__main__":
+    main()
