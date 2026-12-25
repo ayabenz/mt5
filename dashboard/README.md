@@ -4,9 +4,9 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose**
+**Sedang berjalan: propose — Verify guardrails**
 
-- Run terakhir: [#51839053141](https://github.com/ayabenz/mt5/actions/runs/51839053141) — `queued` / `belum selesai`.
+- Run terakhir: [#51839053141](https://github.com/ayabenz/mt5/actions/runs/51839053141) — `in\_progress` / `belum selesai`.
 - Waktu mulai run: `2026-12-25T19:50:02Z` (UTC).
 - Generasi saat ini: **5**, progress **12 / 12**; selesai pada generasi sebelumnya: **48**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
