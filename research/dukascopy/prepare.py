@@ -49,11 +49,17 @@ def main():
         raise ValueError("Invalid interval")
     bid = read_side(a.bid, "bid", start, end)
     ask = read_side(a.ask, "ask", start, end)
-    if not bid.index.equals(ask.index):
-        missing = len(bid.index.difference(ask.index))
-        extra = len(ask.index.difference(bid.index))
-        raise ValueError(f"Bid/ask time-grid mismatch bid-only={missing}, ask-only={extra}")
-    out = pd.concat([bid, ask], axis=1)
+    # Never fabricate the missing side. Preserve mismatch timestamps and reject
+    # suspiciously incomplete sources rather than silently combining them.
+    bid_only = bid.index.difference(ask.index)
+    ask_only = ask.index.difference(bid.index)
+    unmatched = len(bid_only) + len(ask_only)
+    if unmatched > 10 or unmatched / max(len(bid), len(ask)) > 0.0001:
+        raise ValueError(f"Excessive bid/ask grid mismatch bid-only={len(bid_only)}, ask-only={len(ask_only)}")
+    common = bid.index.intersection(ask.index)
+    if len(common) < 1000:
+        raise ValueError("Insufficient matched bid/ask candles")
+    out = pd.concat([bid.loc[common], ask.loc[common]], axis=1)
     if (out["ask_close"] < out["bid_close"]).any() or (out["ask_open"] < out["bid_open"]).any():
         raise ValueError("Crossed spread")
     if out.index.to_series().diff().dropna().lt(pd.Timedelta(minutes=1)).any():
@@ -63,7 +69,12 @@ def main():
     report = {
         "source": "Dukascopy via pinned dukascopy-node",
         "symbol": "XAUUSD", "timeframe": "M1", "utc_start": a.start, "utc_end_exclusive": a.end,
-        "rows": len(out), "first_utc": out.index[0].isoformat(),
+        "rows": len(out), "bid_source_rows": len(bid), "ask_source_rows": len(ask),
+        "bid_only_minutes": [str(x) for x in bid_only],
+        "ask_only_minutes": [str(x) for x in ask_only],
+        "unmatched_minutes_excluded": unmatched,
+        "matching_rule": "timestamp intersection only; unmatched minutes explicitly excluded, never synthesized",
+        "first_utc": out.index[0].isoformat(),
         "last_utc": out.index[-1].isoformat(),
         "bid_source_sha256": digest(a.bid), "ask_source_sha256": digest(a.ask),
         "parquet_sha256": digest(a.output), "parquet_bytes": a.output.stat().st_size,
