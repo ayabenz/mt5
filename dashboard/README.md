@@ -6,8 +6,8 @@
 
 **Sedang berjalan: queued**
 
-- Run terakhir: [#51833821778](https://github.com/ayabenz/mt5/actions/runs/51833821778) — `pending` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T19:06:04Z` (UTC).
+- Run terakhir: [#51833939550](https://github.com/ayabenz/mt5/actions/runs/51833939550) — `pending` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T19:07:04Z` (UTC).
 - Generasi saat ini: **4**, progress **9 / 12**; selesai pada generasi sebelumnya: **36**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
@@ -35,6 +35,15 @@
 - Hipotesis: Deterministic bounded candidate after AI outage; training-only.
 
 Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diuji. Kandidat yang sedang berjalan dapat dilihat pada artifact `training-strategy-hypothesis` di run aktif.
+
+## Failure diagnosis — bukti transaksi (training)
+
+- Observasi utama: `total\_drawdown\_halt`.
+- Realized average R: **-0.733**; transaksi: **9**.
+- Exit: stop **8**; take **1**.
+- Exit pada entry bar: **0**; gap stop: **0**.
+- Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered.
+- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **n/a**, net **Rpn/a**.
 
 ## Performance — kualitas riset
 
