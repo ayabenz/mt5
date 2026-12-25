@@ -4,66 +4,61 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Propose one bounded strategy hypothesis**
+**Eksperimen terakhir gagal; periksa log dan watchdog.**
 
-- Run terakhir: [#51840872432](https://github.com/ayabenz/mt5/actions/runs/51840872432) — `in\_progress` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T20:05:33Z` (UTC).
-- Generasi saat ini: **6**, progress **6 / 12**; selesai pada generasi sebelumnya: **60**.
+- Run terakhir: [#51844506530](https://github.com/ayabenz/mt5/actions/runs/51844506530) — `completed` / `failure`.
+- Waktu mulai run: `2026-12-25T20:36:08Z` (UTC).
+- Generasi saat ini: **7**, progress **1 / 12**; selesai pada generasi sebelumnya: **72**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
 
 | # | Origin | Entry | PF | Net PnL (IDR) | Max DD | Trades | Hasil |
 |---:|---|---|---:|---:|---:|---:|---|
-| [1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_e738aed34c85d467fcf1.json) | bounded\_fallback | volatility\_squeeze\_breakout | 0.763 | -204.001 | 10.18% | 13 | DD stop |
-| [2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_2807bdae6b90aca72b56.json) | bounded\_fallback | trend\_impulse | 0.596 | -551.755 | 11.58% | 19 | DD stop |
-| [3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_b2f77a9db55a1994690e.json) | bounded\_fallback | channel\_breakout\_6 | 0.149 | -676.722 | 11.32% | 9 | DD stop |
-| [4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_9fb8053b8e27b2417c41.json) | bounded\_fallback | channel\_breakout\_12 | 0.144 | -648.672 | 10.81% | 9 | DD stop |
-| [5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_8ae598605b2560eed544.json) | bounded\_fallback | liquidity\_sweep\_reversal | 0.359 | -539.653 | 11.40% | 10 | DD stop |
-| [6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_39dded53ad564e9b84bf.json) | bounded\_fallback | trend\_impulse | 0.466 | -440.731 | 11.51% | 11 | DD stop |
+| [1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_b73d90c75734e77b2f1b.json) | bounded\_fallback | channel\_breakout\_6 | 0.143 | -528.330 | 10.12% | 7 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_39dded53ad564e9b84bf.json) — `trend\_impulse`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_b73d90c75734e77b2f1b.json) — `channel\_breakout\_6`.
 
 - BUY RSI: **56–72**; SELL RSI: **28–44**.
-- Minimum body: **0.4**; relative volume: **0.0**; trend separation/ATR: **0.0**.
+- Minimum body: **0.0**; relative volume: **0.0**; trend separation/ATR: **0.25**.
 - Asal proposal: `bounded\_fallback`.
-- Hipotesis: Deterministic bounded candidate after AI outage; training-only.
+- Hipotesis: Deterministic bounded candidate informed by negative replay families; training-only.
 
 Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diuji. Kandidat yang sedang berjalan dapat dilihat pada artifact `training-strategy-hypothesis` di run aktif.
 
 ## Failure diagnosis — bukti transaksi (training)
 
 - Observasi utama: `total\_drawdown\_halt`.
-- Realized average R: **-0.359**; transaksi: **11**.
-- Exit: stop **8**; take **3**.
+- Realized average R: **-0.655**; transaksi: **7**.
+- Exit: stop **6**; take **1**.
 - Exit pada entry bar: **0**; gap stop: **0**.
 - Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered.
-- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.290**, net **Rp-593.596**.
+- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.141**, net **Rp-523.634**.
 
 ### Full-period shadow diagnostics — NOT for EA promotion
 
 - Risk: **0.1%/transaksi** dengan lot pecahan sintetis; ambang DD dicatat, bukan penghenti trading.
-- Full-training trades: **1186**; PF: **0.638**; average realized R: **-0.241**.
-- Observed max drawdown: **25.01%**; final open position: **False**.
+- Full-training trades: **1504**; PF: **0.648**; average realized R: **-0.237**.
+- Observed max drawdown: **30.24%**; final open position: **False**.
 - Hasil shadow bukan estimasi eksekusi broker dan **tidak dipakai** untuk meloloskan kandidat ke validation.
 
 ## Performance — kualitas riset
 
-- PF tertinggi **pada training**: **0.763**, eksperimen [#1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_e738aed34c85d467fcf1.json).
-- Kandidat PF tertinggi: **13 transaksi**, net **Rp-204.001**, max DD **10.18%**.
+- PF tertinggi **pada training**: **0.143**, eksperimen [#1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_b73d90c75734e77b2f1b.json).
+- Kandidat PF tertinggi: **7 transaksi**, net **Rp-528.330**, max DD **10.12%**.
 - Status promosi EA: **BELUM DISETUJUI**. Profit factor tinggi pada training saja tidak membuktikan kelayakan.
 - Data: Dukascopy XAUUSD M1 bid/ask OHLCV; **training Januari 2023–April 2025**.
 - Belum ada pengujian independen terhadap historis berita USD, parity real-tick MT5, maupun forward demo untuk kandidat Strategy Lab.
 
 ## Next — pekerjaan berikutnya
 
-**Selesaikan job berjalan, verifikasi hasil, lalu lanjut hanya jika masih ada slot.**
+**Diagnosa kegagalan; retry otomatis hanya untuk infrastruktur sementara yang diizinkan.**
 
 ## Errors — kegagalan dan pemulihan
 
-- [Run #51838400137](https://github.com/ayabenz/mt5/actions/runs/51838400137) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
+- [Run #51844506530](https://github.com/ayabenz/mt5/actions/runs/51844506530) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
 - Watchdog: hanya mengulang satu kali kegagalan infrastruktur sementara yang diizinkan; kegagalan validasi strategi tidak diulang otomatis.
 
 ## Links
