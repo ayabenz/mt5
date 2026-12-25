@@ -69,9 +69,6 @@ jobs:
         run: python research/ai_agent/memory.py prepare
       - name: Check whether source and research evidence changed
         id: freshness
-        env:
-          GITHUB_SHA: ${{ github.sha }}
-          GITHUB_OUTPUT: ${{ github.output }}
         run: python research/ai_agent/staleness_gate.py
       - name: Query custom endpoint if enabled
         id: model
