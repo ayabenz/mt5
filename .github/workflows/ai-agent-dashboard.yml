@@ -14,6 +14,7 @@ on:
       - '.github/workflows/ai-agent-dashboard.yml'
       - 'dashboard/dashboard_generator.py'
       - 'dashboard/test_dashboard_generator.py'
+      - 'dashboard/publish_dashboard.py'
 permissions:
   contents: write
   actions: read
@@ -26,30 +27,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Unit test dashboard without AI or broker secrets
-        run: python -m unittest discover -s dashboard -p 'test_*.py' -v
-      - name: Read live GitHub runs and publish independent report
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python dashboard/dashboard_generator.py
-      - name: Commit dashboard only when source-backed state changes
+      - name: Fetch source through GitHub REST (SHA-256 safe)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- dashboard/README.md dashboard/snapshot.json; then
-            echo "Dashboard unchanged; no commit."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dashboard/README.md dashboard/snapshot.json
-          git commit -m "docs(dashboard): sync autonomous AI strategy research status"
-          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:main
+          gh api "repos/$GITHUB_REPOSITORY/tarball/main" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test dashboard using offline data (no broker or AI secrets)
+        run: python -m unittest discover -s dashboard -p 'test_*.py' -v
+      - name: Generate current status from GitHub research evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python dashboard/dashboard_generator.py
+      - name: Publish only modified dashboard files (no force push)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AI_API_KEY: ''
+          RCLONE_CONFIG_B64: ''
+        run: python dashboard/publish_dashboard.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-agent-dashboard-snapshot
+          path: |
+            dashboard/README.md
+            dashboard/snapshot.json
+          if-no-files-found: ignore
+          retention-days: 14
