@@ -102,7 +102,8 @@ def signals(df):
 
 
 def simulate(df, decision, commission, slippage, cash=6_000_000.,
-             fx=18_000., risk=.02, include_trades=False, exit_policy=None):
+             fx=18_000., risk=.02, include_trades=False, exit_policy=None,
+             diagnostic_only=False):
     """Simulate entry at first quote (M1 open) after completed M5 signal.
 
     In the entry minute, check STOP before TP (conservative path when OHLC
@@ -110,6 +111,10 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
     Equity gate uses adverse M1 extremes, not only closing marks. These
     approximations cannot replace tick-level broker execution.
     """
+    if type(diagnostic_only) is not bool:
+        raise ValueError("diagnostic_only must be boolean")
+    if diagnostic_only and risk != .001:
+        raise ValueError("Diagnostic-only mode requires exactly 0.1% risk per trade")
     if not (0 < risk <= .02 and fx > 0 and cash > 0 and commission >= 0 and slippage >= 0):
         raise ValueError("Invalid risk/currency/cost inputs")
     if exit_policy is None:
@@ -197,11 +202,13 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
         if adverse_equity<=day_start*.95 or cash<=day_start*.95:
             if not day_blocked:
                 risk_events.append({"time":ts.isoformat(),"type":"daily_5pct"})
-            day_blocked=True
+            if not diagnostic_only:
+                day_blocked=True
         if min(cash,adverse_equity)<=initial*.90 or dd_max>=.10:
             if not halted:
                 risk_events.append({"time":ts.isoformat(),"type":"max_10pct"})
-            halted=True
+            if not diagnostic_only:
+                halted=True
         if closed_this_bar or pos is not None or halted or day_blocked:
             continue
         if ts not in decision.index:
@@ -221,8 +228,12 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
             continue
         entry=(bar.ask_open if direction==1 else bar.bid_open)+direction*slippage
         per_lot_loss=(dist+slippage)*100*fx+2*commission*fx
-        lot=math.floor((min(cash,adverse_equity)*risk/per_lot_loss)*100+1e-10)/100
-        if lot<.01:
+        budget=max(0.,min(cash,adverse_equity))*risk
+        # Shadow fractional lots avoid minimum-lot censoring at 0.1% risk;
+        # they are NOT executable broker lots or an alternative EA policy.
+        lot=(budget/per_lot_loss if diagnostic_only else
+             math.floor((budget/per_lot_loss)*100+1e-10)/100)
+        if lot<(1e-12 if diagnostic_only else .01):
             rejected["minlot"]+=1
             continue
         pos=dict(risk_budget_idr=lot*per_lot_loss,entry_atr14=float(row["atr14"]),
@@ -256,16 +267,16 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
             pos=None
             peak=max(peak,cash)
             dd_max=max(dd_max,(peak-cash)/peak)
-            if cash<=day_start*.95:
+            if not diagnostic_only and cash<=day_start*.95:
                 day_blocked=True
-            if cash<=initial*.90 or dd_max>=.10:
+            if not diagnostic_only and (cash<=initial*.90 or dd_max>=.10):
                 halted=True
         else:
             adverse_equity=cash+unrealized(bar,pos,adverse=True)
             dd_max=max(dd_max,(peak-adverse_equity)/peak)
-            if adverse_equity<=day_start*.95:
+            if not diagnostic_only and adverse_equity<=day_start*.95:
                 day_blocked=True
-            if adverse_equity<=initial*.90 or dd_max>=.10:
+            if not diagnostic_only and (adverse_equity<=initial*.90 or dd_max>=.10):
                 halted=True
     final_unrealized=0.
     if pos is not None:
@@ -286,7 +297,12 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
                 gap_stops=gap_stops,
                 risk_events=risk_events,
                 assumption_warning="Entry-minute bid/ask OHLC stop-first; intrabar path unknown, tick parity unverified",
-                trading_strategy_proven=False)
+                trading_strategy_proven=False,
+                diagnostic_only=diagnostic_only,
+                shadow_fractional_lots=diagnostic_only,
+                risk_per_trade_pct=risk*100,
+                drawdown_limits_enforced=not diagnostic_only,
+                valid_for_ea_promotion=not diagnostic_only)
     if include_trades:
         result["trade_ledger"]=trades
     return result
