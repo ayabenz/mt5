@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APPROVED_SOURCE_SHA: '2b7e88d05806e5a80c721d4080c036195d3fe19504a90c9d0956d90e4c93c93d'
+  APPROVED_SOURCE_SHA: '40ee30eee9a1082c81ea899b8364edbf0e7d6ca1b7a724180200e8662ec25589'
 
 jobs:
   bootstrap-smoke:
