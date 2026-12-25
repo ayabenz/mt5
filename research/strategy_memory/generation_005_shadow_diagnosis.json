@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "memory_type": "completed_shadow_replay",
+  "generation": 5,
+  "source_run_id": 51839290743,
+  "source_artifact_id": 17869900224,
+  "source_artifact_digest": "sha256:7cc94e409f9bb06d1a3335a04c3c1f9674862f9c301b74ae8df068ab16287643",
+  "pinned_evidence_ref": "9c0b41d4c8861beea6d70e78d7c4d9845ec8baeadbc54b7c7a01e4d7d270e0c9",
+  "training_start": "2023-01-01",
+  "training_end_exclusive": "2025-05-01",
+  "risk_policy": {
+    "risk_per_trade_pct": 2,
+    "daily_dd_pct": 5,
+    "max_total_dd_pct": 10
+  },
+  "shadow_risk_pct": 0.1,
+  "synthetic_fractional_lots": true,
+  "drawdown_limits_enforced_in_shadow": false,
+  "shadow_not_for_promotion": true,
+  "holdout_evaluated": false,
+  "independent_validation_evaluated": false,
+  "historical_replay_mismatch_count": 0,
+  "campaign_candidate_count": 12,
+  "observed_trades_overlapping": 2399,
+  "candidate_profit_factor_below_one_count": 12,
+  "candidate_negative_r_count": 12,
+  "by_family": {
+    "volatility_squeeze_breakout": {
+      "candidates": 6,
+      "observed_trades_overlapping": 2223,
+      "weighted_avg_r": -0.394662,
+      "stop_fraction": 0.733693,
+      "no_profitable_candidate": true
+    },
+    "liquidity_sweep_reversal": {
+      "candidates": 6,
+      "observed_trades_overlapping": 176,
+      "weighted_avg_r": -0.504353,
+      "stop_fraction": 0.784091,
+      "no_profitable_candidate": true
+    }
+  },
+  "interpretation_constraints": [
+    "These are overlapping strategies on the same training market history; trade totals are not independent samples.",
+    "0.1% synthetic fractional lots ignore broker minimum lot and hard drawdown stops; shadow performance must never promote a candidate.",
+    "Negative PF and mean R show weak training expectancy in these tested variants, not a proven causal mechanism.",
+    "Session, spread and volatility conditioning require separate predeclared within-training tests; sparse slices must not be treated as edges."
+  ],
+  "per_candidate": [
+    {
+      "sequence": 1,
+      "candidate_id": "9e0d48930b41def2c298",
+      "entry": "volatility_squeeze_breakout",
+      "primary_trades": 9,
+      "shadow_trades": 173,
+      "shadow_profit_factor": 0.478414,
+      "shadow_avg_r": -0.390123,
+      "buy": {
+        "trades": 104,
+        "avg_r": -0.387168
+      },
+      "sell": {
+        "trades": 69,
+        "avg_r": -0.394577
+      },
+      "stop": 127,
+      "take": 46,
+      "spread_rejections": 19,
+      "entry_bar_exits": 1,
+      "gap_stops": 5
+    },
+    {
+      "sequence": 2,
+      "candidate_id": "3c7a20271b1ed02c1f5a",
+      "entry": "volatility_squeeze_breakout",
+      "primary_trades": 10,
+      "shadow_trades": 246,
+      "shadow_profit_factor": 0.507676,
+      "shadow_avg_r": -0.360833,
+      "buy": {
+        "trades": 153,
+        "avg_r": -0.413484
+      },
+      "sell": {
+        "trades": 93,
+        "avg_r": -0.274213
+      },
+      "stop": 178,
+      "take": 68,
+      "spread_rejections": 28,
+      "entry_bar_exits": 2,
+      "gap_stops": 7
+    },
+    {
+      "sequence": 3,
+      "candidate_id": "dd2c5a8b01df5369ee4f",
+      "entry": "volatility_squeeze_breakout",
+      "primary_trades": 20,
+      "shadow_trades": 498,
+      "shadow_profit_factor": 0.476611,
+      "shadow_avg_r": -0.394339,
+      "buy": {
+        "trades": 299,
+        "avg_r": -0.43906
+      },
+      "sell": {
+        "trades": 199,
+        "avg_r": -0.327144
+      },
+      "stop": 365,
+      "take": 133,
+      "spread_rejections": 79,
+      "entry_bar_exits": 5,
+      "gap_stops": 8
+    },
+    {
+      "sequence": 4,
+      "candidate_id": "97fa9e910d32b8d4dd28",
+      "entry": "liquidity_sweep_reversal",
+      "primary_trades": 21,
+      "shadow_trades": 24,
+      "shadow_profit_factor": 0.557553,
+      "shadow_avg_r": -0.312924,
+      "buy": {
+        "trades": 14,
+        "avg_r": -0.155775
+      },
+      "sell": {
+        "trades": 10,
+        "avg_r": -0.532934
+      },
+      "stop": 17,
+      "take": 7,
+      "spread_rejections": 4,
+      "entry_bar_exits": 2,
+      "gap_stops": 0
+    },
+    {
+      "sequence": 5,
+      "candidate_id": "806e416c75637313d9d7",
+      "entry": "liquidity_sweep_reversal",
+      "primary_trades": 9,
+      "shadow_trades": 16,
+      "shadow_profit_factor": 0.321521,
+      "shadow_avg_r": -0.550862,
+      "buy": {
+        "trades": 12,
+        "avg_r": -0.40115
+      },
+      "sell": {
+        "trades": 4,
+        "avg_r": -1
+      },
+      "stop": 13,
+      "take": 3,
+      "spread_rejections": 1,
+      "entry_bar_exits": 0,
+      "gap_stops": 0
+    },
+    {
+      "sequence": 6,
+      "candidate_id": "e14b48a161dcb028921b",
+      "entry": "liquidity_sweep_reversal",
+      "primary_trades": 12,
+      "shadow_trades": 16,
+      "shadow_profit_factor": 0.312732,
+      "shadow_avg_r": -0.558111,
+      "buy": {
+        "trades": 9,
+        "avg_r": -0.465088
+      },
+      "sell": {
+        "trades": 7,
+        "avg_r": -0.677712
+      },
+      "stop": 13,
+      "take": 3,
+      "spread_rejections": 2,
+      "entry_bar_exits": 1,
+      "gap_stops": 0
+    },
+    {
+      "sequence": 7,
+      "candidate_id": "e668678e70692e5e23d1",
+      "entry": "volatility_squeeze_breakout",
+      "primary_trades": 22,
+      "shadow_trades": 517,
+      "shadow_profit_factor": 0.459513,
+      "shadow_avg_r": -0.41405,
+      "buy": {
+        "trades": 307,
+        "avg_r": -0.436402
+      },
+      "sell": {
+        "trades": 210,
+        "avg_r": -0.381373
+      },
+      "stop": 382,
+      "take": 135,
+      "spread_rejections": 83,
+      "entry_bar_exits": 5,
+      "gap_stops": 11
+    },
+    {
+      "sequence": 8,
+      "candidate_id": "1f663c6769f1e590769b",
+      "entry": "liquidity_sweep_reversal",
+      "primary_trades": 7,
+      "shadow_trades": 27,
+      "shadow_profit_factor": 0.242196,
+      "shadow_avg_r": -0.645521,
+      "buy": {
+        "trades": 18,
+        "avg_r": -0.600491
+      },
+      "sell": {
+        "trades": 9,
+        "avg_r": -0.735581
+      },
+      "stop": 23,
+      "take": 4,
+      "spread_rejections": 1,
+      "entry_bar_exits": 0,
+      "gap_stops": 0
+    },
+    {
+      "sequence": 9,
+      "candidate_id": "d45cd80fbb5788d6daac",
+      "entry": "volatility_squeeze_breakout",
+      "primary_trades": 22,
+      "shadow_trades": 536,
+      "shadow_profit_factor": 0.472453,
+      "shadow_avg_r": -0.39954,
+      "buy": {
+        "trades": 318,
+        "avg_r": -0.418633
+      },
+      "sell": {
+        "trades": 218,
+        "avg_r": -0.371689
+      },
+      "stop": 393,
+      "take": 143,
+      "spread_rejections": 85,
+      "entry_bar_exits": 5,
+      "gap_stops": 10
+    },
+    {
+      "sequence": 10,
+      "candidate_id": "a47a328cf0c9f1ec7926",
+      "entry": "liquidity_sweep_reversal",
+      "primary_trades": 7,
+      "shadow_trades": 28,
+      "shadow_profit_factor": 0.232063,
+      "shadow_avg_r": -0.658181,
+      "buy": {
+        "trades": 19,
+        "avg_r": -0.621517
+      },
+      "sell": {
+        "trades": 9,
+        "avg_r": -0.735581
+      },
+      "stop": 24,
+      "take": 4,
+      "spread_rejections": 1,
+      "entry_bar_exits": 0,
+      "gap_stops": 0
+    },
+    {
+      "sequence": 11,
+      "candidate_id": "6fa88dccebd224a800b7",
+      "entry": "volatility_squeeze_breakout",
+      "primary_trades": 12,
+      "shadow_trades": 253,
+      "shadow_profit_factor": 0.48154,
+      "shadow_avg_r": -0.381343,
+      "buy": {
+        "trades": 151,
+        "avg_r": -0.383877
+      },
+      "sell": {
+        "trades": 102,
+        "avg_r": -0.377591
+      },
+      "stop": 186,
+      "take": 67,
+      "spread_rejections": 27,
+      "entry_bar_exits": 1,
+      "gap_stops": 6
+    },
+    {
+      "sequence": 12,
+      "candidate_id": "65b4ca2a5cc51b6ef887",
+      "entry": "liquidity_sweep_reversal",
+      "primary_trades": 10,
+      "shadow_trades": 65,
+      "shadow_profit_factor": 0.45781,
+      "shadow_avg_r": -0.425451,
+      "buy": {
+        "trades": 34,
+        "avg_r": -0.303342
+      },
+      "sell": {
+        "trades": 31,
+        "avg_r": -0.559377
+      },
+      "stop": 48,
+      "take": 17,
+      "spread_rejections": 7,
+      "entry_bar_exits": 2,
+      "gap_stops": 3
+    }
+  ]
+}
