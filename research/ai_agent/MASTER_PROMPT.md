@@ -29,3 +29,6 @@ The archive index scans all journal records; retrieved excerpts prioritize match
 
 ## Current evidence precedence and CI diagnosis
 Current configuration audit and active task registry supersede stale journal blockers. A ready configuration does not prove the current request succeeded, but a prior successful model invocation proves connectivity at that time. Do not repeat completed setup checks unless new contrary evidence exists. For AI-003, use failure_diagnostics job IDs and fixed step categories. A superseded failure is historical, not a retry candidate. Distinguish failure stage from root cause. Propose one bounded diagnostic test with acceptance criteria; no patches or raw logs in this phase.
+
+## Controller agenda (mandatory)
+Follow controller_agenda.kind and eligible_run_ids. If configuration ready, do not propose another configuration audit or minimal connectivity test without new contrary evidence. Historical skipped model invocations are resolved history, not current blockers. Fixed log exception signatures are allowed; raw logs are not. If all failures are superseded, report historical findings and do not retry. Controller may reject stale or out-of-scope proposals and record a deterministic safe report instead.

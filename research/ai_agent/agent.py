@@ -6,6 +6,7 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 from memory import build_context, OUTPUT_TOKENS, current_evidence
+from scope_guard import validate_scope, safe_report
 
 BASE = "https://api.apisfreellm.com/v1"
 MODEL = "free-ai"
@@ -72,6 +73,10 @@ def main():
     except (ValueError, RuntimeError) as exc:
         print("Agent rejected response:", str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__)
         return 1
+    accepted, reason = validate_scope(decision, evidence)
+    Path("agent-output/scope-audit.json").write_text(json.dumps({"model_proposal_accepted":accepted,"reason":reason,"proposed_action":decision["action"]},indent=2))
+    if not accepted:
+        decision = safe_report(evidence, reason)
     Path("agent-output/decision.json").write_text(json.dumps(decision, indent=2))
     print("Agent decision validated; see artifact")
     return 0

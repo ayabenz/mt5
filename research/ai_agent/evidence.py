@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 from agent import ALLOWED
 from diagnostics import collect_diagnostics
+from log_signatures import fetch_signatures
 
 METRICS = {"trades","net_profit","net_profit_usd","profit_factor","win_rate",
            "max_equity_drawdown_estimate","max_drawdown","expected_payoff",
@@ -53,7 +54,7 @@ if __name__ == "__main__":
     evidence = collect()
     add_metrics(evidence)
     try:
-        evidence['failure_diagnostics'] = collect_diagnostics(evidence['runs'], lambda rid: json.loads(gh('api', f'repos/ayabenz/mt5/actions/runs/{rid}/jobs?per_page=30'))['jobs'])
+        evidence['failure_diagnostics'] = collect_diagnostics(evidence['runs'], lambda rid: json.loads(gh('api', f'repos/ayabenz/mt5/actions/runs/{rid}/jobs?per_page=30'))['jobs'], fetch_signatures)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError):
         evidence['failure_diagnostics'] = []
         evidence['diagnostic_limitation'] = 'Job metadata unavailable'

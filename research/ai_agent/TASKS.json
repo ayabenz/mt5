@@ -29,11 +29,14 @@
         "Classify failed CI stages using trusted job/step metadata",
         "Distinguish superseded failures from current blockers",
         "Model proposes evidence-linked next diagnostic test without repeating completed config checks",
-        "No raw logs, code execution or source modification"
+        "No raw logs, code execution or source modification",
+        "Extract fixed exception signatures locally without exporting raw logs",
+        "Reject stale configuration proposals and superseded retries deterministically"
       ],
       "blockers": [
         "Root cause cannot be established from step metadata alone; isolated patch generation remains pending."
-      ]
+      ],
+      "evidence": "Run 51773307300: diagnostics and model invocation passed; model correctly classified two superseded failures but repeated resolved configuration audit. Actual historical logs: job 160046449837 assertion stop != take; job 160032416528 FileNotFoundError for output/training-four-arm-audit.json. New controller scope gate and local log signatures require validation."
     },
     {
       "id": "AI-004",

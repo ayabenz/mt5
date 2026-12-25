@@ -4,6 +4,7 @@ import os
 import subprocess
 from collections import Counter
 from pathlib import Path
+from scope_guard import agenda
 
 ROOT = Path(__file__).resolve().parent
 OUT = Path("agent-output")
@@ -61,7 +62,7 @@ def build_context(evidence, records):
     recent = retrieve(records, evidence, tasks["active_task"])
     index = archive_index(records)
     while True:
-        context = {"tasks":tasks,"current_evidence":evidence,"recent_journal":recent,
+        context = {"tasks":tasks,"controller_agenda":agenda(evidence),"current_evidence":evidence,"recent_journal":recent,
                    "archive_index":index,"journal_total":len(records),"journal_omitted":len(records)-len(recent)}
         payload = json.dumps(context, ensure_ascii=True, allow_nan=False)
         if len(prompt.encode())+len(payload.encode()) <= INPUT_BYTES:
@@ -133,6 +134,7 @@ def publish():
               "decision":read_json(OUT/"decision.json"),
               "context_audit":read_json(OUT/"context-audit.json"),
               "config_audit":read_json(OUT/"config-audit.json"),
+              "scope_audit":read_json(OUT/"scope-audit.json"),
               "notes":"Decision is proposed work, not executed experiment. Retry success means dispatch only."}
     existing=load_records()
     if any(r["run_id"]==record["run_id"] and r["attempt"]==record["attempt"] for r in existing):

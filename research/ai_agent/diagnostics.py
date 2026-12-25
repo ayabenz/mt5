@@ -34,7 +34,7 @@ def summarize_jobs(jobs):
         result.append({"job_id":job["id"],"outcome":job["conclusion"],"steps":steps})
     return result
 
-def collect_diagnostics(runs, fetch_jobs):
+def collect_diagnostics(runs, fetch_jobs, fetch_signatures=None):
     reports=[]
     for workflow in sorted({r["workflow"] for r in runs}):
         group=[r for r in runs if r["workflow"]==workflow]
@@ -43,8 +43,12 @@ def collect_diagnostics(runs, fetch_jobs):
         if not failed:
             continue
         run=max(failed,key=lambda r:r["id"])
+        jobs=summarize_jobs(fetch_jobs(run["id"]))
+        if fetch_signatures:
+            for job in jobs[:2]:
+                job["log_evidence"]=fetch_signatures(job["job_id"])
         reports.append({"run_id":run["id"],"workflow":workflow,
                         "superseded":run["id"]!=latest["id"],
-                        "jobs":summarize_jobs(fetch_jobs(run["id"])),
-                        "limitation":"Step categories identify failure stage, not root cause; no raw logs."})
+                        "jobs":jobs,
+                        "limitation":"Step categories and fixed exception signatures are evidence, not proof of root cause; no raw logs exported."})
     return reports

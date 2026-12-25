@@ -77,6 +77,7 @@ jobs:
             agent-output/decision.json
             agent-output/context-audit.json
             agent-output/config-audit.json
+            agent-output/scope-audit.json
           if-no-files-found: ignore
           retention-days: 14
   retry:
