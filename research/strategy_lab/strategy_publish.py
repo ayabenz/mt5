@@ -65,51 +65,65 @@ def main():
     record=check(plan,report)
     generation=record["generation"]
     target=directory(generation)+"/experiment_"+record["candidate_id"]+".json"
-    sha=api("GET",REPO+"/git/ref/heads/ea-ci")["object"]["sha"]
-    base_tree=api("GET",REPO+"/git/commits/"+sha)["tree"]["sha"]
-    tree=api("GET",REPO+"/git/trees/"+base_tree+"?recursive=1")
-    if tree.get("truncated"):raise ValueError("GitHub tree incomplete")
-    paths={x["path"] for x in tree["tree"] if x.get("type")=="blob"}
-    if target in paths:
-        print("Candidate already published; no changes")
-        return
-    campaign_files=[p for p in paths if p.startswith(directory(generation)+"/experiment_")]
-    if len(campaign_files)>=MAX_EXPERIMENTS:
-        raise ValueError("Campaign budget exhausted")
-    if len(campaign_files)!=record["experiment_sequence"]-1:
-        raise ValueError("Nonsequential publisher; retry with fresh evidence")
-    prior_prefix=directory(generation-1)+"/experiment_"
-    prior_files=sorted(p for p in paths if p.startswith(prior_prefix) and p.endswith(".json"))
-    if len(prior_files)!=MAX_EXPERIMENTS:
-        raise ValueError("Previous campaign incomplete")
-    previous=[]
-    import base64
-    for previous_path in prior_files:
-        doc=api("GET",REPO+"/contents/"+previous_path+"?ref=ea-ci")
-        if doc.get("encoding")!="base64":raise ValueError("Previous provenance unavailable")
-        previous.append(json.loads(base64.b64decode(doc["content"])))
-    expected_audit=audit(generation-1,previous)
-    if plan.get("previous_generation_audit")!=expected_audit:
-        raise ValueError("Planner audit differs from independently recomputed history")
-    if generation==2 and len(campaign_files)==0 and record["candidate"]["entry"] not in ("trend_retest","channel_breakout_6"):
-        raise ValueError("First redesign must be structurally new")
-    all_candidates={path.split("experiment_")[-1][:-5] for path in paths if "/experiment_" in path and path.endswith(".json")}
-    if record["candidate_id"] in all_candidates:
-        raise ValueError("Duplicate candidate across generations")
-    if record["experiment_sequence"]==1 and not record.get("campaign_started_at_utc"):
-        raise ValueError("New campaign has no start timestamp")
-    if record["experiment_sequence"]>1 and record.get("campaign_started_at_utc") is not None:
-        raise ValueError("Campaign start timestamp only belongs to first experiment")
-    entries=[{"path":target,"mode":"100644","type":"blob",
-              "content":json.dumps(record,sort_keys=True,allow_nan=False,indent=2)+"\n"}]
-    audit_path="research/strategy_campaigns/audits/generation_%03d.json"%(generation-1)
-    if audit_path not in paths:
-        entries.append({"path":audit_path,"mode":"100644","type":"blob",
-                        "content":json.dumps(expected_audit,sort_keys=True,allow_nan=False,indent=2)+"\n"})
-    newtree=api("POST",REPO+"/git/trees",{"base_tree":base_tree,"tree":entries})
-    commit=api("POST",REPO+"/git/commits",{"tree":newtree["sha"],"parents":[sha],
-        "message":"research(ai): generation %d experiment %d (%s)"%(generation,record["experiment_sequence"],record["candidate_id"])})
-    api("PATCH",REPO+"/git/refs/heads/ea-ci",{"sha":commit["sha"],"force":False})
+    for attempt in range(4):
+        sha=api("GET",REPO+"/git/ref/heads/ea-ci")["object"]["sha"]
+        base_tree=api("GET",REPO+"/git/commits/"+sha)["tree"]["sha"]
+        tree=api("GET",REPO+"/git/trees/"+base_tree+"?recursive=1")
+        if tree.get("truncated"):raise ValueError("GitHub tree incomplete")
+        paths={x["path"] for x in tree["tree"] if x.get("type")=="blob"}
+        if target in paths:
+            print("Candidate already published; no changes")
+            return
+        campaign_files=[p for p in paths if p.startswith(directory(generation)+"/experiment_")]
+        if len(campaign_files)>=MAX_EXPERIMENTS:
+            raise ValueError("Campaign budget exhausted")
+        if len(campaign_files)!=record["experiment_sequence"]-1:
+            raise ValueError("Nonsequential publisher; retry with fresh evidence")
+        prior_prefix=directory(generation-1)+"/experiment_"
+        prior_files=sorted(p for p in paths if p.startswith(prior_prefix) and p.endswith(".json"))
+        if len(prior_files)!=MAX_EXPERIMENTS:
+            raise ValueError("Previous campaign incomplete")
+        previous=[]
+        import base64
+        for previous_path in prior_files:
+            doc=api("GET",REPO+"/contents/"+previous_path+"?ref=ea-ci")
+            if doc.get("encoding")!="base64":raise ValueError("Previous provenance unavailable")
+            previous.append(json.loads(base64.b64decode(doc["content"])))
+        expected_audit=audit(generation-1,previous)
+        if plan.get("previous_generation_audit")!=expected_audit:
+            raise ValueError("Planner audit differs from independently recomputed history")
+        if generation==2 and len(campaign_files)==0 and record["candidate"]["entry"] not in ("trend_retest","channel_breakout_6"):
+            raise ValueError("First redesign must be structurally new")
+        all_candidates={path.split("experiment_")[-1][:-5] for path in paths if "/experiment_" in path and path.endswith(".json")}
+        if record["candidate_id"] in all_candidates:
+            raise ValueError("Duplicate candidate across generations")
+        if record["experiment_sequence"]==1 and not record.get("campaign_started_at_utc"):
+            raise ValueError("New campaign has no start timestamp")
+        if record["experiment_sequence"]>1 and record.get("campaign_started_at_utc") is not None:
+            raise ValueError("Campaign start timestamp only belongs to first experiment")
+        entries=[{"path":target,"mode":"100644","type":"blob",
+                  "content":json.dumps(record,sort_keys=True,allow_nan=False,indent=2)+"\n"}]
+        audit_path="research/strategy_campaigns/audits/generation_%03d.json"%(generation-1)
+        if audit_path not in paths:
+            entries.append({"path":audit_path,"mode":"100644","type":"blob",
+                            "content":json.dumps(expected_audit,sort_keys=True,allow_nan=False,indent=2)+"\n"})
+        newtree=api("POST",REPO+"/git/trees",{"base_tree":base_tree,"tree":entries})
+        commit=api("POST",REPO+"/git/commits",{"tree":newtree["sha"],"parents":[sha],
+            "message":"research(ai): generation %d experiment %d (%s)"%(generation,record["experiment_sequence"],record["candidate_id"])})
+        try:
+            api("PATCH",REPO+"/git/refs/heads/ea-ci",{"sha":commit["sha"],"force":False})
+        except subprocess.CalledProcessError:
+            # When another approved commit advances ea-ci, discard this detached
+            # commit, re-read branch head, and reconstruct/verify against latest.
+            current=api("GET",REPO+"/git/ref/heads/ea-ci")["object"]["sha"]
+            if current==sha:
+                raise
+            print("Publish raced with another ea-ci commit; revalidating",attempt+1)
+            continue
+        break
+    else:
+        raise RuntimeError("Publisher could not rebase on current branch after 4 attempts")
+
     print("Generation experiment and audit committed:",commit["sha"])
     # Candidate training qualification is advisory; validation never optimizes on OOS.
     from strategy_validation import training_gate
