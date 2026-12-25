@@ -4,11 +4,11 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Fetch exact ea-ci source**
+**Sedang berjalan: propose — Install fixed research dependencies**
 
-- Run terakhir: [#51815679979](https://github.com/ayabenz/mt5/actions/runs/51815679979) — `in\_progress` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T16:37:05Z` (UTC).
-- Generasi saat ini: **2**, progress **4 / 12**; selesai pada generasi sebelumnya: **12**.
+- Run terakhir: [#51815998217](https://github.com/ayabenz/mt5/actions/runs/51815998217) — `in\_progress` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T16:39:48Z` (UTC).
+- Generasi saat ini: **2**, progress **5 / 12**; selesai pada generasi sebelumnya: **12**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
@@ -19,13 +19,14 @@
 | [2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_38adedc6cc5e19dfa08e.json) | bounded\_fallback | trend\_retest | 0.264 | -637.761 | 10.63% | 11 | DD stop |
 | [3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_2033e4c6d02c3697bb1b.json) | bounded\_fallback | trend\_retest | 0.000 | -604.486 | 10.07% | 6 | DD stop |
 | [4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_3098cb2238d2d5ad5f8a.json) | bounded\_fallback | trend\_retest | 0.000 | -624.560 | 10.41% | 7 | DD stop |
+| [5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_a982ad77fad25ff64bbc.json) | bounded\_fallback | channel\_breakout\_6 | 0.688 | -362.397 | 10.22% | 18 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_3098cb2238d2d5ad5f8a.json) — `trend\_retest`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_a982ad77fad25ff64bbc.json) — `channel\_breakout\_6`.
 
-- BUY RSI: **54–68**; SELL RSI: **32–46**.
-- Minimum body: **0.0**; relative volume: **0.0**; trend separation/ATR: **0.1**.
+- BUY RSI: **52–70**; SELL RSI: **30–48**.
+- Minimum body: **0.4**; relative volume: **1.2**; trend separation/ATR: **0.25**.
 - Asal proposal: `bounded\_fallback`.
 - Hipotesis: Deterministic bounded candidate after AI outage; training-only.
 
@@ -33,8 +34,8 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 
 ## Performance — kualitas riset
 
-- PF tertinggi **pada training**: **0.264**, eksperimen [#2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_38adedc6cc5e19dfa08e.json).
-- Kandidat PF tertinggi: **11 transaksi**, net **Rp-637.761**, max DD **10.63%**.
+- PF tertinggi **pada training**: **0.688**, eksperimen [#5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_a982ad77fad25ff64bbc.json).
+- Kandidat PF tertinggi: **18 transaksi**, net **Rp-362.397**, max DD **10.22%**.
 - Status promosi EA: **BELUM DISETUJUI**. Profit factor tinggi pada training saja tidak membuktikan kelayakan.
 - Data: Dukascopy XAUUSD M1 bid/ask OHLCV; **training Januari 2023–April 2025**.
 - Belum ada pengujian independen terhadap historis berita USD, parity real-tick MT5, maupun forward demo untuk kandidat Strategy Lab.
