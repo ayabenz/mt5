@@ -15,6 +15,19 @@ class Contract(unittest.TestCase):
   ids=m.segments(gapped)
   self.assertEqual(ids[299],0)
   self.assertEqual(ids[300],1)
+ def test_gap_causal_indicator_prefix(self):
+  from datetime import timedelta
+  import polars as pl
+  upstream=Path("_vendor/xaubot-ai")
+  if not (upstream/"src/feature_eng.py").exists():self.skipTest("Pinned upstream absent")
+  df=m.synthetic()
+  times=df["time"].to_list()
+  for idx in range(280,len(times)):
+   times[idx]=times[idx]+timedelta(minutes=10)
+  df=df.with_columns(pl.Series("time",times))
+  full=m.causal_check(df,upstream)
+  prefix=m.engineer(df.head(321),upstream)
+  self.assertAlmostEqual(full["rsi"][320],prefix["rsi"][-1],places=8)
  def test_misaligned_bar_rejected(self):
   from datetime import timedelta
   df=m.synthetic()
