@@ -13,8 +13,8 @@ spec.loader.exec_module(rec)
 def fixture():
     start=pd.Timestamp("2024-03-05 10:00:00",tz="UTC")
     idx=pd.DatetimeIndex([start,start+pd.Timedelta(seconds=10),start+pd.Timedelta(seconds=20)])
-    ticks=pd.DataFrame({"bidPrice":[100,102.5,97.5],
-                        "askPrice":[100.3,102.8,97.8]},index=idx)
+    ticks=pd.DataFrame({"bidPrice":[100,103.0,97.5],
+                        "askPrice":[100.3,103.3,97.8]},index=idx)
     source=pd.DataFrame({"bid_open":[100.],"ask_open":[100.3]},index=[start])
     decisions=pd.DataFrame({"signal":[1],"atr14":[1.]},index=[start])
     trade={"entry":start.isoformat(),"exit":start.isoformat(),"direction":1,
