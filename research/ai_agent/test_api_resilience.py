@@ -42,7 +42,8 @@ class EndpointRetryTests(unittest.TestCase):
         error=urllib.error.HTTPError("https://example.invalid",429,"rate",{"Retry-After":"3600"},None)
         opener=MagicMock()
         opener.open.side_effect=error
-        with (patch("agent.build_context",return_value=("policy",{"runs":[]})), 
+        with (patch("agent.settings",return_value=("https://example.invalid/v1/chat/completions","test-model","TEST_TOKEN")),
+             patch("agent.build_context",return_value=("policy",{"runs":[]})), 
              patch("agent.urllib.request.build_opener",return_value=opener), 
              patch("time.sleep") as sleep):
             raw,state=call_model({"runs":[]},"TEST_TOKEN",[])
@@ -56,7 +57,8 @@ class EndpointRetryTests(unittest.TestCase):
         success=io.BytesIO(json.dumps({"choices":[{"message":{"content":"ok"}}]}).encode())
         opener=MagicMock()
         opener.open.side_effect=[error,success]
-        with (patch("agent.build_context",return_value=("policy",{})), 
+        with (patch("agent.settings",return_value=("https://example.invalid/v1/chat/completions","test-model","TEST_TOKEN")),
+             patch("agent.build_context",return_value=("policy",{})), 
              patch("agent.urllib.request.build_opener",return_value=opener), 
              patch("time.sleep") as sleep):
             raw,state=call_model({"runs":[]},"TEST_TOKEN",[])
@@ -67,7 +69,8 @@ class EndpointRetryTests(unittest.TestCase):
     def test_401_never_retries(self):
         error=urllib.error.HTTPError("https://example.invalid",401,"auth",{},None)
         opener=MagicMock();opener.open.side_effect=error
-        with (patch("agent.build_context",return_value=("policy",{})), 
+        with (patch("agent.settings",return_value=("https://example.invalid/v1/chat/completions","test-model","TEST_TOKEN")),
+             patch("agent.build_context",return_value=("policy",{})), 
              patch("agent.urllib.request.build_opener",return_value=opener), 
              patch("time.sleep") as sleep):
             raw,state=call_model({"runs":[]},"TEST_TOKEN",[])
