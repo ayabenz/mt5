@@ -14,9 +14,10 @@ class PlannerTests(unittest.TestCase):
         g,_=fallback([{"candidate_id":candidate_id(x)}],("trend_retest",),{candidate_id(x)})
         self.assertEqual(g["entry"],"trend_retest")
     def test_publish_training_gate(self):
-        c=validate(DEFAULT)
+        c=validate({**DEFAULT,"entry":"trend_retest"})
         plan={"candidate_id":candidate_id(c),"candidate":c,"hypothesis":"Test baseline",
-             "origin":"bounded_fallback","experiment_sequence":1,"experiment_budget":MAX_EXPERIMENTS}
+             "origin":"bounded_fallback","experiment_sequence":1,"experiment_budget":MAX_EXPERIMENTS,
+             "generation":2,"campaign_started_at_utc":"2026-12-25T01:00:00+00:00"}
         report={"candidate_id":candidate_id(c),"candidate":c,"training_only":True,
              "validation_evaluated":False,"holdout_evaluated":False,
              "strategy_approved":False,"risk_parameters_modified":False,

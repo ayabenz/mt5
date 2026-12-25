@@ -6,6 +6,7 @@ import os
 import subprocess
 from pathlib import Path
 from strategy_lab import candidate_id,validate,MAX_EXPERIMENTS
+from research_manager import directory,audit,permitted_entries
 
 REPO="repos/ayabenz/mt5"
 
@@ -16,6 +17,10 @@ def api(method,path,data=None):
     return json.loads(raw) if raw else {}
 
 def check(plan,report):
+    if type(plan.get("generation")) is not int or plan["generation"]<2:
+        raise ValueError("Generation missing or invalid")
+    if plan["candidate"].get("entry") not in permitted_entries(plan["generation"]):
+        raise ValueError("Campaign entry grammar forbidden")
     if plan["candidate_id"]!=candidate_id(validate(plan["candidate"])):
         raise ValueError("Candidate plan integrity failure")
     if report["candidate_id"]!=plan["candidate_id"] or report["candidate"]!=validate(plan["candidate"]):
@@ -40,7 +45,9 @@ def check(plan,report):
     return {"schema_version":1,"candidate":report["candidate"],
        "candidate_id":report["candidate_id"],"hypothesis":plan["hypothesis"],
        "origin":plan["origin"],"experiment_sequence":plan["experiment_sequence"],
-       "experiment_budget":MAX_EXPERIMENTS,"training_only":True,
+       "experiment_budget":MAX_EXPERIMENTS,"generation":plan["generation"],
+       "campaign_started_at_utc":plan.get("campaign_started_at_utc"),
+       "training_only":True,
        "strategy_approved":False,"training_start":"2023-01-01",
        "training_end_exclusive":"2025-05-01",
        "risk_policy":report["risk_policy"],
@@ -53,29 +60,60 @@ def main():
     plan=json.loads(Path("proposal/plan.json").read_text())
     report=json.loads(Path("results/report.json").read_text())
     record=check(plan,report)
-    target="research/strategy_experiments_risk2_dailydd5/experiment_"+record["candidate_id"]+".json"
+    generation=record["generation"]
+    target=directory(generation)+"/experiment_"+record["candidate_id"]+".json"
     sha=api("GET",REPO+"/git/ref/heads/ea-ci")["object"]["sha"]
     base_tree=api("GET",REPO+"/git/commits/"+sha)["tree"]["sha"]
     tree=api("GET",REPO+"/git/trees/"+base_tree+"?recursive=1")
     if tree.get("truncated"):raise ValueError("GitHub tree incomplete")
-    paths={x["path"] for x in tree["tree"]}
+    paths={x["path"] for x in tree["tree"] if x.get("type")=="blob"}
     if target in paths:
         print("Candidate already published; no changes")
         return
-    if len([p for p in paths if p.startswith("research/strategy_experiments_risk2_dailydd5/experiment_")])>=MAX_EXPERIMENTS:
-        raise ValueError("Experiment budget already used")
-    content=json.dumps(record,sort_keys=True,allow_nan=False,indent=2)+"\n"
-    newtree=api("POST",REPO+"/git/trees",{"base_tree":base_tree,
-        "tree":[{"path":target,"mode":"100644","type":"blob","content":content}]})
+    campaign_files=[p for p in paths if p.startswith(directory(generation)+"/experiment_")]
+    if len(campaign_files)>=MAX_EXPERIMENTS:
+        raise ValueError("Campaign budget exhausted")
+    if len(campaign_files)!=record["experiment_sequence"]-1:
+        raise ValueError("Nonsequential publisher; retry with fresh evidence")
+    prior_prefix=directory(generation-1)+"/experiment_"
+    prior_files=sorted(p for p in paths if p.startswith(prior_prefix) and p.endswith(".json"))
+    if len(prior_files)!=MAX_EXPERIMENTS:
+        raise ValueError("Previous campaign incomplete")
+    previous=[]
+    import base64
+    for previous_path in prior_files:
+        doc=api("GET",REPO+"/contents/"+previous_path+"?ref=ea-ci")
+        if doc.get("encoding")!="base64":raise ValueError("Previous provenance unavailable")
+        previous.append(json.loads(base64.b64decode(doc["content"])))
+    expected_audit=audit(generation-1,previous)
+    if plan.get("previous_generation_audit")!=expected_audit:
+        raise ValueError("Planner audit differs from independently recomputed history")
+    if generation==2 and len(campaign_files)==0 and record["candidate"]["entry"] not in ("trend_retest","channel_breakout_6"):
+        raise ValueError("First redesign must be structurally new")
+    all_candidates={path.split("experiment_")[-1][:-5] for path in paths if "/experiment_" in path and path.endswith(".json")}
+    if record["candidate_id"] in all_candidates:
+        raise ValueError("Duplicate candidate across generations")
+    if record["experiment_sequence"]==1 and not record.get("campaign_started_at_utc"):
+        raise ValueError("New campaign has no start timestamp")
+    if record["experiment_sequence"]>1 and record.get("campaign_started_at_utc") is not None:
+        raise ValueError("Campaign start timestamp only belongs to first experiment")
+    entries=[{"path":target,"mode":"100644","type":"blob",
+              "content":json.dumps(record,sort_keys=True,allow_nan=False,indent=2)+"\\n"}]
+    audit_path="research/strategy_campaigns/audits/generation_%03d.json"%(generation-1)
+    if audit_path not in paths:
+        entries.append({"path":audit_path,"mode":"100644","type":"blob",
+                        "content":json.dumps(expected_audit,sort_keys=True,allow_nan=False,indent=2)+"\\n"})
+    newtree=api("POST",REPO+"/git/trees",{"base_tree":base_tree,"tree":entries})
     commit=api("POST",REPO+"/git/commits",{"tree":newtree["sha"],"parents":[sha],
-        "message":"research(ai): train-only strategy hypothesis "+record["candidate_id"]})
+        "message":"research(ai): generation %d experiment %d (%s)"%(generation,record["experiment_sequence"],record["candidate_id"])})
     api("PATCH",REPO+"/git/refs/heads/ea-ci",{"sha":commit["sha"],"force":False})
-    print("AI strategy experiment committed:",commit["sha"])
+    print("Generation experiment and audit committed:",commit["sha"])
     if record["experiment_sequence"]<MAX_EXPERIMENTS:
         api("POST",REPO+"/actions/workflows/ai-strategy-lab.yml/dispatches",
             {"ref":"ea-ci","inputs":{"continue_research":"true"}})
-        print("Next bounded experiment dispatched")
-    else:print("Experiment budget reached: autonomous loop paused safely")
+        print("Next generation experiment dispatched")
+    else:
+        print("Campaign complete: audit phase; next generation resumes on a later UTC day")
 
 if __name__=="__main__":
     main()
