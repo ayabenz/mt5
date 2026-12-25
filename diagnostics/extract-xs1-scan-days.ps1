@@ -45,7 +45,23 @@ if($withM1 -ne [long]$sm.Groups[2].Value -or $withM5 -ne [long]$sm.Groups[3].Val
    $withRaw -ne [long]$sm.Groups[4].Value -or $withQuality -ne [long]$sm.Groups[5].Value -or
    $withRisk -ne [long]$sm.Groups[6].Value){throw 'Scanner summary/day reconciliation mismatch'}
 $sum=[ordered]@{schema=1;days_observed=$expected;days_with_raw=$withRaw;days_with_quality=$withQuality;days_with_minlot_risk=$withRisk;days_with_m1_signal=$withM1;days_with_m5_signal=$withM5;orders_sent=0;news_historically_verified=$false;can_claim_profit=$false}
-foreach($key in @('bars_m1','bars_m5','raw_m1','raw_m5','quality_m1','quality_m5','risk_m1','risk_m5')){$sum[$key]=[long](($sorted|Measure-Object -Property $key -Sum).Sum)}
+foreach($key in @('bars_m1','bars_m5','raw_m1','raw_m5','quality_m1','quality_m5','risk_m1','risk_m5')){
+ [long]$total=0
+ foreach($entry in $sorted){$total+=[long]$entry[$key]}
+ $sum[$key]=$total
+}
+$weekdays=0;$weekend=0
+foreach($entry in $sorted){
+ $d=[datetime]::ParseExact(([string]$entry['day']),'yyyyMMdd',[Globalization.CultureInfo]::InvariantCulture)
+ if($d.DayOfWeek -in @([DayOfWeek]::Saturday,[DayOfWeek]::Sunday)){$weekend++}else{$weekdays++}
+}
+$sum['weekdays_with_ticks']=$weekdays
+$sum['weekend_dates_with_ticks']=$weekend
+if($sum.raw_m1 -lt $withM1 -or $sum.raw_m5 -lt $withM5 -or
+   $sum.quality_m1 -gt $sum.raw_m1 -or $sum.quality_m5 -gt $sum.raw_m5 -or
+   $sum.risk_m1 -gt $sum.quality_m1 -or $sum.risk_m5 -gt $sum.quality_m5){
+ throw 'Signal totals do not reconcile with scanner day-level reports'
+}
 $payload=[ordered]@{summary=$sum;daily=$sorted}
 New-Item -ItemType Directory -Path (Split-Path -Parent $OutPath) -Force|Out-Null
 $payload|ConvertTo-Json -Depth 7|Set-Content -LiteralPath $OutPath -Encoding UTF8
