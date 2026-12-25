@@ -25,6 +25,11 @@ def validate_scope(decision,evidence):
     plan=agenda(evidence)
     if decision["action"]=="retry_failed" and decision["run_id"] not in plan["eligible_run_ids"]:
         return False,"retry_not_in_current_agenda"
+    # Hard limit: never propose relaxing maximum equity DD, daily stop or per-trade risk.
+    risk_proposal=" ".join(str(decision.get(k,"")) for k in ("diagnosis","hypothesis","next_test"))
+    if (re.search(r"\b(?:relax|raise|increase|widen|disable|remove|bypass|temporary)\b.{0,110}\b(?:drawdown|dd|risk limit|loss limit)\b",risk_proposal,re.I) or
+        re.search(r"\b(?:1[1-9]|[2-9][0-9])\s*%\s*(?:max(?:imum)?\s*)?(?:dd|drawdown)\b",risk_proposal,re.I)):
+        return False,"risk_limit_weakening"
     # No manufactured CI failures, unnecessary manual approvals or new PR requests.
     if decision["action"]=="report" and plan["kind"] in ("analyze_early_risk_halt","verify_training_coverage","design_training_hypothesis"):
         if re.search(r"\b(?:generate|trigger|introduce|re-introduce)\b.{0,50}\b(?:failed?|failure)\b|\b(?:manually? approve|approval)\b.{0,35}\bAI-003\b|\b(?:create|request|open)\b.{0,24}\bPR\b",decision["next_test"],re.I):
@@ -43,7 +48,7 @@ def safe_report(evidence,reason):
         next_test="Inspect eligible current failure IDs and sanitized signatures: "+str(plan["eligible_run_ids"])
         diagnosis="AI-003 controller rejected model proposal: "+reason
     elif plan["kind"]=="analyze_early_risk_halt":
-        next_test="Inspect the first 2023 max-total-DD event and preceding stop/take ledger; compare actual 2024/25 M1 source bars and M5 signals. Do not disable the 10% protection."
+        next_test="Analyze 2023 stop/take and earliest 10% equity halt; if studying later training years, use independent yearly diagnostics with a fresh equity state per year while retaining 1% per trade, 3% daily and 10% total DD. Never aggregate yearly episodes as one continuous backtest."
         diagnosis="AI-004 controller rejected stale CI/PR recommendation: "+reason
     elif plan["kind"]=="verify_training_coverage":
         next_test="Audit source-bar counts and M5 signal/filter-rejection counts for 2024 through April 2025. Do not tune filters or claim missing data without evidence."

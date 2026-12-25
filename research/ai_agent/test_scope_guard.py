@@ -20,6 +20,15 @@ class GuardTests(unittest.TestCase):
         self.assertIn("stop_take_mismatch",result["signatures"])
         self.assertIn("missing_training_audit",result["signatures"])
         self.assertNotIn("private-secret-value",str(result))
+    def test_rejects_higher_max_drawdown_and_preserves_limits(self):
+        d={"action":"report","run_id":None,
+           "diagnosis":"training halted",
+           "hypothesis":"Temporary 15% max DD limit could allow 2024 trades",
+           "next_test":"Run with 15% max DD"}
+        self.assertEqual(validate_scope(d,{}),(False,"risk_limit_weakening"))
+        d["hypothesis"]="Investigate stop/take chronology with unchanged protections"
+        d["next_test"]="Independent training-year diagnostic with original 10% max DD"
+        self.assertTrue(validate_scope(d,{})[0])
     def test_confirmed_early_halt_agenda(self):
         ev={"trade_audit":{"status":"analyzed","training_only":True,
                 "training_m1_bars_by_year":{"2024":355892},

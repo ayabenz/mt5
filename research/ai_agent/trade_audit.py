@@ -71,6 +71,9 @@ def audit(data):
         if isinstance(yearly_signals,dict) and set(yearly_signals).issubset({"2023","2024","2025"}):
             summary["m5_signals_by_year"]={k:v for k,v in yearly_signals.items()
                 if type(v) is int and v>=0}
+        isolated=arm.get("isolated_years")
+        if isinstance(isolated,dict) and set(isolated).issubset({"2023","2024","2025"}):
+            summary["isolated_years"]=isolated
         result[name]=summary
     return {"status":"analyzed","training_only":True,"validation_evaluated":False,
             "holdout_evaluated":False,"strategy_approved":False,

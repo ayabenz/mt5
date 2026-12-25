@@ -90,6 +90,35 @@ def first_total_drawdown_stop(result):
                  if e.get("type")=="max_10pct"),None)
 
 
+def isolated_training_years(frame, candidate, commission=3.5, slippage=.05):
+    """Non-continuous, training-only yearly diagnostic with ORIGINAL risk limits."""
+    bounds=(("2023","2023-01-01","2024-01-01"),
+            ("2024","2024-01-01","2025-01-01"),
+            ("2025","2025-01-01","2025-05-01"))
+    rows={}
+    for year,start,end in bounds:
+        lo=pd.Timestamp(start,tz="UTC")
+        hi=pd.Timestamp(end,tz="UTC")
+        bars=frame.loc[(frame.index>=lo)&(frame.index<hi)]
+        decisions=candidate.loc[(candidate.index>=lo)&(candidate.index<hi)]
+        if bars.empty:
+            rows[year]={"status":"no_source_bars","m1_bars":0,
+                        "independent_equity_reset":True}
+            continue
+        # simulate() resets state for each diagnostic year; it keeps the
+        # same 1%/trade and 3% daily and 10% total drawdown protections.
+        result=simulate(bars,decisions,commission,slippage)
+        rows[year]={"status":"independent_training_diagnostic",
+                    "m1_bars":len(bars),
+                    "trades":result["trades"],
+                    "net_closed_pnl_idr":result["net_closed_pnl_idr"],
+                    "profit_factor":result["profit_factor"],
+                    "max_equity_drawdown_estimate":result["max_equity_drawdown_estimate"],
+                    "halted_by_total_dd":result["halted_by_total_dd"],
+                    "independent_equity_reset":True}
+    return rows
+
+
 def run_archive(inputs, output):
     selected = [p for p in inputs if p.stem in {"2023","2024","2025"}]
     if len(selected) != 3 or {p.stem for p in selected} != {"2023","2024","2025"}:
@@ -130,6 +159,7 @@ def run_archive(inputs, output):
         result["m5_signals_after_filter"] = int(candidate.signal.ne(0).sum())
         result["m5_signals_by_year"] = year_counts(candidate,signal_only=True)
         result["first_total_drawdown_event_utc"] = first_total_drawdown_stop(result)
+        result["isolated_years"] = isolated_training_years(frame,candidate)
         result["trade_ledger"] = ledger
         audit["arms"][name] = result
         print("DUKASCOPY_FROZEN_ARM",name,"net",result["net_closed_pnl_idr"],

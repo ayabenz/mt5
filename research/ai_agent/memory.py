@@ -90,7 +90,7 @@ def compact_model_evidence(evidence):
         for name,arm in list((trade.get("arms") or {}).items())[:4]:
             arms[name]={k:arm.get(k) for k in
                 ("trades","net_pnl_idr","win_fraction","longest_consecutive_loss",
-                 "by_year","halted_by_total_dd","observed_max_dd_event_utc","m5_signals_by_year")}
+                 "by_year","halted_by_total_dd","observed_max_dd_event_utc","m5_signals_by_year","isolated_years")}
         result["trade_audit"]={
             "status":trade.get("status"),"training_only":trade.get("training_only"),
             "strategy_approved":trade.get("strategy_approved"),
