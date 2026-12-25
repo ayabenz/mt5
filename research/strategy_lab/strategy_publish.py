@@ -98,11 +98,11 @@ def main():
     if record["experiment_sequence"]>1 and record.get("campaign_started_at_utc") is not None:
         raise ValueError("Campaign start timestamp only belongs to first experiment")
     entries=[{"path":target,"mode":"100644","type":"blob",
-              "content":json.dumps(record,sort_keys=True,allow_nan=False,indent=2)+"\\n"}]
+              "content":json.dumps(record,sort_keys=True,allow_nan=False,indent=2)+"\n"}]
     audit_path="research/strategy_campaigns/audits/generation_%03d.json"%(generation-1)
     if audit_path not in paths:
         entries.append({"path":audit_path,"mode":"100644","type":"blob",
-                        "content":json.dumps(expected_audit,sort_keys=True,allow_nan=False,indent=2)+"\\n"})
+                        "content":json.dumps(expected_audit,sort_keys=True,allow_nan=False,indent=2)+"\n"})
     newtree=api("POST",REPO+"/git/trees",{"base_tree":base_tree,"tree":entries})
     commit=api("POST",REPO+"/git/commits",{"tree":newtree["sha"],"parents":[sha],
         "message":"research(ai): generation %d experiment %d (%s)"%(generation,record["experiment_sequence"],record["candidate_id"])})
