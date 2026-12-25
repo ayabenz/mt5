@@ -1,4 +1,4 @@
-name: Dukascopy XAUUSD 5-year M1 archive and Python research
+name: Dukascopy XAUUSD Jan2021-Dec2026 M1 full archive and Python research
 on:
   workflow_dispatch:
   push:
@@ -22,7 +22,7 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - {year: '2021', start: '2021-12-25', end: '2022-01-01'}
+          - {year: '2021', start: '2021-01-01', end: '2022-01-01'}
           - {year: '2022', start: '2022-01-01', end: '2023-01-01'}
           - {year: '2023', start: '2023-01-01', end: '2024-01-01'}
           - {year: '2024', start: '2024-01-01', end: '2025-01-01'}
