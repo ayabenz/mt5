@@ -189,6 +189,27 @@ def render(experiments,runs,jobs,generation=1,previous_count=0):
             "Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diuji. Kandidat yang sedang berjalan dapat dilihat pada artifact `training-strategy-hypothesis` di run aktif.",
         ])
     else:head.append("Belum ada strategi terpublikasi.")
+    # Newer experiments include audited aggregate trade diagnostics; earlier
+    # campaigns remain readable without inventing missing observations.
+    if recent and isinstance(recent.get("diagnosis"),dict):
+        d=recent["diagnosis"]
+        r=d.get("realized_r",{})
+        stress=recent.get("execution_cost_stress",{})
+        head.extend([
+            "",
+            "## Failure diagnosis — bukti transaksi (training)",
+            "",
+            f"- Observasi utama: `{safe_text(d.get('primary_observation','unavailable'))}`.",
+            f"- Realized average R: **{number(r.get('mean'))}**; transaksi: **{d.get('trade_count','n/a')}**.",
+            f"- Exit: stop **{d.get('exit_reasons',{}).get('stop',0)}**; take **{d.get('exit_reasons',{}).get('take',0)}**.",
+            f"- Exit pada entry bar: **{d.get('entry_bar_exit_count',0)}**; gap stop: **{d.get('gap_stop_count',0)}**.",
+            f"- Hipotesis (bukan sebab kausal terbukti): {safe_text(', '.join(d.get('hypotheses_not_proven_causes',[])),280)}.",
+        ])
+        if isinstance(stress,dict):
+            sr=stress.get("result",{})
+            head.extend([
+                f"- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **{number(sr.get('profit_factor'))}**, net **Rp{money(sr.get('net_closed_pnl_idr'))}**.",
+            ])
     head.extend(["","## Performance — kualitas riset",""])
     if best:
         r=best["candidate_result"]
