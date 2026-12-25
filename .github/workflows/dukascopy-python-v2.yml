@@ -5,6 +5,8 @@ on:
     branches: [ea-ci]
     paths:
       - '.github/workflows/dukascopy-python-v2.yml'
+      - 'research/dukascopy/backtest_v2.py'
+      - 'research/dukascopy/test_backtest_v2.py'
 permissions:
   contents: read
 concurrency:
