@@ -41,6 +41,7 @@ jobs:
           python -m unittest discover -s research/dukascopy -p 'test_backtest_v2.py' -v
           python -m unittest discover -s research/dukascopy -p 'test_training_ablation.py' -v
           python -m unittest discover -s research/dukascopy -p 'test_backtest_v3.py' -v
+          python -m unittest discover -s research/dukascopy -p 'test_training_ablation_v3_coverage.py' -v
       - name: Reuse 2023-2025 cached Drive bars and verify hashes
         shell: bash
         env:
