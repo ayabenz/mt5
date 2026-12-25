@@ -53,6 +53,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python research/ai_agent/evidence.py
+      - name: Audit frozen training transaction coverage before choosing experiments
+        run: python research/ai_agent/trade_audit.py
       - name: Assess bounded training metrics against baseline
         id: performance
         run: python research/ai_agent/performance_gate.py
@@ -87,6 +89,7 @@ jobs:
             agent-output/config-audit.json
             agent-output/scope-audit.json
             agent-output/performance-audit.json
+            agent-output/trade-audit.json
             agent-output/freshness-audit.json
           if-no-files-found: ignore
           retention-days: 14
