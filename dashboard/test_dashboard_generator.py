@@ -4,7 +4,7 @@ import unittest
 from dashboard_generator import read_experiments,render,summarize,REQUIRED_RISK
 
 def record(seq=1):
-    return {"candidate_id":"abc","experiment_sequence":seq,
+    return {"candidate_id":"aaaaaaaaaaaaaaaaaaaa","experiment_sequence":seq,
       "origin":"ai","candidate":{"entry":"trend_breakout","rsi_floor_buy":52,
       "rsi_ceiling_buy":70,"rsi_floor_sell":30,"rsi_ceiling_sell":48,
       "min_body":0,"min_relative_volume":1.2,"min_trend_atr":.1},
@@ -13,7 +13,7 @@ def record(seq=1):
       "halted_by_total_dd":True},
       "training_only":True,"strategy_approved":False,"risk_policy":REQUIRED_RISK,
       "training_start":"2023-01-01","training_end_exclusive":"2025-05-01",
-      "_path":"research/strategy_experiments_risk2_dailydd5/experiment_abc.json"}
+      "_path":"research/strategy_experiments_risk2_dailydd5/experiment_aaaaaaaaaaaaaaaaaaaa.json"}
 
 def runs(status="completed",conclusion="success"):
     return [{"id":42,"status":status,"conclusion":conclusion,
@@ -39,7 +39,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("DD stop",doc)
     def test_reject_wrong_risk_and_bad_paths(self):
         d=record();d.pop("_path")
-        name="experiment_abc.json"
+        name="experiment_aaaaaaaaaaaaaaaaaaaa.json"
         listing=[{"type":"file","name":name,"path":"research/strategy_experiments_risk2_dailydd5/"+name}]
         def fetch(path):
             if "/contents/research/strategy_experiments_risk2_dailydd5?" in path:return listing
