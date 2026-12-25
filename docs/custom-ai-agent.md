@@ -65,3 +65,6 @@ For an unsuperseded current CI failure affecting one allowlisted Python research
 
 ## Autonomous research focus after healthy CI
 The controller no longer loops over superseded AI-003 failures. When all observed frozen training trades occur in 2023, it prioritizes a *coverage investigation*, not premature parameter tuning; absent trades are not asserted to be absent source data. Direct commits to ea-ci remain available solely for validated allowlisted research CI repairs. No PR generation, no trading or risk-limit changes. The model cannot authorize new experiments merely by prose.
+
+## Continuous-risk-halt attribution
+The frozen V3 simulator intentionally stops opening trades permanently after total equity drawdown >=10%, including subsequent training calendar years. Consequently, the old 2023-only trade ledger may reflect an early total-DD halt, not absent 2024/25 market data or signals. The unchanged training simulator now emits per-year raw M1 bar counts, unfiltered M5 signal counts, per-arm signal counts, total-DD halt flags and any existing halt event UTC time. The read-only trade auditor records those fields; no risk reset or limit removal is performed in the baseline. These diagnostics require a fresh training-only V3 workflow run; do not extrapolate results until the report exists.

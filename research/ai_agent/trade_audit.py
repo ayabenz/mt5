@@ -61,10 +61,24 @@ def audit(data):
         ledger=arm.get("trade_ledger")
         if not isinstance(ledger,list) or len(ledger)!=arm.get("trades"):
             raise ValueError("Ledger count inconsistent with report")
-        result[name]=summarize_trades(ledger)
+        summary=summarize_trades(ledger)
+        if type(arm.get("halted_by_total_dd")) is bool:
+            summary["halted_by_total_dd"]=arm["halted_by_total_dd"]
+        event=next((row.get("time") for row in arm.get("risk_events",[])
+                    if row.get("type")=="max_10pct"),None)
+        summary["observed_max_dd_event_utc"]=event
+        yearly_signals=arm.get("m5_signals_by_year")
+        if isinstance(yearly_signals,dict) and set(yearly_signals).issubset({"2023","2024","2025"}):
+            summary["m5_signals_by_year"]={k:v for k,v in yearly_signals.items()
+                if type(v) is int and v>=0}
+        result[name]=summary
     return {"status":"analyzed","training_only":True,"validation_evaluated":False,
             "holdout_evaluated":False,"strategy_approved":False,
-            "arms":result,"interpretation":"Descriptive evidence only; no parameter selection or deployment."}
+            "arms":result,
+            "training_m1_bars_by_year":data.get("training_m1_bars_by_year"),
+            "m5_signals_unfiltered_by_year":data.get("m5_signals_unfiltered_by_year"),
+            "risk_halt_limitation":"Once max 10% equity drawdown stops continuous simulation, later-year executed trades cannot establish signal or data absence.",
+            "interpretation":"Descriptive evidence only; no parameter selection or deployment."}
 
 def main():
     OUTPUT.parent.mkdir(exist_ok=True)

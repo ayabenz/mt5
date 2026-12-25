@@ -77,6 +77,19 @@ def summarize_ledger(trades):
     return {"year":by_year, "direction":by_direction, "entry_hour_utc":by_hour}
 
 
+def year_counts(frame, signal_only=False):
+    """Report real source-year coverage and completed M5 signal counts, no tuning."""
+    idx=frame.index
+    if signal_only:
+        idx=frame.index[frame["signal"].ne(0)]
+    return {str(year):int((idx.year==year).sum()) for year in (2023,2024,2025)}
+
+
+def first_total_drawdown_stop(result):
+    return next((e.get("time") for e in result.get("risk_events",[])
+                 if e.get("type")=="max_10pct"),None)
+
+
 def run_archive(inputs, output):
     selected = [p for p in inputs if p.stem in {"2023","2024","2025"}]
     if len(selected) != 3 or {p.stem for p in selected} != {"2023","2024","2025"}:
@@ -105,6 +118,8 @@ def run_archive(inputs, output):
         "thresholds":{"rel_volume":1.2, "body_strength":.5,
                       "rel_volume_denominator":"mean of 20 prior completed M5 bars"},
         "m5_signals_unfiltered":int(original.signal.ne(0).sum()),
+        "training_m1_bars_by_year":year_counts(frame),
+        "m5_signals_unfiltered_by_year":year_counts(original,signal_only=True),
         "arms":{}
     }
     for name, kind in FROZEN_FILTERS:
@@ -113,6 +128,8 @@ def run_archive(inputs, output):
         ledger = result.pop("trade_ledger")
         result["summary"] = summarize_ledger(ledger)
         result["m5_signals_after_filter"] = int(candidate.signal.ne(0).sum())
+        result["m5_signals_by_year"] = year_counts(candidate,signal_only=True)
+        result["first_total_drawdown_event_utc"] = first_total_drawdown_stop(result)
         result["trade_ledger"] = ledger
         audit["arms"][name] = result
         print("DUKASCOPY_FROZEN_ARM",name,"net",result["net_closed_pnl_idr"],

@@ -11,6 +11,15 @@ class LedgerAuditTests(unittest.TestCase):
         self.assertEqual(r["longest_consecutive_loss"],2)
         self.assertEqual(r["exit_reasons"]["stop"],4)
         self.assertFalse(r["strategy_approved"])
+    def test_risk_halt_is_recorded_not_misreported_as_missing_bars(self):
+        a=audit({"holdout_untouched":True,"training_only_no_validation_evaluated":True,
+            "arms":{"baseline":{"trades":1,"trade_ledger":[trade(-5,entry="2023-04-01")],
+                    "halted_by_total_dd":True,
+                    "risk_events":[{"time":"2023-04-02T00:00:00+00:00","type":"max_10pct"}]}}})
+        self.assertTrue(a["arms"]["baseline"]["halted_by_total_dd"])
+        self.assertEqual(a["arms"]["baseline"]["observed_max_dd_event_utc"],"2023-04-02T00:00:00+00:00")
+        self.assertIn("cannot establish signal or data absence",a["risk_halt_limitation"])
+        self.assertFalse(a["strategy_approved"])
     def test_no_trades_fails_open_no_promotion(self):
         r=summarize_trades([])
         self.assertEqual(r["status"],"no_trades")
