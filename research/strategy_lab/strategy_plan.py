@@ -25,37 +25,67 @@ DEFAULT={"entry":"trend_pullback","rsi_floor_buy":52,"rsi_ceiling_buy":70,
 def gh(path):
     return json.loads(subprocess.check_output(["gh","api",path],timeout=30))
 
-def prior_experiments():
-    path=REPO+"/contents/research/strategy_experiments_risk2_dailydd5?ref=ea-ci"
-    task=subprocess.run(["gh","api",path],capture_output=True,text=True,timeout=30)
-    if task.returncode:
-        if "404" in task.stderr or "Not Found" in task.stderr:return []
-        raise RuntimeError("Cannot inspect prior experiment index")
-    files=json.loads(task.stdout)
-    if not isinstance(files,list):raise ValueError("Unexpected experiment path")
-    if len(files)>MAX_EXPERIMENTS:raise ValueError("Experiment budget exceeded")
-    seen=set()
-    history=[]
-    for file in files:
-        if file["type"]!="file" or not file["name"].startswith("experiment_") or not file["name"].endswith(".json"):
-            raise ValueError("Unexpected experiment artifact")
-        raw=gh(REPO+"/contents/"+file["path"]+"?ref=ea-ci")
-        payload=json.loads(base64.b64decode(raw["content"]))
-        x=validate(payload["candidate"])
-        identity=candidate_id(x)
-        if identity in seen or file["name"]!="experiment_"+identity+".json":
-            raise ValueError("Historical experiment identity mismatch")
-        seen.add(identity)
-        performance=payload["candidate_result"]
-        history.append({"candidate":x,"candidate_id":identity,
-            "trades":performance.get("trades"),"profit_factor":performance.get("profit_factor"),
-            "max_drawdown":performance.get("max_equity_drawdown_estimate"),
-            "net_pnl":performance.get("net_closed_pnl_idr")})
-    return history
+def inventory():
+    """Read immutable campaign evidence and reject duplicate IDs across generations."""
+    from research_manager import directory,audit,can_start_campaign
+    tree=gh(REPO+"/git/trees/ea-ci?recursive=1")
+    if tree.get("truncated"):raise RuntimeError("Incomplete repository inventory")
+    paths=[x["path"] for x in tree["tree"] if x.get("type")=="blob" and
+        x["path"].endswith(".json") and
+        (x["path"].startswith("research/strategy_experiments_risk2_dailydd5/experiment_")
+         or x["path"].startswith("research/strategy_campaigns/generation_")) and
+        "/experiment_" in x["path"]]
+    ids=[p.split("experiment_")[-1][:-5] for p in paths]
+    if len(ids)!=len(set(ids)):raise ValueError("Duplicate strategy tested across campaigns")
+    generations=[int(x.split("/generation_")[1][:3]) for x in paths if "/generation_" in x]
+    top=max([1]+generations)
+    def read_records(g):
+        prefix=directory(g)+"/experiment_"
+        selected=sorted(p for p in paths if p.startswith(prefix))
+        if len(selected)>MAX_EXPERIMENTS:raise ValueError("Per-campaign research budget exceeded")
+        records=[]
+        for path in selected:
+            file=gh(REPO+"/contents/"+path+"?ref=ea-ci")
+            if file.get("encoding")!="base64":raise ValueError("Unverified report encoding")
+            r=json.loads(base64.b64decode(file["content"]))
+            c=validate(r["candidate"])
+            if r["candidate_id"]!=candidate_id(c) or r.get("risk_policy")!={"risk_per_trade_pct":2.0,"daily_dd_pct":5.0,"max_total_dd_pct":10.0}:
+                raise ValueError("Corrupt historical strategy evidence")
+            records.append(r)
+        return sorted(records,key=lambda r:r["experiment_sequence"])
+    current=read_records(top)
+    if len(current)==MAX_EXPERIMENTS:
+        prev=current
+        generation=top+1
+        current=[]
+    elif top==1 and len(current)==MAX_EXPERIMENTS:
+        prev=current
+        generation=2
+        current=[]
+    elif top==1:
+        raise ValueError("First audited campaign incomplete: no automatic redesign")
+    else:
+        generation=top
+        prev=read_records(top-1)
+    if not prev or len(prev)!=MAX_EXPERIMENTS:
+        raise ValueError("Previous campaign must be complete to redesign")
+    previous_audit=audit(generation-1,prev)
+    starts=[]
+    for g in range(2,top+1):
+        rows=current if g==top and current else read_records(g)
+        if rows and rows[0].get("campaign_started_at_utc"):
+            starts.append(rows[0]["campaign_started_at_utc"])
+    if not current and not can_start_campaign(starts,__import__("datetime").datetime.now(__import__("datetime").timezone.utc)):
+        return None,[],set(ids),previous_audit
+    current_hist=[{"candidate":r["candidate"],"candidate_id":r["candidate_id"],
+        "trades":r["candidate_result"].get("trades"),"profit_factor":r["candidate_result"].get("profit_factor"),
+        "max_drawdown":r["candidate_result"].get("max_equity_drawdown_estimate"),
+        "net_pnl":r["candidate_result"].get("net_closed_pnl_idr")} for r in (prev+current)]
+    return generation,current_hist,set(ids),previous_audit
 
 def generate_options():
     """Large typed hypothesis space, not a hard-coded finite list of three studies."""
-    for entry in ("trend_pullback","trend_breakout"):
+    for entry in ("trend_pullback","trend_breakout","trend_retest","channel_breakout_6"):
         for low_buy,high_buy,low_sell,high_sell in ((52,70,30,48),(54,68,32,46),(56,72,28,44)):
             for body in (0.0,0.4,0.6):
                 for volume in (0.0,1.0,1.2):
@@ -65,11 +95,11 @@ def generate_options():
                            "min_body":body,"min_relative_volume":volume,"min_trend_atr":trend}
                         yield validate(x)
 
-def fallback(history):
-    used={x["candidate_id"] for x in history}
-    options=list(generate_options())
+def fallback(history,allowed=None,used_global=None):
+    used={x["candidate_id"] for x in history} | set(used_global or [])
+    options=[x for x in generate_options() if allowed is None or x["entry"] in allowed]
     random.Random(20261225).shuffle(options)
-    if not history:
+    if not history and allowed is None:
         first=validate(DEFAULT)
         return first,"Deterministic initial control near original EMA20/50 RSI14 pullback"
     for x in options:
@@ -87,11 +117,11 @@ def propose_with_ai(history,key):
       "rsi_ceiling_sell,min_body,min_relative_volume,min_trend_atr},"
       "\"hypothesis\":\"...\",\"reason\":\"...\"}. "
       "One new falsifiable TRAINING ONLY XAUUSD candidate. No source code. "
-      "Entries trend_pullback or trend_breakout; RSI buy floor 50-60 and ceiling 61-75, "
+      "Entries trend_retest or channel_breakout_6; RSI buy floor 50-60 and ceiling 61-75, "
       "sell floor 25-49 and ceiling up to 50; min_body 0,0.4,0.6; "
       "min_relative_volume 0,1,1.2; min_trend_atr 0,0.1,0.25. "
       "All risk parameters immutable. Use previous results to avoid repeats. "
-      "Do not request validation or holdout or claim profit.")
+      "No parameter optimization on validation/holdout or profit claim.")
     payload={"model":"free-ai","messages":[{"role":"system","content":system},
              {"role":"user","content":json.dumps({"prior":prior,
                      "next_number":len(history)+1,
@@ -131,10 +161,14 @@ def propose_with_ai(history,key):
 
 def main():
     Path("strategy-output").mkdir(exist_ok=True)
-    history=prior_experiments()
-    if len(history)>=MAX_EXPERIMENTS:
-        print("Experiment budget exhausted:",len(history))
+    from research_manager import permitted_entries
+    generation,history,used,previous_audit=inventory()
+    if generation is None:
+        print("Daily research budget reached; next campaign on a future UTC date")
         return
+    current_count=len(history)-MAX_EXPERIMENTS
+    if current_count>=MAX_EXPERIMENTS:
+        raise ValueError("Campaign inventory unexpectedly full")
     key=os.environ.get("AI_API_KEY","")
     proposal=None
     if key:
@@ -147,18 +181,20 @@ def main():
         if cooldown is None: proposal=propose_with_ai(history,key)
     if proposal:
         candidate,hypothesis,origin=proposal
-        if candidate_id(candidate) in {x["candidate_id"] for x in history}:
+        if candidate["entry"] not in permitted_entries(generation) or candidate_id(candidate) in used:
             print("AI proposed duplicate; choosing safe unexplored candidate")
             proposal=None
     if proposal is None:
-        candidate,hypothesis=fallback(history)
+        candidate,hypothesis=fallback(history,permitted_entries(generation),used)
         origin="bounded_fallback"
     plan={"schema_version":1,"candidate":candidate,"candidate_id":candidate_id(candidate),
-          "hypothesis":hypothesis,"origin":origin,"experiment_sequence":len(history)+1,
+          "hypothesis":hypothesis,"origin":origin,"experiment_sequence":current_count+1,
+          "generation":generation,"previous_generation_audit":previous_audit,
+          "campaign_started_at_utc":(__import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat() if current_count==0 else None),
           "experiment_budget":MAX_EXPERIMENTS,"strategy_approved":False,
           "training_only":True}
     Path("strategy-output/plan.json").write_text(json.dumps(plan,indent=2,sort_keys=True)+"\n")
-    print("STRATEGY_PLAN",plan["candidate_id"],origin,plan["experiment_sequence"],"/",MAX_EXPERIMENTS)
+    print("STRATEGY_PLAN",plan["candidate_id"],origin,"generation",generation,plan["experiment_sequence"],"/",MAX_EXPERIMENTS)
 
 if __name__=="__main__":
     main()
