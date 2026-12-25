@@ -45,10 +45,12 @@ def main():
     observed=collect()
     fingerprint=signature(observed,approved)
     eligible=should_run(fingerprint,load_records())
+    force=os.environ.get("FORCE_RECHECK","false").strip().lower()=="true"
+    eligible=eligible or force
     out=Path("agent-output")
     out.mkdir(exist_ok=True)
     (out/"upstream-audit.json").write_text(json.dumps(
-      {"upstream_signature":fingerprint,"new_evidence":eligible,
+      {"upstream_signature":fingerprint,"new_evidence":eligible,"forced":force,
        "observed":observed},sort_keys=True,indent=2))
     with open(os.environ["GITHUB_OUTPUT"],"a") as f:
         f.write("run="+str(eligible).lower()+"\n")
