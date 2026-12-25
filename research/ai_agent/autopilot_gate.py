@@ -5,6 +5,8 @@ import os
 import subprocess
 from pathlib import Path
 from memory import load_records
+from autonomous_study import CATALOG, stable_id
+from study_index import existing_studies
 
 WORKFLOWS=(
     "custom-ai-agent.yml",
@@ -22,6 +24,22 @@ def should_run(current_signature, journal):
     # The latest attempt (including failure) consumes this exact evidence version.
     # Do not endlessly burn minutes or tokens on repeat failures.
     return not any(r.get("upstream_signature")==current_signature for r in journal)
+
+def should_retry_pending(sig,records,pending,limit=8):
+    """Bound repeated recovery attempts when the latest study is incomplete."""
+    attempts=sum(r.get("upstream_signature")==sig for r in records)
+    return bool(pending and attempts<limit)
+
+def pending_studies():
+    root="repos/ayabenz/mt5"
+    data=json.loads(subprocess.check_output(["gh","api",
+        root+"/actions/workflows/dukascopy-v3-training.yml/runs?branch=ea-ci&status=completed&per_page=15"],timeout=35))
+    completed=[r for r in data.get("workflow_runs",[]) if r.get("conclusion")=="success"]
+    if not completed:
+        return []
+    source=max(r["id"] for r in completed)
+    present=set(existing_studies(source))
+    return [stable_id(source,x) for x in CATALOG if stable_id(source,x) not in present]
 
 def collect():
     observations={}
@@ -44,13 +62,16 @@ def main():
         raise ValueError("Invalid pinned source")
     observed=collect()
     fingerprint=signature(observed,approved)
-    eligible=should_run(fingerprint,load_records())
+    records=load_records()
+    incomplete=pending_studies()
+    eligible=should_run(fingerprint,records) or should_retry_pending(fingerprint,records,incomplete)
     force=os.environ.get("FORCE_RECHECK","false").strip().lower()=="true"
     eligible=eligible or force
     out=Path("agent-output")
     out.mkdir(exist_ok=True)
     (out/"upstream-audit.json").write_text(json.dumps(
       {"upstream_signature":fingerprint,"new_evidence":eligible,"forced":force,
+       "pending_study_count":len(incomplete),
        "observed":observed},sort_keys=True,indent=2))
     with open(os.environ["GITHUB_OUTPUT"],"a") as f:
         f.write("run="+str(eligible).lower()+"\n")

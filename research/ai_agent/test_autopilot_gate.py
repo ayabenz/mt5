@@ -1,7 +1,14 @@
 import unittest
-from autopilot_gate import signature,should_run
+from autopilot_gate import signature,should_run,should_retry_pending
 
 class AutopilotGateTests(unittest.TestCase):
+    def test_pending_study_recovery_is_bounded(self):
+        sig="x"*64
+        self.assertTrue(should_retry_pending(sig,[],["study1"]))
+        self.assertFalse(should_retry_pending(sig,[],[]))
+        self.assertFalse(should_retry_pending(sig,[{"upstream_signature":sig}]*8,["study1"]))
+        self.assertTrue(should_retry_pending(sig,[{"upstream_signature":"other"}]*50,["study1"]))
+
     def test_new_evidence(self):
         sig=signature({"a":1},"a"*64)
         self.assertTrue(should_run(sig,[]))
