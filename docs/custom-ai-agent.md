@@ -53,3 +53,6 @@ A new idempotent gate fingerprints the newest completed/developing workflow runs
 
 ## Training continuation uses existing push triggers
 The reviewed existing dukascopy-v3-training.yml in ea-ci already runs automatically on pushes affecting its allowlisted V3 simulator, study or tests. On completion, the default-branch event-driven autopilot (after approved deployment) receives workflow_run and continues diagnosis and reporting. No workflow_dispatch call is made to a training workflow absent from the default branch. There is no automatic merge; new strategies/patches require review.
+
+## Deterministic focus advancement (without self-authorizing edits)
+The latest controller prioritizes active CI failures (AI-003); otherwise, when baseline training metrics exist but none is approved, it moves the invocation's research focus to AI-004 (training-only evidence-led hypothesis). This is runtime focus, not an unreviewed status mutation in TASKS.json or a claim of task completion. Model remains limited to proposals and reviewed patch PRs. When no evidence is available, it stops and describes the missing artifact. Unit tests enforce priority and nonmutation.

@@ -5,6 +5,7 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 from scope_guard import agenda
+from research_focus import record_focus
 
 ROOT = Path(__file__).resolve().parent
 OUT = Path("agent-output")
@@ -59,10 +60,11 @@ def retrieve(records, evidence, active_task):
 def build_context(evidence, records):
     prompt = (ROOT/"MASTER_PROMPT.md").read_text()
     tasks = json.loads((ROOT/"TASKS.json").read_text())
-    recent = retrieve(records, evidence, tasks["active_task"])
+    focus = record_focus(evidence,tasks)
+    recent = retrieve(records, evidence, focus["task_id"])
     index = archive_index(records)
     while True:
-        context = {"tasks":tasks,"controller_agenda":agenda(evidence),"current_evidence":evidence,"recent_journal":recent,
+        context = {"tasks":tasks,"research_focus":focus,"controller_agenda":agenda(evidence),"current_evidence":evidence,"recent_journal":recent,
                    "archive_index":index,"journal_total":len(records),"journal_omitted":len(records)-len(recent)}
         payload = json.dumps(context, ensure_ascii=True, allow_nan=False)
         if len(prompt.encode())+len(payload.encode()) <= INPUT_BYTES:
@@ -118,6 +120,11 @@ def prepare():
 def publish():
     # Only controller outputs; never publish raw logs or credentials.
     tasks = json.loads((ROOT/"TASKS.json").read_text())
+    evidence = read_json(OUT/"evidence.json") or {}
+    performance = read_json(OUT/"performance-audit.json")
+    if performance is not None:
+        evidence["performance_gate"] = performance
+    focus = record_focus(evidence,tasks)
     freshness=read_json(OUT/"freshness-audit.json")
     upstream=read_json(OUT/"upstream-audit.json")
     proposal=read_json(Path("proposal/patch-proposal.json"))
@@ -130,6 +137,7 @@ def publish():
               "freshness_audit":freshness,
               "upstream_audit":upstream,
               "active_task":tasks["active_task"],
+              "research_focus":focus,
               "task_snapshot":tasks,
               "planned":["policy tests","collect training evidence","read journal",
                          "query model if enabled","retry only if explicitly authorized"],
