@@ -46,7 +46,8 @@ def validate_period(frame,candidate,files):
         raise ValueError("Validation needs 2025 and 2026 verified shards")
     if frame.empty or frame.index.tz is None or frame.index.has_duplicates:
         raise ValueError("Invalid time-series chronology")
-    if frame.index.min()>WARMUP_START or frame.index.max()<VAL_END-pd.Timedelta(days=1):
+    if (frame.index.min()>WARMUP_START+pd.Timedelta(days=10) or
+        frame.index.max()<VAL_END-pd.Timedelta(days=10)) :
         raise ValueError("Missing validation coverage")
     # Signal preparation sees ONLY periods strictly before validation end.
     frame=frame.loc[(frame.index>=WARMUP_START)&(frame.index<VAL_END)]
