@@ -20,6 +20,7 @@ def compact(records):
         result.append({"run_id":r.get("run_id"),"attempt":r.get("attempt"),
                        "sha":r.get("sha"),"outcomes":r.get("outcomes"),
                        "active_task":r.get("active_task"),
+                       "config_audit":r.get("config_audit"),
                        "decision":{k:(v[:450] if isinstance(v,str) else v)
                                    for k,v in d.items() if k in
                                    {"action","run_id","diagnosis","hypothesis","next_test"}}})
@@ -89,14 +90,21 @@ def load_records():
 def read_json(path):
     return json.loads(path.read_text()) if path.is_file() else None
 
+def current_evidence():
+    evidence = read_json(OUT/"evidence.json")
+    if evidence is None:
+        raise ValueError("Missing current evidence")
+    audit = read_json(OUT/"config-audit.json")
+    if audit is not None:
+        evidence["current_configuration"] = {k:audit[k] for k in ("activation","api_key_present","ready")}
+    return evidence
+
 def prepare():
     OUT.mkdir(exist_ok=True)
     records = load_records()
     (OUT/"journal-history.json").write_text(json.dumps(records,ensure_ascii=True))
     print("Journal records loaded:",len(records))
-    evidence = read_json(OUT/"evidence.json")
-    if evidence is None:
-        raise ValueError("Missing current evidence")
+    evidence = current_evidence()
     prompt, context = build_context(evidence, records)
     audit = {"journal_total":len(records),"journal_omitted":context["journal_omitted"],
              "selected_runs":[{"run_id":r["run_id"],"attempt":r["attempt"]} for r in context["recent_journal"]],

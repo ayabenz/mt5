@@ -51,17 +51,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python research/ai_agent/evidence.py
-      - name: Read persistent execution journal
-        id: memory
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python research/ai_agent/memory.py prepare
       - name: Verify activation and secret presence
         id: config
         env:
           AI_ENABLED: ${{ vars.AI_ENABLED }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
         run: python research/ai_agent/config_check.py
+      - name: Read persistent execution journal
+        id: memory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python research/ai_agent/memory.py prepare
       - name: Query custom endpoint if enabled
         id: model
         if: steps.config.outputs.ready == 'true'

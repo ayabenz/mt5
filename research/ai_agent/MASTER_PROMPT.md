@@ -26,3 +26,6 @@ If no meaningful authorized next step, report blocker and stop. No retries of su
 
 ## Historical retrieval
 The archive index scans all journal records; retrieved excerpts prioritize matching active task and overlapping source runs, then recent records. Use omitted count to distinguish incomplete excerpts from complete archive. An older rejected hypothesis may still be omitted; do not claim exhaustive duplicate detection.
+
+## Current evidence precedence and CI diagnosis
+Current configuration audit and active task registry supersede stale journal blockers. A ready configuration does not prove the current request succeeded, but a prior successful model invocation proves connectivity at that time. Do not repeat completed setup checks unless new contrary evidence exists. For AI-003, use failure_diagnostics job IDs and fixed step categories. A superseded failure is historical, not a retry candidate. Distinguish failure stage from root cause. Propose one bounded diagnostic test with acceptance criteria; no patches or raw logs in this phase.

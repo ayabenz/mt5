@@ -4,6 +4,7 @@ import math
 import subprocess
 from pathlib import Path
 from agent import ALLOWED
+from diagnostics import collect_diagnostics
 
 METRICS = {"trades","net_profit","net_profit_usd","profit_factor","win_rate",
            "max_equity_drawdown_estimate","max_drawdown","expected_payoff",
@@ -51,5 +52,10 @@ def add_metrics(evidence):
 if __name__ == "__main__":
     evidence = collect()
     add_metrics(evidence)
+    try:
+        evidence['failure_diagnostics'] = collect_diagnostics(evidence['runs'], lambda rid: json.loads(gh('api', f'repos/ayabenz/mt5/actions/runs/{rid}/jobs?per_page=30'))['jobs'])
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        evidence['failure_diagnostics'] = []
+        evidence['diagnostic_limitation'] = 'Job metadata unavailable'
     Path("agent-output").mkdir(exist_ok=True)
     Path("agent-output/evidence.json").write_text(json.dumps(evidence, allow_nan=False))

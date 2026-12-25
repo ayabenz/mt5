@@ -16,7 +16,7 @@ class ContextTests(unittest.TestCase):
     def test_scope_loaded(self):
         prompt, context=build_context({"runs":[]},[])
         self.assertIn("holdout",prompt)
-        self.assertEqual(context["tasks"]["active_task"],"AI-002")
+        self.assertIn(context["tasks"]["active_task"], [t["id"] for t in context["tasks"]["tasks"] if t["status"]=="active"])
 
     def test_retrieval_preserves_relevant_old_decision(self):
         records=[{"run_id":i,"active_task":"other"} for i in range(20)]

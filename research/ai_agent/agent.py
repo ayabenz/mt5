@@ -5,7 +5,7 @@ import sys
 import urllib.request
 import urllib.error
 from pathlib import Path
-from memory import build_context, OUTPUT_TOKENS
+from memory import build_context, OUTPUT_TOKENS, current_evidence
 
 BASE = "https://api.apisfreellm.com/v1"
 MODEL = "free-ai"
@@ -65,7 +65,7 @@ def main():
     if not key:
         print("AI_API_KEY missing; endpoint not tested")
         return 2
-    evidence = json.loads(Path("agent-output/evidence.json").read_text())
+    evidence = current_evidence()
     try:
         records = json.loads(Path("agent-output/journal-history.json").read_text())
         decision = decide(call_model(evidence, key, records), evidence["runs"])
