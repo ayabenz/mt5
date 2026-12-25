@@ -120,7 +120,6 @@ def publish():
     tasks = json.loads((ROOT/"TASKS.json").read_text())
     freshness=read_json(OUT/"freshness-audit.json")
     upstream=read_json(OUT/"upstream-audit.json")
-    experiment=read_json(OUT/"experiment-action.json")
     proposal=read_json(Path("proposal/patch-proposal.json"))
     proposal_summary=({"action":proposal.get("action"),"target_file":proposal.get("target_file")} if proposal else None)
     record = {"run_id":int(os.environ["GITHUB_RUN_ID"]),
@@ -130,7 +129,6 @@ def publish():
               "evidence_sha256":freshness.get("evidence_sha256") if freshness else None,
               "freshness_audit":freshness,
               "upstream_audit":upstream,
-              "experiment_action":experiment,
               "active_task":tasks["active_task"],
               "task_snapshot":tasks,
               "planned":["policy tests","collect training evidence","read journal",
@@ -138,7 +136,6 @@ def publish():
               "outcomes":{"planner":os.environ["PLANNER_RESULT"],
                           "retry":os.environ["RETRY_RESULT"],
                           "propose":os.environ.get("PROPOSE_RESULT",""),
-                          "experiment":os.environ.get("EXPERIMENT_RESULT",""),
                           "publish_proposal":os.environ.get("PUBLISH_PROPOSAL_RESULT",""),
                           "model_step":os.environ["MODEL_STEP"],
                           "config_step":os.environ.get("CONFIG_STEP",""),
