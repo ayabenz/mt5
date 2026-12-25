@@ -36,13 +36,12 @@ def engineer(df,upstream):
     for stop in range(1,df.height+1):
         if stop==df.height or ids[stop]!=ids[start]:
             batch=df.slice(start,stop-start)
-            if batch.height>=65:
-                result=mod.FeatureEngineer().calculate_all(batch,include_ml_features=True)
-                if not set(FEATURES).issubset(result.columns):raise ValueError("Upstream feature contract changed")
-                chunks.append(result.select(["time","close",*FEATURES]))
-            else:
-                empty=batch.select(["time","close"])
-                chunks.append(empty.with_columns([pl.lit(None,dtype=pl.Float64).alias(name) for name in FEATURES]))
+            # Compute features even on short, INCOMPLETE segments. A minimum
+            # segment-length gate would use future segment length and leak.
+            # Rolling indicators naturally yield nulls until warmed up.
+            result=mod.FeatureEngineer().calculate_all(batch,include_ml_features=True)
+            if not set(FEATURES).issubset(result.columns):raise ValueError("Upstream feature contract changed")
+            chunks.append(result.select(["time","close",*FEATURES]))
             start=stop
     return pl.concat(chunks,how="vertical")
 
