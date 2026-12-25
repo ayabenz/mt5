@@ -26,7 +26,7 @@ def should_run(current_signature, journal):
 def collect():
     observations={}
     for workflow in WORKFLOWS:
-        path=f"repos/ayabenz/mt5/actions/workflows/{workflow}/runs?branch=ea-ci&per_page=1"
+        path=f"repos/ayabenz/mt5/actions/workflows/{workflow}/runs?branch=ea-ci&status=completed&per_page=1"
         data=json.loads(subprocess.check_output(["gh","api",path],timeout=35))
         runs=data.get("workflow_runs",[])
         if not runs:
