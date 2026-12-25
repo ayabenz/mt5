@@ -3,7 +3,10 @@ on:
   workflow_dispatch:
   push:
     branches: [ea-ci]
-    paths: ['.github/workflows/dukascopy-five-year-python.yml']
+    paths:
+      - '.github/workflows/dukascopy-five-year-python.yml'
+      - 'research/dukascopy/prepare.py'
+      - 'research/dukascopy/backtest.py'
 permissions:
   contents: read
 concurrency:
@@ -51,7 +54,7 @@ jobs:
           for side in bid ask; do
             npx --yes dukascopy-node@1.52.0 -i xauusd \
               -from "${{ matrix.start }}" -to "${{ matrix.end }}" \
-              -t m1 -p "$side" -f csv -v -dir raw -fn "$side" \
+              -t m1 -p "$side" -f csv -v -vu millions -dir raw -fn "$side" \
               --cache --retries 4 --rate-limit-retries 6 \
               --batch-size 2 --batch-pause 1500 --request-interval 400
             test -s "raw/$side.csv"
