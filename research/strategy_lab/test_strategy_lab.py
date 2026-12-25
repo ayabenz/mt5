@@ -11,6 +11,12 @@ class StrategyLabTests(unittest.TestCase):
         self.assertEqual(validate(x)["entry"],"trend_pullback")
         x["entry"]="trend_breakout"
         self.assertNotEqual(candidate_id(x),candidate_id(BASE))
+    def test_structural_generation_modes(self):
+        x=dict(BASE)
+        for entry in ("trend_retest","channel_breakout_6"):
+            x["entry"]=entry
+            self.assertEqual(validate(x)["entry"],entry)
+
     def test_rejects_execution_and_risk_modification(self):
         for key,value in (("risk",.05),("daily_drawdown_limit",.20),
                           ("max_total_dd",.30),("code","exec('danger')"),

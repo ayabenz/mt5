@@ -17,7 +17,7 @@ START=pd.Timestamp("2023-01-01",tz="UTC")
 END=pd.Timestamp("2025-05-01",tz="UTC")
 CANDIDATE_KEYS={"entry","rsi_floor_buy","rsi_ceiling_buy","rsi_floor_sell",
                 "rsi_ceiling_sell","min_body","min_relative_volume","min_trend_atr"}
-ENTRIES={"trend_pullback","trend_breakout"}
+ENTRIES={"trend_pullback","trend_breakout","trend_retest","channel_breakout_6"}
 MAX_EXPERIMENTS=12
 
 def validate(candidate):
@@ -67,14 +67,25 @@ def strategy_signals(frame,candidate):
     if c["entry"]=="trend_pullback":
         buy=(m5.bid_low<=m5.ema20)&(m5.bid_close>m5.ema20)
         sell=(m5.bid_high>=m5.ema20)&(m5.bid_close<m5.ema20)
-    else:
-        # Previous 3 CLOSED M5 candles only; current candle cannot see future.
+    elif c["entry"] in ("trend_breakout","channel_breakout_6"):
+        lookback=3 if c["entry"]=="trend_breakout" else 6
+        # Prior completed M5 candles only, no lookahead.
         high=m5.groupby("segment").bid_high.transform(
-            lambda x:x.shift(1).rolling(3,min_periods=3).max())
+            lambda x:x.shift(1).rolling(lookback,min_periods=lookback).max())
         low=m5.groupby("segment").bid_low.transform(
-            lambda x:x.shift(1).rolling(3,min_periods=3).min())
+            lambda x:x.shift(1).rolling(lookback,min_periods=lookback).min())
         buy=m5.bid_close>high
         sell=m5.bid_close<low
+    elif c["entry"]=="trend_retest":
+        # Prior completed retest then current completed confirmation candle.
+        pclose=m5.groupby("segment").bid_close.shift(1)
+        plow=m5.groupby("segment").bid_low.shift(1)
+        phigh=m5.groupby("segment").bid_high.shift(1)
+        pema=m5.groupby("segment").ema20.shift(1)
+        buy=(plow<=pema)&(pclose>pema)&(m5.bid_close>phigh)
+        sell=(phigh>=pema)&(pclose<pema)&(m5.bid_close<plow)
+    else:
+        raise ValueError("Unregistered entry")
     vol=m5.bid_volume+m5.ask_volume
     past_vol=vol.groupby(m5.segment).transform(
         lambda x:x.shift(1).rolling(20,min_periods=20).mean())
