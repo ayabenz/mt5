@@ -29,6 +29,13 @@ class GuardTests(unittest.TestCase):
         d["hypothesis"]="Investigate stop/take chronology with unchanged protections"
         d["next_test"]="Independent training-year diagnostic with original 10% max DD"
         self.assertTrue(validate_scope(d,{})[0])
+    def test_negative_expectancy_requires_all_frozen_periods(self):
+        years={y:{"status":"independent_training_diagnostic","trades":10,
+                  "profit_factor":.5,"net_closed_pnl_idr":-100} for y in ("2023","2024","2025")}
+        arms={name:{"isolated_years":years} for name in
+              ("baseline","relative_volume_ge_1p2","body_strength_ge_0p50","both_filters")}
+        self.assertEqual(agenda({"trade_audit":{"status":"analyzed",
+                         "training_only":True,"arms":arms}})["kind"],"diagnose_negative_expectancy")
     def test_confirmed_early_halt_agenda(self):
         ev={"trade_audit":{"status":"analyzed","training_only":True,
                 "training_m1_bars_by_year":{"2024":355892},

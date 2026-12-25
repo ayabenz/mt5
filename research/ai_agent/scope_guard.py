@@ -1,12 +1,14 @@
 """Deterministic scope control. No model prose can authorize a new action."""
 import re
-from research_focus import confirmed_early_dd_halt
+from research_focus import confirmed_early_dd_halt, all_isolated_training_arms_unprofitable
 
 def agenda(evidence):
     current=[r["run_id"] for r in evidence.get("failure_diagnostics",[]) if not r["superseded"]]
     if current:
         return {"kind":"diagnose_ci_failure","eligible_run_ids":current}
     focus=(evidence.get("trade_audit") or {})
+    if all_isolated_training_arms_unprofitable(focus):
+        return {"kind":"diagnose_negative_expectancy","eligible_run_ids":[]}
     if confirmed_early_dd_halt(focus):
         return {"kind":"analyze_early_risk_halt","eligible_run_ids":[]}
     if focus.get("status")=="analyzed" and focus.get("training_only") is True:
@@ -31,7 +33,7 @@ def validate_scope(decision,evidence):
         re.search(r"\b(?:1[1-9]|[2-9][0-9])\s*%\s*(?:max(?:imum)?\s*)?(?:dd|drawdown)\b",risk_proposal,re.I)):
         return False,"risk_limit_weakening"
     # No manufactured CI failures, unnecessary manual approvals or new PR requests.
-    if decision["action"]=="report" and plan["kind"] in ("analyze_early_risk_halt","verify_training_coverage","design_training_hypothesis"):
+    if decision["action"]=="report" and plan["kind"] in ("diagnose_negative_expectancy","analyze_early_risk_halt","verify_training_coverage","design_training_hypothesis"):
         if re.search(r"\b(?:generate|trigger|introduce|re-introduce)\b.{0,50}\b(?:failed?|failure)\b|\b(?:manually? approve|approval)\b.{0,35}\bAI-003\b|\b(?:create|request|open)\b.{0,24}\bPR\b",decision["next_test"],re.I):
             return False,"superseded_ci_or_pr_reproposal"
     # Text is advisory only. Catch repeated configuration proposals when ready.
@@ -47,6 +49,9 @@ def safe_report(evidence,reason):
     if plan["kind"]=="diagnose_ci_failure":
         next_test="Inspect eligible current failure IDs and sanitized signatures: "+str(plan["eligible_run_ids"])
         diagnosis="AI-003 controller rejected model proposal: "+reason
+    elif plan["kind"]=="diagnose_negative_expectancy":
+        next_test="Inspect training-only entry/exit chronology and bid/ask cost assumptions; compare observed win rate to break-even win rate with unchanged 1%/3%/10% protection. No parameter optimization, validation/holdout use or PR."
+        diagnosis="AI-004 controller rejected an unsupported action: "+reason
     elif plan["kind"]=="analyze_early_risk_halt":
         next_test="Analyze 2023 stop/take and earliest 10% equity halt; if studying later training years, use independent yearly diagnostics with a fresh equity state per year while retaining 1% per trade, 3% daily and 10% total DD. Never aggregate yearly episodes as one continuous backtest."
         diagnosis="AI-004 controller rejected stale CI/PR recommendation: "+reason

@@ -1,5 +1,27 @@
 """Deterministic next research focus, not an authorization to modify trading code."""
 
+def all_isolated_training_arms_unprofitable(trade_audit):
+    """Require every frozen arm and every training calendar episode before concluding."""
+    if trade_audit.get("status")!="analyzed" or trade_audit.get("training_only") is not True:
+        return False
+    arms=trade_audit.get("arms") or {}
+    if set(arms)!={"baseline","relative_volume_ge_1p2","body_strength_ge_0p50","both_filters"}:
+        return False
+    for arm in arms.values():
+        years=arm.get("isolated_years") or {}
+        if set(years)!={"2023","2024","2025"}:
+            return False
+        for row in years.values():
+            pf=row.get("profit_factor")
+            pnl=row.get("net_closed_pnl_idr")
+            if row.get("status")!="independent_training_diagnostic":
+                return False
+            if type(pf) not in (float,int) or not (0<=pf<1):
+                return False
+            if type(pnl) not in (float,int) or pnl>=0 or row.get("trades",0)<1:
+                return False
+    return True
+
 def confirmed_early_dd_halt(trade_audit):
     """Only classify halt as confirmed when source-year bars and signals exist."""
     if trade_audit.get("status")!="analyzed" or trade_audit.get("training_only") is not True:
@@ -18,6 +40,11 @@ def choose_focus(evidence,tasks):
                 "eligible_run_ids":[r["run_id"] for r in active_failures],
                 "next_action":"Investigate sanitized error evidence; only an independently tested allowlisted research CI fix may be committed directly to ea-ci"}
     trade_audit=evidence.get("trade_audit") or {}
+    if all_isolated_training_arms_unprofitable(trade_audit):
+        return {"task_id":"AI-004","phase":"diagnose_negative_expectancy",
+                "reason":"All 12 frozen independent training-year episodes have PF below 1 and negative net PnL; cannot select profitable arm",
+                "eligible_run_ids":[],
+                "next_action":"Investigate bid/ask execution costs, entry/exit chronology, stop/take ratio and signal-filter rejection on training only; retain all DD limits, do not change strategy on unverified evidence"}
     if confirmed_early_dd_halt(trade_audit):
         return {"task_id":"AI-004","phase":"analyze_early_risk_halt",
                 "reason":"Verified 2024/2025 source bars and M5 signals exist, but baseline continuous simulation halted at total 10% equity drawdown during 2023",

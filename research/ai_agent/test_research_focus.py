@@ -13,6 +13,22 @@ class FocusTests(unittest.TestCase):
         result=choose_focus(ev,self.TASKS)
         self.assertEqual(result["task_id"],"AI-004")
         self.assertEqual(result["phase"],"training_hypothesis")
+    def test_all_twelve_year_episodes_negative_prioritize_expectancy(self):
+        years={y:{"status":"independent_training_diagnostic","trades":10,
+                  "profit_factor":.65,"net_closed_pnl_idr":-1000} for y in ("2023","2024","2025")}
+        arms={name:{"isolated_years":years} for name in
+              ("baseline","relative_volume_ge_1p2","body_strength_ge_0p50","both_filters")}
+        focus=choose_focus({"trade_audit":{"status":"analyzed","training_only":True,
+                             "arms":arms}},self.TASKS)
+        self.assertEqual(focus["phase"],"diagnose_negative_expectancy")
+    def test_one_untested_year_cannot_claim_universal_loss(self):
+        years={y:{"status":"independent_training_diagnostic","trades":10,
+                  "profit_factor":.65,"net_closed_pnl_idr":-1000} for y in ("2023","2024")}
+        arms={name:{"isolated_years":years} for name in
+              ("baseline","relative_volume_ge_1p2","body_strength_ge_0p50","both_filters")}
+        focus=choose_focus({"trade_audit":{"status":"analyzed","training_only":True,
+                             "arms":arms}},self.TASKS)
+        self.assertNotEqual(focus["phase"],"diagnose_negative_expectancy")
     def test_confirmed_risk_halt_preempts_missing_data_speculation(self):
         ev={"trade_audit":{"status":"analyzed","training_only":True,
                 "training_m1_bars_by_year":{"2023":352969,"2024":355892,"2025":115660},

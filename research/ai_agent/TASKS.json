@@ -50,7 +50,7 @@
         "Bound new experiments and archive evidence",
         "Verify training source coverage and per-year signal/filter counts before parameter search; no optimization based on 2023-only trade sample"
       ],
-      "evidence": "Main run 51790458543: training-ledger audit available; baseline 53 trades, net PnL -620025.07 IDR; all four arms have trades only in 2023 within training through April 2025. Missing 2024-25 trades require coverage/filter diagnostic before selecting an experiment. No strategy approved."
+      "evidence": "Dukascopy V3 training-only run 51791855427: four frozen arms independently tested in 2023, 2024, Jan-Apr 2025 with unchanged 1%/3%/10% risk limits. All 12 episode PF values below 1 and net PnL negative, 10/12 halted by total DD. Baseline PF .604/.464/.407; all arms unapproved. Research priority is trade expectancy and cost/exit diagnosis, not threshold/holdout optimization."
     },
     {
       "id": "AI-005",
