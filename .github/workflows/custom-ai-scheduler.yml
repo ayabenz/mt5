@@ -1,26 +1,162 @@
-name: Custom AI research scheduler
+# Reviewed default-branch scheduler. Never dispatch or execute mutable ea-ci.
+# Updating the immutable source SHA requires a reviewed PR to main.
+name: Pinned custom AI research scheduler
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/custom-ai-scheduler.yml'
   workflow_dispatch:
   schedule:
-    # GitHub schedules run on default branch only. Inert while this file exists only on ea-ci.
     - cron: '13 0 * * *'
+
 permissions:
   contents: read
-  actions: write
+
 concurrency:
-  group: custom-ai-research-scheduler
+  group: pinned-ai-research-scheduler
   cancel-in-progress: false
+
+env:
+  APPROVED_SOURCE_SHA: 'bccb9eebe7710459c644bf74795e3b1bea88bc648b8ef13e5736aca18ca3672b'
+
 jobs:
-  dispatch:
-    if: github.repository == 'ayabenz/mt5' && vars.AI_ENABLED == 'true'
+  bootstrap-smoke:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
-      - name: Dispatch restricted development-branch research
+      - name: Fetch immutable reviewed source (no secrets)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/custom-ai-agent.yml/dispatches" \
-            -f ref=ea-ci -f "inputs[allow_retry]=false"
-          echo "Dispatched custom-ai-agent on ea-ci; no automatic retry, merge or trading."
+          test "${#APPROVED_SOURCE_SHA}" -eq 64
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile and test approved controller (no secrets)
+        run: |
+          set -euo pipefail
+          python -m compileall -q research/ai_agent
+          python -m unittest discover -s research/ai_agent -v
+
+  planner:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+    outputs:
+      config_step: ${{ steps.config.outcome }}
+      model_step: ${{ steps.model.outcome }}
+      policy_step: ${{ steps.policy.outcome }}
+      evidence_step: ${{ steps.evidence.outcome }}
+      performance_step: ${{ steps.performance.outcome }}
+      memory_step: ${{ steps.memory.outcome }}
+    steps:
+      - name: Fetch pinned immutable source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "${#APPROVED_SOURCE_SHA}" -eq 64
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Policy and regression tests
+        id: policy
+        run: |
+          set -euo pipefail
+          python -m compileall -q research/ai_agent
+          python -m unittest discover -s research/ai_agent -v
+      - name: Collect allowlisted training evidence
+        id: evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python research/ai_agent/evidence.py
+      - name: Evaluate training performance (never approve trading)
+        id: performance
+        run: python research/ai_agent/performance_gate.py
+      - name: Check AI activation without exposing credentials
+        id: config
+        env:
+          AI_ENABLED: ${{ vars.AI_ENABLED }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: python research/ai_agent/config_check.py
+      - name: Read persistent journal
+        id: memory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python research/ai_agent/memory.py prepare
+      - name: Skip duplicate unchanged evidence
+        id: freshness
+        run: python research/ai_agent/staleness_gate.py
+      - name: Query custom endpoint from immutable code
+        id: model
+        if: steps.config.outputs.ready == 'true' && steps.freshness.outputs.changed == 'true'
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: python research/ai_agent/agent.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pinned-ai-research-decision
+          path: |
+            agent-output/evidence.json
+            agent-output/decision.json
+            agent-output/context-audit.json
+            agent-output/config-audit.json
+            agent-output/scope-audit.json
+            agent-output/performance-audit.json
+            agent-output/freshness-audit.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  journal:
+    needs: planner
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - name: Fetch pinned journal controller without AI credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: pinned-ai-research-decision
+          path: agent-output
+      - name: Append real step outcomes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLANNER_RESULT: ${{ needs.planner.result }}
+          RETRY_RESULT: skipped
+          RETRY_STEP: ''
+          PROPOSE_RESULT: skipped
+          PUBLISH_PROPOSAL_RESULT: skipped
+          CONFIG_STEP: ${{ needs.planner.outputs.config_step }}
+          MODEL_STEP: ${{ needs.planner.outputs.model_step }}
+          POLICY_STEP: ${{ needs.planner.outputs.policy_step }}
+          EVIDENCE_STEP: ${{ needs.planner.outputs.evidence_step }}
+          PERFORMANCE_STEP: ${{ needs.planner.outputs.performance_step }}
+          MEMORY_STEP: ${{ needs.planner.outputs.memory_step }}
+        run: python research/ai_agent/memory.py publish
