@@ -38,7 +38,7 @@ def validate(obj, eligible):
             raise ValueError("invalid diff length")
         if not p.startswith("--- a/"+path+"\n+++ b/"+path+"\n") or "\x00" in p or "\r" in p:
             raise ValueError("invalid patch headers")
-        if "\n@@ " not in p or p.count("\n--- ")>0 or p.count("\n+++ ")>0:
+        if "\n@@ " not in p or p.count("\n--- ")>0 or p.count("\n+++ ")>1:
             raise ValueError("invalid patch hunks")
     for field in ("diagnosis","test_plan"):
         if not isinstance(obj[field],str) or not 5<=len(obj[field])<=1000:
