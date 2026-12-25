@@ -1,0 +1,104 @@
+name: Dukascopy 2024 training raw tick vs stored M1 execution audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/dukascopy-tick-parity-training.yml'
+permissions:
+  contents: read
+concurrency:
+  group: dukascopy-tick-parity-training
+  cancel-in-progress: true
+jobs:
+  tick-sample-only:
+    runs-on: ubuntu-latest
+    environment: hfm-demo-testing
+    timeout-minutes: 50
+    steps:
+      - name: Fetch pinned GitHub commit tarball
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" -o source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Python and rclone
+        run: |
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3' 'pyarrow>=17,<24'
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+      - name: Regression tests before any external source download
+        run: python -m unittest discover -s research/dukascopy -p 'test_tick_parity_audit.py' -v
+      - name: Download exactly one historical training day of raw XAUUSD bid ask tick pairs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p raw
+          npx --yes dukascopy-node@1.52.0 -i xauusd \
+            -from '2024-03-05' -to '2024-03-06' -t tick -f csv -v \
+            -dir raw -fn xauusd-ticks-2024-03-05 \
+            --cache --retries 4 --rate-limit-retries 6 \
+            --batch-size 5 --batch-pause 500 --request-interval 100
+          test -s raw/xauusd-ticks-2024-03-05.csv
+          du -h raw/xauusd-ticks-2024-03-05.csv
+          head -n 1 raw/xauusd-ticks-2024-03-05.csv
+      - name: Reuse verified 2024 M1 dataset from Google Drive
+        shell: bash
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_B64:-}"
+          umask 077
+          conf="$RUNNER_TEMP/tick-parity-rclone.conf"
+          trap 'rm -f "$conf"; unset RCLONE_CONFIG_B64' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          mkdir -p input
+          for ext in parquet manifest.json; do
+            rclone --config "$conf" copyto \
+              "hfm-drive:XAUUSD/M1/2024.$ext" "input/2024.$ext" \
+              --drive-root-folder-id '13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M' \
+              --retries 3 --log-level ERROR
+          done
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          data=Path("input/2024.parquet")
+          manifest=json.loads(Path("input/2024.manifest.json").read_text())
+          assert hashlib.sha256(data.read_bytes()).hexdigest()==manifest["parquet_sha256"]
+          assert manifest["source_has_bid_ask_volume"] is True
+          print("TRAINING_M1_SHA256_VERIFIED")
+          PY
+      - name: Compare real tick ordering and reconstruct one-day M1
+        run: |
+          python research/dukascopy/tick_parity_audit.py \
+            --ticks raw/xauusd-ticks-2024-03-05.csv \
+            --m1 input/2024.parquet \
+            --start 2024-03-05 --end 2024-03-06 \
+            --output output/training-tick-parity-2024-03-05.json
+          python - <<'PY'
+          import json
+          result=json.load(open("output/training-tick-parity-2024-03-05.json"))
+          assert result["training_only"] and not result["real_order_trades"]
+          assert result["ticks"] > 0
+          assert result["comparison"]["m1_matched_minutes"] >= 10
+          print("TRAINING_TICK_RECONSTRUCTION_AUDITED")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: dukascopy-one-day-training-tick-parity-audit
+          path: output/*.json
+          retention-days: 30
+      - name: Delete raw multi-MB tick data from runner (never upload raw)
+        if: always()
+        run: rm -rf raw input
