@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APPROVED_SOURCE_SHA: '5021733f00bfc1c43e3a3f0c9b6dde3cf28f8427f302d064842cc93c5629f504'
+  APPROVED_SOURCE_SHA: 'f0670c62f602d4a5401c207ba284f19f2b17ced6ef83542027d9de434f907dc0'
 
 jobs:
   bootstrap-smoke:
@@ -188,7 +188,7 @@ jobs:
           retention-days: 14
 
   journal:
-    needs: [preflight, planner, propose, validate-patch, publish-proposal]
+    needs: [preflight, planner, propose, validate-patch, publish-proposal, study, publish-study]
     if: always() && needs.preflight.outputs.run_research == 'true' && github.ref == 'refs/heads/main' && vars.AI_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -220,10 +220,18 @@ jobs:
         with:
           name: pinned-ai-patch-proposal
           path: proposal
+      - name: Download optional autonomous research study
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: autonomous-training-study
+          path: study
       - name: Append real step outcomes
         env:
           GH_TOKEN: ${{ github.token }}
           PLANNER_RESULT: ${{ needs.planner.result }}
+          STUDY_RESULT: ${{ needs.study.result }}
+          STUDY_PUBLISH_RESULT: ${{ needs.publish-study.result }}
           RETRY_RESULT: skipped
           RETRY_STEP: ''
           PROPOSE_RESULT: ${{ needs.propose.result }}
@@ -338,3 +346,109 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python research/ai_agent/publish_proposal.py
+
+  study:
+    needs: planner
+    if: needs.planner.result == 'success' && vars.AI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ready: ${{ steps.execute.outputs.ready }}
+    steps:
+      - name: Fetch pinned study executor (no AI or broker secrets)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: pinned-ai-research-decision
+          path: agent-output
+      - name: Verify fixed-catalog developer/analyst tests
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s research/ai_agent -p 'test_autonomous_study.py' -v
+          python -m unittest discover -s research/ai_agent -p 'test_publish_study.py' -v
+      - name: Download latest verified training artifact (public research data)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_id=$(python - <<'PY'
+          import json
+          e=json.load(open("agent-output/evidence.json"))
+          runs=[x["id"] for x in e["runs"] if x["workflow"]=="dukascopy-v3-training.yml" and x["conclusion"]=="success"]
+          print(max(runs) if runs else "")
+          PY
+          )
+          if [ -n "$run_id" ]; then
+            mkdir -p agent-input
+            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name dukascopy-v3-entry-minute-four-arm-audit --dir agent-input
+          fi
+      - name: Choose one bounded model-informed study and execute
+        id: execute
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python research/ai_agent/study_index.py
+          python research/ai_agent/autonomous_study.py
+          if test -s agent-output/autonomous-study.json; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: autonomous-training-study
+          path: agent-output/autonomous-study.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  publish-study:
+    needs: study
+    if: needs.study.outputs.ready == 'true' && vars.AI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Fetch pinned independently validated publisher
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/download-artifact@v4
+        with:
+          name: autonomous-training-study
+          path: study
+      - name: Re-download training source and independently recompute study digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_id=$(python - <<'PY'
+          import json
+          d=json.load(open("study/autonomous-study.json"))
+          print(d["source_run_id"])
+          PY
+          )
+          mkdir -p agent-input
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name dukascopy-v3-entry-minute-four-arm-audit --dir agent-input
+      - name: Commit only a verified study record to ea-ci (no PR, no EA changes)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python research/ai_agent/publish_study.py
