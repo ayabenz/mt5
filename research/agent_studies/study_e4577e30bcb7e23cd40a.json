@@ -1,0 +1,53 @@
+{
+  "holdout_evaluated": false,
+  "hypothesis": "Observed stop/take payoff and realized R",
+  "interpretation": "Descriptive training-only, not a new strategy, no parameter tuning or MT5 tick parity.",
+  "result_sha256": "9f5c1f2bbeee0cd3d057c95d15fbc954eebca4aee89184fd0ae1929cd06fb7e7",
+  "results": {
+    "baseline": {
+      "break_even_win_fraction": 0.40897778,
+      "mean_realized_r": -0.49130307,
+      "stop_count": 11,
+      "take_count": 3,
+      "trades": 14,
+      "win_fraction": 0.21428571,
+      "win_rate_gap": -0.19469206
+    },
+    "body_strength_ge_0p50": {
+      "break_even_win_fraction": 0.40543081,
+      "mean_realized_r": -0.32335871,
+      "stop_count": 10,
+      "take_count": 4,
+      "trades": 14,
+      "win_fraction": 0.28571429,
+      "win_rate_gap": -0.11971652
+    },
+    "both_filters": {
+      "break_even_win_fraction": 0.41385946,
+      "mean_realized_r": -0.3713852,
+      "stop_count": 11,
+      "take_count": 4,
+      "trades": 15,
+      "win_fraction": 0.26666667,
+      "win_rate_gap": -0.14719279
+    },
+    "relative_volume_ge_1p2": {
+      "break_even_win_fraction": 0.42605718,
+      "mean_realized_r": -0.03914295,
+      "stop_count": 13,
+      "take_count": 9,
+      "trades": 22,
+      "win_fraction": 0.40909091,
+      "win_rate_gap": -0.01696627
+    }
+  },
+  "risk_limits_unchanged": true,
+  "schema_version": 1,
+  "simulation_changed": false,
+  "source_run_id": 51836129712,
+  "strategy_approved": false,
+  "study": "realized_payoff",
+  "study_id": "e4577e30bcb7e23cd40a",
+  "training_only": true,
+  "validation_evaluated": false
+}
