@@ -15,7 +15,7 @@ def digest(path):
 
 def read_side(path, side, start, end):
     raw = pd.read_csv(path)
-    expected = {"timestamp", "open", "high", "low", "close"}
+    expected = {"timestamp", "open", "high", "low", "close", "volume"}
     if not expected.issubset(raw.columns):
         raise ValueError(f"{side} columns absent: {expected - set(raw.columns)}")
     if raw.empty:
@@ -25,8 +25,8 @@ def read_side(path, side, start, end):
         raise ValueError(f"{side} timestamps not strictly increasing")
     if (ts < start).any() or (ts >= end).any():
         raise ValueError(f"{side} outside expected UTC interval")
-    values = raw[["open", "high", "low", "close"]].astype(float)
-    if values.isna().any().any() or (values <= 0).any().any():
+    values = raw[["open", "high", "low", "close", "volume"]].astype(float)
+    if values.isna().any().any() or (values[["open", "high", "low", "close"]] <= 0).any().any() or (values["volume"] < 0).any():
         raise ValueError(f"{side} invalid OHLC")
     if ((values["high"] < values[["open", "close", "low"]].max(axis=1)) |
         (values["low"] > values[["open", "close", "high"]].min(axis=1))).any():
@@ -67,7 +67,8 @@ def main():
         "last_utc": out.index[-1].isoformat(),
         "bid_source_sha256": digest(a.bid), "ask_source_sha256": digest(a.ask),
         "parquet_sha256": digest(a.output), "parquet_bytes": a.output.stat().st_size,
-        "source_has_bid_ask": True, "full_tick_execution": False,
+        "source_has_bid_ask": True, "source_has_bid_ask_volume": True,
+        "volume_unit": "dukascopy-node default millions", "full_tick_execution": False,
         "market_closures_and_unobserved_m1_intervals_not_filled": True,
     }
     a.report.parent.mkdir(parents=True, exist_ok=True)
