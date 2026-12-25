@@ -1,0 +1,9 @@
+; XAUUSD HistData Strategy 1 risk sensitivity scenario: max 2% per order, daily DD 5%, total DD 10%.
+; This is a research assumption, not historical FX. Tester settlement still MT5 internal.
+MaxSpreadPrice=0.50
+RiskPercent=2.0
+RewardRisk=2.0
+DailyDDPercent=5.0
+MaxDDPercent=10.0
+FixedUSDIDRRate=18000.0
+AllowTesterWithoutNews=true
