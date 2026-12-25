@@ -30,11 +30,11 @@ class ChronologicalValidationTests(unittest.TestCase):
             self.assertEqual(candidate,c)
             self.assertTrue((data.index<VAL_END).all())
             return pd.DataFrame({"signal":1,"atr14":1.0},index=data.index)
-        def simulated(bars,decisions,commission,slippage,include_trades=False):
+        def simulated(bars,decisions,commission,slippage,include_trades=False,exit_policy=None):
             self.assertTrue((bars.index>=VAL_START).all())
             self.assertTrue((bars.index<VAL_END).all())
             self.assertTrue((decisions.index<VAL_END).all())
-            self.assertEqual((commission,slippage,include_trades),(3.5,.05,True))
+            self.assertEqual((commission,slippage,include_trades,exit_policy),(3.5,.05,True,None))
             return {"trades":1,"profit_factor":1.2,"net_closed_pnl_idr":100,
                     "max_equity_drawdown_estimate":.01,"halted_by_total_dd":False,
                     "trade_ledger":[{"pnl_idr":100,"realized_r_multiple":1,

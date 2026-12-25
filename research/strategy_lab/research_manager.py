@@ -11,7 +11,7 @@ REQUIRED_RISK={"risk_per_trade_pct":2.0,"daily_dd_pct":5.0,"max_total_dd_pct":10
 ENTRY_BY_GENERATION={
     2:("trend_retest","channel_breakout_6"),
     3:("channel_breakout_12","trend_impulse"),
-    5:("volatility_squeeze_breakout","liquidity_sweep_reversal"),
+    5:("volatility_squeeze_breakout","liquidity_sweep_reversal","expression_v1"),
 }
 
 def directory(gen):
@@ -50,7 +50,7 @@ def audit(generation,records):
 
 def permitted_entries(g):
     # Explicitly frozen research grammars. No model-generated code allowed.
-    return ENTRY_BY_GENERATION.get(g,("trend_retest","channel_breakout_6","channel_breakout_12","trend_impulse","volatility_squeeze_breakout","liquidity_sweep_reversal"))
+    return ENTRY_BY_GENERATION.get(g,("trend_retest","channel_breakout_6","channel_breakout_12","trend_impulse","volatility_squeeze_breakout","liquidity_sweep_reversal","expression_v1"))
 
 def safe_gate_result(a):
     return a["passed_training_gate_count"]>0
