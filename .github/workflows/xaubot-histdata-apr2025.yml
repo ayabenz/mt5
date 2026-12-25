@@ -97,6 +97,35 @@ jobs:
           python research/xaubot_ai/ticks_to_m5.py \
             --input input/utc-ticks.csv.gz --expected-sha256 "$sha" \
             --out input/m5-closed.csv --report input/m5-provenance.json
+      - name: Enforce UTC-only TRAINING cutoff before any ML feature/label evaluation
+        run: |
+          python - <<'PY'
+          from datetime import datetime,timezone
+          import csv
+          from pathlib import Path
+          p=Path("input/m5-closed.csv")
+          temporary=p.with_suffix(".training.csv")
+          boundary=datetime(2025,5,1,0,0,0,tzinfo=timezone.utc)
+          kept=0;excluded=0;first=None;last=None
+          with p.open("r",newline="",encoding="utf-8") as original,temporary.open("w",newline="",encoding="utf-8") as target:
+              reader=csv.DictReader(original)
+              if reader.fieldnames!=["time","open","high","low","close","volume"]:
+                  raise ValueError("Unexpected M5 CSV schema")
+              writer=csv.DictWriter(target,fieldnames=reader.fieldnames)
+              writer.writeheader()
+              for row in reader:
+                  ts=datetime.strptime(row["time"],"%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+                  if ts>=boundary:
+                      excluded+=1
+                      continue
+                  if first is None:first=ts
+                  if last is not None and ts<=last:raise ValueError("Nonmonotonic input")
+                  last=ts;kept+=1;writer.writerow(row)
+          if not (kept>=300 and excluded>0 and last is not None and last<boundary):
+              raise ValueError("Training UTC cutoff failed or is unverified")
+          temporary.replace(p)
+          print(f"XAUBOT_APRIL_TRAINING_UTC_CUTOFF kept={kept} excluded_validation_candles={excluded} last_training={last.isoformat()}")
+          PY
       - name: Run gap-safe pinned XAUBot XGBoost on REAL training-month M5
         shell: bash
         run: |
@@ -107,6 +136,11 @@ jobs:
           import json
           m=json.load(open('output/xaubot-histdata-apr2025.json'))
           assert m['source_type']=='CSV_UNVERIFIED_FOR_EXECUTION'
+          from datetime import datetime
+          import polars as pl
+          t=pl.read_csv('input/m5-closed.csv',try_parse_dates=True)['time'].max()
+          assert t<datetime(2025,5,1,0,0,0), 'Validation period leaked into training'
+
           assert m['market_segments']>1
           assert m['gaps_observed']==m['market_segments']-1
           assert m['purge_bars']==m['forecast_horizon']==5
