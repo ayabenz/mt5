@@ -40,6 +40,34 @@ def check(plan,report):
     if report["training_m1_bars"]<500000 or set(report["independent_training_years"])!={"2023","2024","2025"}:
         raise ValueError("Inadequate training evidence")
     check_diagnosis(report)
+    shadow=report.get("low_risk_diagnostic")
+    if (type(shadow) is not dict or shadow.get("schema_version")!=1
+        or shadow.get("shadow_only") is not True
+        or shadow.get("training_only") is not True
+        or shadow.get("not_for_strategy_promotion") is not True
+        or shadow.get("non_executable_fractional_lots") is not True
+        or shadow.get("risk_per_trade_pct")!=0.1
+        or shadow.get("drawdown_limits_enforced") is not False
+        or shadow.get("same_frozen_signals") is not True
+        or shadow.get("same_execution_costs") is not True
+        or shadow.get("observed_start")!="2023-01-01"
+        or shadow.get("observed_end_exclusive")!="2025-05-01"):
+        raise ValueError("Missing or unsafe shadow diagnostic provenance")
+    sh_result=shadow.get("result",{})
+    if (sh_result.get("diagnostic_only") is not True
+        or sh_result.get("shadow_fractional_lots") is not True
+        or sh_result.get("risk_per_trade_pct")!=0.1
+        or sh_result.get("drawdown_limits_enforced") is not False
+        or sh_result.get("valid_for_ea_promotion") is not False
+        or sh_result.get("evaluated_to_end_of_input") is not True
+        or sh_result.get("halted_by_total_dd") is not False):
+        raise ValueError("Shadow experiment not isolated from tradable model")
+    shadow_diag=shadow.get("diagnosis")
+    if (not isinstance(shadow_diag,dict) or
+        shadow_diag.get("trade_count")!=sh_result.get("trades") or
+        shadow_diag.get("training_only") is not True or
+        shadow_diag.get("cannot_establish_causality") is not True):
+        raise ValueError("Shadow trade diagnosis inconsistent")
     stress=report.get("execution_cost_stress")
     if (not isinstance(stress,dict) or
         stress.get("commission_usd_per_lot_side")!=7.0 or
@@ -64,6 +92,7 @@ def check(plan,report):
        "risk_policy":report["risk_policy"],
        "data_sha256":report["data_sha256"],
        "diagnosis":report["diagnosis"],
+       "low_risk_diagnostic":report["low_risk_diagnostic"],
        "execution_cost_stress":report["execution_cost_stress"],
        "baseline":report["baseline"],"candidate_result":report["candidate_result"],
        "independent_training_years":report["independent_training_years"],

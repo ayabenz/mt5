@@ -159,6 +159,28 @@ def training_report(frame,candidate,files):
     candidate_result=simulate(frame,entry,3.5,.05,include_trades=True,exit_policy=exit_policy)
     diagnosis=analyze(candidate_result)
     candidate_result.pop("trade_ledger",None)
+    # Independent shadow examination: same frozen signals and costs, only
+    # 0.1% synthetic fractional risk. DD thresholds are OBSERVED, not enforced.
+    # Its results must never affect promotion or overwrite the live policy.
+    shadow=simulate(frame,entry,3.5,.05,risk=.001,include_trades=True,
+                    exit_policy=exit_policy,diagnostic_only=True)
+    shadow_diagnosis=analyze(shadow)
+    shadow.pop("trade_ledger",None)
+    diagnostic={"schema_version":1,"training_only":True,
+        "shadow_only":True,"non_executable_fractional_lots":True,
+        "risk_per_trade_pct":0.1,"drawdown_limits_enforced":False,
+        "same_frozen_signals":True,"same_execution_costs":True,
+        "not_for_strategy_promotion":True,
+        "observed_start":"2023-01-01","observed_end_exclusive":"2025-05-01",
+        "result":{k:shadow.get(k) for k in
+            ("trades","eligible_signals","net_closed_pnl_idr",
+             "profit_factor","max_equity_drawdown_estimate",
+             "halted_by_total_dd","open_position_at_end","rejected",
+             "risk_events","diagnostic_only","shadow_fractional_lots",
+             "risk_per_trade_pct","drawdown_limits_enforced",
+             "evaluated_to_end_of_input","valid_for_ea_promotion")},
+        "diagnosis":shadow_diagnosis}
+
     # Same frozen signals, higher transaction costs; no parameter tuning.
     stressed=simulate(frame,entry,7.0,.10,exit_policy=exit_policy)
     base_result=simulate(frame,baseline,3.5,.05)
@@ -188,6 +210,7 @@ def training_report(frame,candidate,files):
             "candidate_m5_signals":int(entry.signal.ne(0).sum()),
             "baseline_m5_signals":int(baseline.signal.ne(0).sum()),
             "diagnosis":diagnosis,
+            "low_risk_diagnostic":diagnostic,
             "execution_cost_stress":{"commission_usd_per_lot_side":7.0,
                "slippage_usd_per_oz":0.10,
                "result":{k:stressed.get(k) for k in
