@@ -108,6 +108,12 @@ jobs:
           assert m['market_segments']>1
           assert m['gaps_observed']==m['market_segments']-1
           assert m['purge_bars']==m['forecast_horizon']==5
+          assert 0 <= m['majority_baseline_accuracy'] <= 1
+          assert 0 <= m['classification_accuracy'] <= 1
+          assert 0 <= m['brier_score'] <= 1
+          print('XAUBOT_REAL_HISTDATA_ML_VS_MAJORITY',
+                m['classification_accuracy'], m['majority_baseline_accuracy'],
+                m['accuracy_vs_majority'], m['brier_score'])
           assert m['labels_crossing_gaps']==0
           assert m['trades_executed']==0 and m['net_profit_idr'] is None and m['profit_factor'] is None
           assert m['upstream_sha']=='10301c8665443d2b83569840df65de49b6890cbe'
