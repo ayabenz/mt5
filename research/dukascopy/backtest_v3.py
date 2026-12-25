@@ -143,6 +143,8 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
     entry_bar_stops = 0
     entry_bar_takes = 0
     gap_stops = 0
+    diagnostic_daily_recorded=None
+    diagnostic_total_recorded=False
 
     def unrealized(bar, p, adverse=False, at_open=False):
         if p is None:
@@ -200,13 +202,16 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
         peak=max(peak,cash)
         dd_max=max(dd_max,(peak-min(cash,adverse_equity))/peak)
         if adverse_equity<=day_start*.95 or cash<=day_start*.95:
-            if not day_blocked:
+            if (not day_blocked and
+                (not diagnostic_only or diagnostic_daily_recorded!=ts.date())):
                 risk_events.append({"time":ts.isoformat(),"type":"daily_5pct"})
+                if diagnostic_only:diagnostic_daily_recorded=ts.date()
             if not diagnostic_only:
                 day_blocked=True
         if min(cash,adverse_equity)<=initial*.90 or dd_max>=.10:
-            if not halted:
+            if not halted and (not diagnostic_only or not diagnostic_total_recorded):
                 risk_events.append({"time":ts.isoformat(),"type":"max_10pct"})
+                if diagnostic_only:diagnostic_total_recorded=True
             if not diagnostic_only:
                 halted=True
         if closed_this_bar or pos is not None or halted or day_blocked:
@@ -302,7 +307,8 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
                 shadow_fractional_lots=diagnostic_only,
                 risk_per_trade_pct=risk*100,
                 drawdown_limits_enforced=not diagnostic_only,
-                valid_for_ea_promotion=not diagnostic_only)
+                valid_for_ea_promotion=not diagnostic_only,
+                evaluated_to_end_of_input=True)
     if include_trades:
         result["trade_ledger"]=trades
     return result
