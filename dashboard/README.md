@@ -4,11 +4,11 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: train**
+**Sedang berjalan: propose — Install fixed research dependencies**
 
-- Run terakhir: [#51814874096](https://github.com/ayabenz/mt5/actions/runs/51814874096) — `queued` / `belum selesai`.
-- Waktu mulai run: `2026-12-25T16:30:42Z` (UTC).
-- Generasi saat ini: **2**, progress **1 / 12**; selesai pada generasi sebelumnya: **12**.
+- Run terakhir: [#51815169193](https://github.com/ayabenz/mt5/actions/runs/51815169193) — `in\_progress` / `belum selesai`.
+- Waktu mulai run: `2026-12-25T16:33:00Z` (UTC).
+- Generasi saat ini: **2**, progress **2 / 12**; selesai pada generasi sebelumnya: **12**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
@@ -16,22 +16,23 @@
 | # | Origin | Entry | PF | Net PnL (IDR) | Max DD | Trades | Hasil |
 |---:|---|---|---:|---:|---:|---:|---|
 | [1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_5927a107430b51af72d0.json) | ai | trend\_retest | 0.154 | -644.631 | 10.74% | 9 | DD stop |
+| [2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_38adedc6cc5e19dfa08e.json) | bounded\_fallback | trend\_retest | 0.264 | -637.761 | 10.63% | 11 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_5927a107430b51af72d0.json) — `trend\_retest`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_38adedc6cc5e19dfa08e.json) — `trend\_retest`.
 
-- BUY RSI: **55–65**; SELL RSI: **35–45**.
+- BUY RSI: **52–70**; SELL RSI: **30–48**.
 - Minimum body: **0.4**; relative volume: **1.2**; trend separation/ATR: **0.25**.
-- Asal proposal: `ai`.
-- Hipotesis: XAUUSD trend retests with moderate body size \(0.4\) and high relative volume \(1.2\) indicate institutional accumulation; RSI 55-65 \(buy\) and 35-45 \(sell\) filters out overextended moves, while ATR &gt; 0.25 ensures sufficient volatility for profit..
+- Asal proposal: `bounded\_fallback`.
+- Hipotesis: Deterministic bounded candidate after AI outage; training-only.
 
 Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diuji. Kandidat yang sedang berjalan dapat dilihat pada artifact `training-strategy-hypothesis` di run aktif.
 
 ## Performance — kualitas riset
 
-- PF tertinggi **pada training**: **0.154**, eksperimen [#1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_5927a107430b51af72d0.json).
-- Kandidat PF tertinggi: **9 transaksi**, net **Rp-644.631**, max DD **10.74%**.
+- PF tertinggi **pada training**: **0.264**, eksperimen [#2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_38adedc6cc5e19dfa08e.json).
+- Kandidat PF tertinggi: **11 transaksi**, net **Rp-637.761**, max DD **10.63%**.
 - Status promosi EA: **BELUM DISETUJUI**. Profit factor tinggi pada training saja tidak membuktikan kelayakan.
 - Data: Dukascopy XAUUSD M1 bid/ask OHLCV; **training Januari 2023–April 2025**.
 - Belum ada pengujian independen terhadap historis berita USD, parity real-tick MT5, maupun forward demo untuk kandidat Strategy Lab.
