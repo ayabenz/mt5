@@ -7,3 +7,16 @@ Model hypothesis grammar includes trend_pullback and trend_breakout with bounded
 
 ## Authorized 2% / daily 5% campaign
 The user-approved research regime is 2% maximum position risk, 5% daily equity loss stop, 10% maximum overall equity drawdown. Previous 1%/3% records stay immutable in research/strategy_experiments and never count toward the new 12-experiment campaign at research/strategy_experiments_risk2_dailydd5. Only new training runs with exact risk_policy metadata may be published there. Changes to risk parameters require explicit user authorization; no claims of improved expectancy can be inferred merely from a higher risk budget.
+
+## Autonomous Research Manager — multi-generation loop
+
+- **Inspect:** Read the immutable 12-result preceding campaign. Recompute and publish its audit from source reports, not AI prose. Historical campaign 1 stays at `research/strategy_experiments_risk2_dailydd5/`.
+- **Diagnose:** Record PF, trades, net PnL, drawdown and whether any training-only candidate meets the first gate. A poor result is evidence, never authorization to increase position risk or discard losing periods.
+- **Redesign:** For generation 2 use preapproved closed-candle EMA retest and 6-candle channel breakout. Generation 3 adds 12-candle breakout and ATR-scaled impulse momentum. From later generations the approved finite grammar can be explored for nonduplicate hypotheses; arbitrary model source code is not executed.
+- **Experiment:** Run each new candidate with the frozen Dukascopy M1 bid/ask source and 2% per-trade / 5% daily / 10% total drawdown policy. Each generation is limited to 12 training experiments. No validation/holdout query is part of selection.
+- **Publish:** Independently verify the previous campaign audit and current report before committing JSON under `research/strategy_campaigns/generation_NNN/`. Reports are immutable and retain per-generation numbers, chosen parameters, and risk-policy provenance.
+- **Continue:** An experiment can automatically dispatch the next one within the same campaign. On campaign completion, the **hourly pinned scheduler** decides whether to open the next generation. Only **one new campaign per UTC day** may start. Failure is fail-closed; watchdog only retries an allowlisted transient infrastructure failure once.
+- **Validate:** A profitable-looking *training* candidate is **not** proof of profit and may not be promoted automatically. Independent chronological validation, MT5 real-tick parity, historical USD news, and demo forward tests are required before approval. The current strategy manager does not yet automate all those stages.
+- **Stop reasons:** Insufficient source evidence, API/CI failure, budget limit for the day, exhausted approved strategy grammar, or failure to meet independent evidence standards require safe pause/diagnosis; none authorize force-trading or unverifiable claims.
+
+The system is intended to keep researching without chat prompts when new safe hypotheses remain. There is **no guarantee** that a profitable EA will be found, and reaching a training PF target cannot by itself satisfy the goal.
