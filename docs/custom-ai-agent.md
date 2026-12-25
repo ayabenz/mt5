@@ -14,3 +14,6 @@ For initial endpoint test after setting secret/variable, rerun the ea-ci push ru
 a reviewed change to the agent paths. Inspect the artifact custom-ai-research-decision.
 No endpoint compatibility or profitability claim until verified. Next phase: sanitized diagnostic
 logs, isolated patch proposals and deterministic validation, with review before merge.
+
+## Persistent memory (32k model)
+MASTER_PROMPT.md and TASKS.json are human-controlled and read on every AI request. Issue #3 is the public persistent journal: one record per workflow run/attempt, including skipped and failed outcomes when the final job can run. The model sees latest eight compact records at most, current evidence and task registry, with omitted count. Input cap 22,000 UTF-8 bytes (conservative proxy, not exact tokens), output request 3,000 tokens. Required context is never truncated; fail closed. Journal job has issue write only, no API key or broker/Drive credentials. History is not sent in full or uploaded as an artifact. Do not post private data. Task status changes require human review; no automatic scope expansion. GitHub cancellation/outage may prevent journal publication; check Actions run if missing.

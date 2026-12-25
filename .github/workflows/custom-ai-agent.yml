@@ -14,11 +14,17 @@ on:
 permissions:
   contents: read
   actions: read
+  issues: read
 concurrency:
   group: custom-ai-agent
   cancel-in-progress: false
 jobs:
   planner:
+    outputs:
+      model_step: ${{ steps.model.outcome }}
+      policy_step: ${{ steps.policy.outcome }}
+      evidence_step: ${{ steps.evidence.outcome }}
+      memory_step: ${{ steps.memory.outcome }}
     if: github.ref == 'refs/heads/ea-ci'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -35,12 +41,20 @@ jobs:
         with:
           python-version: '3.11'
       - name: Policy tests
+        id: policy
         run: python -m unittest discover -s research/ai_agent -v
       - name: Collect public training evidence
+        id: evidence
         env:
           GH_TOKEN: ${{ github.token }}
         run: python research/ai_agent/evidence.py
+      - name: Read persistent execution journal
+        id: memory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python research/ai_agent/memory.py prepare
       - name: Query custom endpoint if enabled
+        id: model
         if: vars.AI_ENABLED == 'true'
         env:
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
@@ -49,10 +63,14 @@ jobs:
         if: always()
         with:
           name: custom-ai-research-decision
-          path: agent-output/
+          path: |
+            agent-output/evidence.json
+            agent-output/decision.json
           if-no-files-found: ignore
           retention-days: 14
   retry:
+    outputs:
+      retry_step: ${{ steps.dispatch.outcome }}
     needs: planner
     if: github.ref == 'refs/heads/ea-ci' && github.event_name == 'workflow_dispatch' && inputs.allow_retry && vars.AI_ENABLED == 'true'
     runs-on: ubuntu-latest
@@ -66,6 +84,7 @@ jobs:
           name: custom-ai-research-decision
           path: decision
       - name: Independently verify and retry once
+        id: dispatch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -87,3 +106,37 @@ jobs:
           assert latest["workflow_runs"][0]["id"]==rid
           subprocess.run(["gh","run","rerun",str(rid),"--failed","--repo","ayabenz/mt5"],check=True,timeout=30)
           PY
+  journal:
+    needs: [planner, retry]
+    if: always() && github.ref == 'refs/heads/ea-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - name: Fetch pinned journal controller
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: custom-ai-research-decision
+          path: agent-output
+      - name: Append actual outcomes to persistent journal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLANNER_RESULT: ${{ needs.planner.result }}
+          RETRY_RESULT: ${{ needs.retry.result }}
+          MODEL_STEP: ${{ needs.planner.outputs.model_step }}
+          POLICY_STEP: ${{ needs.planner.outputs.policy_step }}
+          EVIDENCE_STEP: ${{ needs.planner.outputs.evidence_step }}
+          MEMORY_STEP: ${{ needs.planner.outputs.memory_step }}
+          RETRY_STEP: ${{ needs.retry.outputs.retry_step }}
+        run: python research/ai_agent/memory.py publish

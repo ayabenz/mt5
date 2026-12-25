@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "scope": "XAUUSD research only; current agent read-only planning and manually authorized bounded retry",
+  "active_task": "AI-002",
+  "tasks": [
+    {
+      "id": "AI-001",
+      "status": "done",
+      "title": "Initial integration and policy CI",
+      "evidence": "Run 51771681141: policy tests and evidence collection passed; endpoint skipped."
+    },
+    {
+      "id": "AI-002",
+      "status": "active",
+      "title": "Validate custom endpoint and persistent journal",
+      "acceptance": [
+        "Model returns schema-valid decision",
+        "Journal records actual outcomes and next invocation reads prior records",
+        "Context budget tests pass"
+      ],
+      "blockers": [
+        "AI_ENABLED and AI_API_KEY must be configured by owner; actual configuration not verified"
+      ]
+    },
+    {
+      "id": "AI-003",
+      "status": "pending",
+      "title": "Sanitized CI failure diagnosis and isolated patch proposal"
+    },
+    {
+      "id": "AI-004",
+      "status": "pending",
+      "title": "Bounded autonomous training experiments and baseline comparison"
+    },
+    {
+      "id": "AI-005",
+      "status": "pending",
+      "title": "Independent validation, frozen holdout and MT5 parity"
+    },
+    {
+      "id": "AI-006",
+      "status": "pending",
+      "title": "Scheduler and reviewed pull request automation"
+    }
+  ]
+}
