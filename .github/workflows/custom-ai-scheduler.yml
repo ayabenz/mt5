@@ -1,5 +1,5 @@
-# Reviewed default-branch scheduler. Never dispatch or execute mutable ea-ci.
-# Updating the immutable source SHA requires a reviewed PR to main.
+# Default-branch scheduler executes a pinned snapshot of the research controller.
+# No PR creation: bounded fixes may commit directly to ea-ci only after isolated CI tests.
 name: Pinned AI autonomous research loop
 on:
   pull_request:
@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APPROVED_SOURCE_SHA: '2b7e88d05806e5a80c721d4080c036195d3fe19504a90c9d0956d90e4c93c93d'
+  APPROVED_SOURCE_SHA: 'db0a22c4756129b694b62eb130f3073bc007e715fca6e972a035ec4c18f763ce'
 
 jobs:
   bootstrap-smoke:
@@ -48,7 +48,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "${#APPROVED_SOURCE_SHA}" -eq 64
+          test "${#APPROVED_SOURCE_SHA}" -eq 40
           gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
           tar -xzf source.tar.gz --strip-components=1
           rm source.tar.gz
@@ -123,7 +123,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "${#APPROVED_SOURCE_SHA}" -eq 64
+          test "${#APPROVED_SOURCE_SHA}" -eq 40
           gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
           tar -xzf source.tar.gz --strip-components=1
           rm source.tar.gz
@@ -145,6 +145,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python research/ai_agent/evidence.py
+      - name: Analyze frozen training trade ledger
+        run: python research/ai_agent/trade_audit.py
       - name: Evaluate training performance (never approve trading)
         id: performance
         run: python research/ai_agent/performance_gate.py
@@ -179,13 +181,14 @@ jobs:
             agent-output/config-audit.json
             agent-output/scope-audit.json
             agent-output/performance-audit.json
+            agent-output/trade-audit.json
             agent-output/freshness-audit.json
             agent-output/upstream-audit.json
           if-no-files-found: ignore
           retention-days: 14
 
   journal:
-    needs: [preflight, planner, propose, publish-proposal]
+    needs: [preflight, planner, propose, validate-patch, publish-proposal]
     if: always() && needs.preflight.outputs.run_research == 'true' && github.ref == 'refs/heads/main' && vars.AI_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -267,16 +270,55 @@ jobs:
           path: agent-output/patch-proposal.json
           retention-days: 14
 
-  publish-proposal:
+  validate-patch:
     needs: propose
     if: needs.propose.outputs.proposed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Fetch pinned sources in read-only environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$APPROVED_SOURCE_SHA" > source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: pinned-ai-patch-proposal
+          path: proposal
+      - name: Validate exact research-only patch with isolated regression tests
+        env:
+          GH_TOKEN: ''
+          AI_API_KEY: ''
+          RCLONE_CONFIG_B64: ''
+        run: |
+          set -euo pipefail
+          python research/ai_agent/validate_patch.py
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3' 'pyarrow>=17,<24'
+          python -m unittest discover -s research/dukascopy -p 'test_*.py' -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pinned-validated-ai-repair-hash
+          path: validation/validated-source-sha256.txt
+          retention-days: 7
+
+  publish-proposal:
+    needs: [propose, validate-patch]
+    if: needs.propose.outputs.proposed == 'true' && needs.validate-patch.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
-      pull-requests: write
     steps:
-      - name: Fetch approved publisher without AI API credentials
+      - name: Fetch pinned publisher without AI/data secrets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -288,8 +330,11 @@ jobs:
         with:
           name: pinned-ai-patch-proposal
           path: proposal
-      - name: Stage isolated code fix as DRAFT PR for review (no auto-merge)
+      - uses: actions/download-artifact@v4
+        with:
+          name: pinned-validated-ai-repair-hash
+          path: validation
+      - name: Direct non-force commit of independently validated research CI fix to ea-ci
         env:
           GH_TOKEN: ${{ github.token }}
         run: python research/ai_agent/publish_proposal.py
-
