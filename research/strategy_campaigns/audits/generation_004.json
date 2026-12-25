@@ -1,0 +1,20 @@
+{
+  "best_candidate_id": "f1b3d703b00dbc732c25",
+  "best_pf": 0.9525876248795634,
+  "best_trades": 22,
+  "count": 12,
+  "generation": 4,
+  "holdout_evaluated": false,
+  "never_claim_profit": true,
+  "next_action": "structurally_new_closed_candle_hypothesis",
+  "passed_training_gate_count": 0,
+  "risk_policy": {
+    "daily_dd_pct": 5.0,
+    "max_total_dd_pct": 10.0,
+    "risk_per_trade_pct": 2.0
+  },
+  "root_cause": "negative_training_expectancy_or_insufficient_independent_evidence",
+  "strategy_approved": false,
+  "training_only": true,
+  "validation_evaluated": false
+}
