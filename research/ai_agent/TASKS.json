@@ -19,9 +19,9 @@
         "Context budget tests pass"
       ],
       "blockers": [
-        "AI_ENABLED and AI_API_KEY must be configured by owner; actual configuration not verified"
+        "Endpoint activation skipped in run 51772889264 despite owner reporting configuration supplied; verify variable and secret visibility using safe configuration audit."
       ],
-      "evidence": "Run 51772391744 passed policy/context tests, evidence collection and journal publication; comment 8063813940 confirmed. Endpoint skipped. Re-read proof pending."
+      "evidence": "Run 51772889264 passed compilation, policy/context tests, and journal readback (3/3 records; 9334 input bytes). Model skipped. Owner reported configuration supplied; runner visibility not established."
     },
     {
       "id": "AI-003",

@@ -21,6 +21,7 @@ concurrency:
 jobs:
   planner:
     outputs:
+      config_step: ${{ steps.config.outcome }}
       model_step: ${{ steps.model.outcome }}
       policy_step: ${{ steps.policy.outcome }}
       evidence_step: ${{ steps.evidence.outcome }}
@@ -55,9 +56,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python research/ai_agent/memory.py prepare
+      - name: Verify activation and secret presence
+        id: config
+        env:
+          AI_ENABLED: ${{ vars.AI_ENABLED }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: python research/ai_agent/config_check.py
       - name: Query custom endpoint if enabled
         id: model
-        if: vars.AI_ENABLED == 'true'
+        if: steps.config.outputs.ready == 'true'
         env:
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
         run: python research/ai_agent/agent.py
@@ -69,6 +76,7 @@ jobs:
             agent-output/evidence.json
             agent-output/decision.json
             agent-output/context-audit.json
+            agent-output/config-audit.json
           if-no-files-found: ignore
           retention-days: 14
   retry:
@@ -137,6 +145,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PLANNER_RESULT: ${{ needs.planner.result }}
           RETRY_RESULT: ${{ needs.retry.result }}
+          CONFIG_STEP: ${{ needs.planner.outputs.config_step }}
           MODEL_STEP: ${{ needs.planner.outputs.model_step }}
           POLICY_STEP: ${{ needs.planner.outputs.policy_step }}
           EVIDENCE_STEP: ${{ needs.planner.outputs.evidence_step }}
