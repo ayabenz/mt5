@@ -106,7 +106,7 @@ def isolated_training_years(frame, candidate, commission=3.5, slippage=.05):
                         "independent_equity_reset":True}
             continue
         # simulate() resets state for each diagnostic year; it keeps the
-        # same 1%/trade and 3% daily and 10% total drawdown protections.
+        # same 2%/trade and 5% daily and 10% total drawdown protections.
         result=simulate(bars,decisions,commission,slippage,include_trades=True)
         trades=result.pop("trade_ledger")
         r_values=[t["realized_r_multiple"] for t in trades]

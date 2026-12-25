@@ -25,7 +25,7 @@ class TrainingCoverageTests(unittest.TestCase):
         self.assertTrue(rows["2023"]["independent_equity_reset"])
     def test_total_dd_halt_event_only(self):
         result={"halted_by_total_dd":True,"risk_events":[
-            {"time":"2023-02-01","type":"daily_3pct"},
+            {"time":"2023-02-01","type":"daily_5pct"},
             {"time":"2023-02-02","type":"max_10pct"}]}
         self.assertEqual(first_total_drawdown_stop(result),"2023-02-02")
         self.assertIsNone(first_total_drawdown_stop({"risk_events":[]}))

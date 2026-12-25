@@ -50,10 +50,10 @@ def safe_report(evidence,reason):
         next_test="Inspect eligible current failure IDs and sanitized signatures: "+str(plan["eligible_run_ids"])
         diagnosis="AI-003 controller rejected model proposal: "+reason
     elif plan["kind"]=="diagnose_negative_expectancy":
-        next_test="Inspect training-only entry/exit chronology and bid/ask cost assumptions; compare observed win rate to break-even win rate with unchanged 1%/3%/10% protection. No parameter optimization, validation/holdout use or PR."
+        next_test="Inspect training-only entry/exit chronology and bid/ask cost assumptions; compare observed win rate to break-even win rate with unchanged 2%/5%/10% protection. No parameter optimization, validation/holdout use or PR."
         diagnosis="AI-004 controller rejected an unsupported action: "+reason
     elif plan["kind"]=="analyze_early_risk_halt":
-        next_test="Analyze 2023 stop/take and earliest 10% equity halt; if studying later training years, use independent yearly diagnostics with a fresh equity state per year while retaining 1% per trade, 3% daily and 10% total DD. Never aggregate yearly episodes as one continuous backtest."
+        next_test="Analyze 2023 stop/take and earliest 10% equity halt; if studying later training years, use independent yearly diagnostics with a fresh equity state per year while retaining 2% per trade, 5% daily and 10% total DD. Never aggregate yearly episodes as one continuous backtest."
         diagnosis="AI-004 controller rejected stale CI/PR recommendation: "+reason
     elif plan["kind"]=="verify_training_coverage":
         next_test="Audit source-bar counts and M5 signal/filter-rejection counts for 2024 through April 2025. Do not tune filters or claim missing data without evidence."

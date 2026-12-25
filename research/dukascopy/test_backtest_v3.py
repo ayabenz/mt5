@@ -62,6 +62,14 @@ class EntryMinuteExecution(unittest.TestCase):
         self.assertEqual(r["gap_stops"],1)
         self.assertLess(r["net_closed_pnl_idr"],-30000)
 
+    def test_user_authorized_risk_policy(self):
+        df=bars([(100,100.2,99.8,100)])
+        event_frame=event(df.index[0])
+        result=m.simulate(df,event_frame,0,0)
+        self.assertEqual(result["trades"],1)
+        with self.assertRaises(ValueError):
+            m.simulate(df,event_frame,0,0,risk=.021)
+
     def test_minimum_lot_remains_risk_bounded(self):
         df=bars([(100,100.2,99.8,100)])
         r=m.simulate(df,event(df.index[0],atr=100000),0,0)

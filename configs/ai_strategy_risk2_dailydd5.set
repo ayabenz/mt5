@@ -1,0 +1,4 @@
+; User-approved autonomous research risk scenario 2026-12-25
+RiskPercent=2.0
+DailyDDPercent=5.0
+MaxDDPercent=10.0

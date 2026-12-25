@@ -127,6 +127,7 @@ def training_report(frame,candidate,files):
     return {"candidate":c,"candidate_id":candidate_id(c),
             "training_only":True,"validation_evaluated":False,"holdout_evaluated":False,
             "strategy_approved":False,"risk_parameters_modified":False,
+            "risk_policy":{"risk_per_trade_pct":2.0,"daily_dd_pct":5.0,"max_total_dd_pct":10.0},
             "technical_only_no_historical_news":True,"no_mt5_tick_parity":True,
             "data_sha256":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
             "training_start":"2023-01-01","training_end_exclusive":"2025-05-01",

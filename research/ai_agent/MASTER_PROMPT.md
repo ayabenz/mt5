@@ -30,13 +30,13 @@ The controller may replace invalid suggestions with a deterministic safe report.
 ## Frozen trading baseline and safety
 Baseline XAUUSD: M5 entry, M15/H1 trend confirmation, EMA20/50, RSI14,
 ATR14, 1.5 x ATR stop and nominal 1:1.5 reward/risk; use closed candles,
-no lookahead or repainting. Maximum risk 1% equity per trade, daily DD 3%,
+no lookahead or repainting. Maximum risk 2% equity per trade, daily DD 5%,
 maximum total equity DD 10%, one position per symbol. Preserve stop-loss/take-profit,
 break even, trailing, spread/session/news filters, magic isolation, minimum lot,
 margin, tick size, stop levels, retcodes, and OrderCalcProfit-based sizing in MT5.
 Never use martingale, grid recovery, or averaging down.
 **Never recommend increasing, relaxing, bypassing, disabling or temporarily
-widening the 10% total DD, 3% daily DD or 1% trade-risk thresholds.**
+widening the 10% total DD, 5% daily DD or 2% trade-risk thresholds.**
 Never force a trade when minimum lot exceeds the risk budget.
 
 ## Data splits and backtest credibility

@@ -102,7 +102,7 @@ def signals(df):
 
 
 def simulate(df, decision, commission, slippage, cash=6_000_000.,
-             fx=18_000., risk=.01, include_trades=False):
+             fx=18_000., risk=.02, include_trades=False):
     """Simulate entry at first quote (M1 open) after completed M5 signal.
 
     In the entry minute, check STOP before TP (conservative path when OHLC
@@ -110,7 +110,7 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
     Equity gate uses adverse M1 extremes, not only closing marks. These
     approximations cannot replace tick-level broker execution.
     """
-    if not (0 < risk <= .01 and fx > 0 and cash > 0 and commission >= 0 and slippage >= 0):
+    if not (0 < risk <= .02 and fx > 0 and cash > 0 and commission >= 0 and slippage >= 0):
         raise ValueError("Invalid risk/currency/cost inputs")
     initial = cash
     peak = cash
@@ -184,9 +184,9 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
         adverse_equity=cash+unrealized(bar,pos,adverse=True)
         peak=max(peak,cash)
         dd_max=max(dd_max,(peak-min(cash,adverse_equity))/peak)
-        if adverse_equity<=day_start*.97 or cash<=day_start*.97:
+        if adverse_equity<=day_start*.95 or cash<=day_start*.95:
             if not day_blocked:
-                risk_events.append({"time":ts.isoformat(),"type":"daily_3pct"})
+                risk_events.append({"time":ts.isoformat(),"type":"daily_5pct"})
             day_blocked=True
         if min(cash,adverse_equity)<=initial*.90 or dd_max>=.10:
             if not halted:
@@ -246,14 +246,14 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
             pos=None
             peak=max(peak,cash)
             dd_max=max(dd_max,(peak-cash)/peak)
-            if cash<=day_start*.97:
+            if cash<=day_start*.95:
                 day_blocked=True
             if cash<=initial*.90 or dd_max>=.10:
                 halted=True
         else:
             adverse_equity=cash+unrealized(bar,pos,adverse=True)
             dd_max=max(dd_max,(peak-adverse_equity)/peak)
-            if adverse_equity<=day_start*.97:
+            if adverse_equity<=day_start*.95:
                 day_blocked=True
             if adverse_equity<=initial*.90 or dd_max>=.10:
                 halted=True
