@@ -28,6 +28,22 @@ def publish_json(path,value,message):
         raise ValueError("Contents API did not confirm a commit")
     return result["commit"]["sha"]
 
+def refresh_dashboard_after_publish():
+    """Best-effort UI refresh; must never invalidate an already-published result.
+
+    Explicit workflow_dispatch is reliable for GITHUB_TOKEN-triggered research
+    chains where workflow_run on the downstream workflow may not fire.
+    Dashboard has a periodic backup if GitHub's dispatch is unavailable.
+    """
+    try:
+        api("POST",REPO+"/actions/workflows/ai-agent-dashboard.yml/dispatches",
+            {"ref":"main"})
+        print("DASHBOARD_REFRESH_DISPATCHED",flush=True)
+        return True
+    except (subprocess.CalledProcessError,subprocess.TimeoutExpired) as exc:
+        print("DASHBOARD_REFRESH_DEFERRED_TO_SCHEDULE",type(exc).__name__,flush=True)
+        return False
+
 def check(plan,report):
     if type(plan.get("generation")) is not int or plan["generation"]<2:
         raise ValueError("Generation missing or invalid")
@@ -187,6 +203,7 @@ def main():
     else:
         raise RuntimeError("Publisher did not finish after bounded retries")
     print("Generation experiment and audit committed via Contents API:",target)
+    refresh_dashboard_after_publish()
     # Candidate training qualification is advisory; validation never optimizes on OOS.
     from strategy_validation import training_gate
     if training_gate(report["candidate_result"]):
