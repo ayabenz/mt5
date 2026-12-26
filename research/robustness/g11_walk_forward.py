@@ -39,6 +39,22 @@ def select_candidate(training_results, min_trades=MIN_TRAIN_TRADES):
             eligible.append((weight,name))
     return sorted(eligible,key=lambda t:(-t[0],t[1]))[0][1] if eligible else None
 
+def reject_reasons(result,min_trades=MIN_TRAIN_TRADES):
+    """Auditable fail-closed classification; no relaxation of thresholds."""
+    pf=result.get("profit_factor")
+    count=result.get("trades")
+    dd=result.get("max_equity_drawdown_estimate")
+    reasons=[]
+    if type(count) is not int or count<min_trades:
+        reasons.append("insufficient_training_trades")
+    if type(pf) not in (int,float) or not (pf>1):
+        reasons.append("profit_factor_not_above_one")
+    if result.get("halted_by_total_dd") is not False:
+        reasons.append("drawdown_halt")
+    if type(dd) not in (int,float) or not (dd<.10):
+        reasons.append("drawdown_not_below_10pct")
+    return reasons
+
 def evaluate(frame,candidates):
     if frame.index.tz is None or frame.index.has_duplicates:
         raise ValueError("Invalid chronology")
@@ -60,11 +76,15 @@ def evaluate(frame,candidates):
             training_results[name]={k:result.get(k) for k in (
                 "trades","profit_factor","net_closed_pnl_idr",
                 "max_equity_drawdown_estimate","halted_by_total_dd")}
+        rejection={name:reject_reasons(r) for name,r in training_results.items()}
         chosen=select_candidate(training_results)
+        if chosen is not None and rejection[chosen]:
+            raise ValueError("Selector admitted a rejected candidate")
         fold={"training_start":start,"training_end_exclusive":train_end,
             "test_start":train_end,"test_end_exclusive":test_end,
             "selected_prior_to_test":chosen,"selection_min_trades":MIN_TRAIN_TRADES,
-            "training_results":training_results,"test_result":None,
+            "training_results":training_results,"training_rejection_reasons":rejection,
+            "test_result":None,
             "abstained":chosen is None}
         if chosen is not None:
             test_frame=frame.loc[(frame.index>=t1)&(frame.index<t2)]
@@ -115,6 +135,11 @@ def main():
             fmt(t.get("max_equity_drawdown_estimate"))])+" |")
         print("WF_FOLD",fold["test_start"],fold["selected_prior_to_test"] or "ABSTAIN",
             json.dumps(fold["test_result"],allow_nan=False))
+        if fold["abstained"]:
+            counts={}
+            for reason_list in fold["training_rejection_reasons"].values():
+                for reason in reason_list:counts[reason]=counts.get(reason,0)+1
+            print("WF_ABSTENTION_REASONS",fold["test_start"],json.dumps(counts,sort_keys=True))
     (target/"README.md").write_text("\n".join(doc)+"\n")
     print("WF_SUMMARY",result["evaluated_folds"],"evaluated",result["abstained_folds"],"abstained")
 
