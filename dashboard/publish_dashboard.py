@@ -26,9 +26,30 @@ def current_file(path):
             return None,None
         raise RuntimeError("Cannot read dashboard destination: API unavailable")
     raw=json.loads(proc.stdout)
-    if raw.get("type")!="file" or not raw.get("sha") or raw.get("encoding")!="base64":
+    if raw.get("type")!="file" or not raw.get("sha"):
         raise ValueError("Unexpected tracked dashboard file")
-    return raw["sha"],base64.b64decode(raw["content"])
+    # GitHub Contents API omits base64 payloads for files >1 MiB and
+    # returns encoding=none. The Git Blob API supports larger files.
+    # Still validate the destination path, object SHA and response shape.
+    if raw.get("encoding")=="base64":
+        encoded=raw.get("content")
+        if not isinstance(encoded,str):
+            raise ValueError("Missing dashboard content")
+    elif raw.get("encoding")=="none" and isinstance(raw.get("size"),int) and raw["size"]<=20_000_000:
+        blob=gh("GET",REPO+"/git/blobs/"+raw["sha"])
+        if (blob.get("sha")!=raw["sha"] or blob.get("encoding")!="base64"
+            or not isinstance(blob.get("content"),str)):
+            raise ValueError("Invalid large dashboard blob")
+        encoded=blob["content"]
+    else:
+        raise ValueError("Unsupported dashboard content encoding or file size")
+    try:
+        content=base64.b64decode(encoded,validate=False)
+    except (ValueError,base64.binascii.Error) as exc:
+        raise ValueError("Invalid dashboard base64 content") from exc
+    if isinstance(raw.get("size"),int) and len(content)!=raw["size"]:
+        raise ValueError("Dashboard content size mismatch")
+    return raw["sha"],content
 
 def publish():
     for path in ALLOW:
