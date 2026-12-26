@@ -30,7 +30,7 @@ DEFAULT={"entry":"trend_pullback","rsi_floor_buy":52,"rsi_ceiling_buy":70,
 def gh(path):
     return json.loads(subprocess.check_output(["gh","api",path],timeout=30))
 
-def inventory():
+def inventory(archive=None):
     """Read immutable campaign evidence and reject duplicate IDs across generations."""
     from research_manager import directory,audit
     tree=gh(REPO+"/git/trees/ea-ci?recursive=1")
@@ -75,6 +75,10 @@ def inventory():
     if not prev or len(prev)!=MAX_EXPERIMENTS:
         raise ValueError("Previous campaign must be complete to redesign")
     previous_audit=audit(generation-1,prev)
+    if archive is not None and generation>10:
+        archived=prev if generation==11 else read_records(10)
+        audit(10,archived)
+        archive.update(generation_comparison_memory(archived))
     current_hist=[{"candidate":r["candidate"],"candidate_id":r["candidate_id"],
         "trades":r["candidate_result"].get("trades"),"profit_factor":r["candidate_result"].get("profit_factor"),
         "max_drawdown":r["candidate_result"].get("max_equity_drawdown_estimate"),
@@ -161,6 +165,32 @@ def build_hypothesis_evidence(history):
              "shadow_diagnostic":compact_shadow(x.get("shadow")),
              "research_evaluation":x.get("research_evaluation")}
              for x in history]
+
+def generation_comparison_memory(records):
+    """Preserve all twelve generation-10 outcomes, not a cherry-picked PF winner."""
+    rows=[]
+    for r in records:
+        if (r.get("generation")!=10 or r.get("training_only") is not True
+            or r.get("strategy_approved") is not False
+            or r.get("training_start")!="2023-01-01"
+            or r.get("training_end_exclusive")!="2025-05-01"):
+            raise ValueError("Invalid generation-10 research provenance")
+        shadow=r.get("low_risk_diagnostic") or {}
+        if (shadow.get("not_for_strategy_promotion") is not True
+            or shadow.get("training_only") is not True
+            or shadow.get("drawdown_limits_enforced") is not False
+            or shadow.get("result",{}).get("evaluated_to_end_of_input") is not True):
+            raise ValueError("Unverified generation-10 shadow evidence")
+        rows.append({"candidate_id":r["candidate_id"],"candidate":r["candidate"],
+                     "sequence":r["experiment_sequence"],
+                     "primary":r["candidate_result"],
+                     "shadow":compact_shadow(shadow),
+                     "cost_stress":r["execution_cost_stress"]["result"],
+                     "training_years":r["independent_training_years"]})
+    return {"generation":10,"training_only":True,
+            "not_for_strategy_promotion":True,
+            "observations_are_correlated":True,
+            "per_candidate":sorted(rows,key=lambda r:r["sequence"])}
 
 def build_research_context(prior,allowed,replay_context,sources):
     """Separate current campaign observations from long-term replay evidence."""
@@ -266,6 +296,10 @@ def propose_with_ai(history,key,allowed=None,replay_context=None):
       "as long-term research memory, even when the latest rolling generations "
       "no longer contain those candidates. Its shadow results have negative "
       "mean R and PF<1 across both explored entry families. "
+      "Generation-10 comparison memory, when present, contains all twelve original "
+      "primary, full-period shadow, cost stress and annual training results. "
+      "Do not select its nominal PF winner without checking sample size and shadow evidence. "
+      "Use this comparison as a falsification benchmark, never as promotion evidence. "
       "Diagnose potential structural reasons for stop-heavy outcomes, "
       "but DO NOT declare a causal explanation from observational evidence. "
       "Prioritize a materially different entry/exit hypothesis or a "
@@ -349,10 +383,13 @@ def propose_with_ai(history,key,allowed=None,replay_context=None):
 def main():
     Path("strategy-output").mkdir(exist_ok=True)
     from research_manager import permitted_entries
-    generation,history,used,previous_audit=inventory()
+    archive={}
+    generation,history,used,previous_audit=inventory(archive)
     # Read-only, source-backed long-term memory; it does not change decisions
     # by itself and can never bypass risk or training/validation gates.
     replay_context=load_memory(gh,used)
+    if archive:
+        replay_context["generation_10_comparison"]=archive
     current_count=len(history)-MAX_EXPERIMENTS
     if current_count>=MAX_EXPERIMENTS:
         raise ValueError("Campaign inventory unexpectedly full")
