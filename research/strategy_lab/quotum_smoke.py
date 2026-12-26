@@ -20,11 +20,17 @@ def probe():
             body=response.read(131073)
         if len(body)>131072:raise ValueError("catalog oversized")
         catalog=json.loads(body)
-        listed={x.get("id") for x in catalog.get("data",[]) if isinstance(x,dict)}
+        if isinstance(catalog,dict):
+            entries=catalog.get("data",catalog.get("models",[]))
+        elif isinstance(catalog,list):
+            entries=catalog
+        else:
+            entries=[]
+        listed={x.get("id") for x in entries if isinstance(x,dict)} if isinstance(entries,list) else set()
         if listed and model not in listed:
-            print("QUOTUM_MODEL_NOT_LISTED")
-            return 2
-        print("QUOTUM_MODEL_CATALOG_REACHABLE")
+            print("QUOTUM_MODEL_NOT_LISTED_IN_CATALOG_PROBE_CHAT_ANYWAY")
+        else:
+            print("QUOTUM_MODEL_CATALOG_REACHABLE")
     except urllib.error.HTTPError as exc:
         print("QUOTUM_CATALOG_HTTP",exc.code)
         return 1
@@ -32,8 +38,9 @@ def probe():
         print("QUOTUM_CATALOG_TRANSPORT",type(exc).__name__)
         return 1
     except (ValueError,TypeError,KeyError):
-        print("QUOTUM_CATALOG_FORMAT_ERROR")
-        return 1
+        # Providers may return a catalog envelope other than {"data":...}.
+        # Model availability must be determined by the direct chat call.
+        print("QUOTUM_CATALOG_UNRECOGNIZED_CHECK_CHAT_DIRECTLY")
     payload={"model":model,"messages":[{"role":"user",
         "content":"Return exactly this single word: OK"}],"max_tokens":16}
     req=urllib.request.Request(endpoint,data=json.dumps(payload).encode(),headers={
