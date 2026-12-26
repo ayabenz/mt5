@@ -3,7 +3,7 @@ on:
   push:
     branches: [research/g11-6]
     paths:
-      - 'research/g11_6/**'
+      - 'research/g11_6/ablation.py'
       - '.github/workflows/g11-6-ablation.yml'
   workflow_dispatch:
 permissions:
