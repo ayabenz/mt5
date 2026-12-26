@@ -3,7 +3,8 @@ on:
   push:
     branches: [research/g11-6]
     paths:
-      - 'research/robustness/**'
+      - 'research/robustness/g11_walk_forward.py'
+      - 'research/robustness/test_g11_walk_forward.py'
       - '.github/workflows/g11-6-walk-forward.yml'
   workflow_dispatch:
 permissions:
