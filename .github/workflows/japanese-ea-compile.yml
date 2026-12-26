@@ -1,0 +1,57 @@
+name: Japanese research EA MetaEditor compile
+on:
+  push:
+    branches: [research/japanese-indicators]
+    paths:
+      - 'src/XAUUSD_Japanese_Research.mq5'
+      - '.github/workflows/japanese-ea-compile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: japanese-ea-compile
+  cancel-in-progress: false
+jobs:
+  compile:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: C:\Program Files\MetaTrader 5
+          key: mt5-win-hosted-2026-v1
+      - name: Install or reuse MetaEditor
+        shell: pwsh
+        run: ./scripts/setup-mt5.ps1
+      - name: Fail-closed source checks and compile
+        shell: pwsh
+        run: |
+          $source='src/XAUUSD_Japanese_Research.mq5'
+          $code=Get-Content $source -Raw
+          if($code -notmatch 'input bool EnableOrders=false;' -or $code -notmatch 'if\(!EnableOrders\)'){
+            throw 'Research-only guard missing'
+          }
+          if(-not $env:MT5_HOME){throw 'MT5_HOME missing'}
+          $editor=Join-Path $env:MT5_HOME 'metaeditor64.exe'
+          $dest=Join-Path $env:MT5_HOME 'MQL5\Experts\XAUUSD_Japanese_Research.mq5'
+          $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
+          $log=Join-Path $env:RUNNER_TEMP 'japanese-ea-compile.log'
+          New-Item -ItemType Directory -Force -Path (Split-Path $dest -Parent)|Out-Null
+          Copy-Item $source $dest -Force
+          Remove-Item $ex5,$log -Force -ErrorAction SilentlyContinue
+          $p=Start-Process -FilePath $editor -ArgumentList ('/portable /compile:"'+$dest+'" /log:"'+$log+'"') -PassThru
+          if(-not $p.WaitForExit(180000)){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue;throw 'Compiler timeout'}
+          if(-not (Test-Path $log)){throw 'Missing MetaEditor log'}
+          $out=Get-Content $log -Raw
+          $out|Out-File -Encoding utf8 "$env:RUNNER_TEMP\japanese-compile-safe.log"
+          if($out -notmatch '(?i)\b0 errors?\b' -or -not (Test-Path $ex5)){throw 'Compile error or missing ex5'}
+          Write-Host 'JAPANESE_EA_COMPILE_SUCCESS error_count=0'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: japanese-ea-compile-log
+          path: ${{ runner.temp }}/japanese-compile-safe.log
+          if-no-files-found: warn
