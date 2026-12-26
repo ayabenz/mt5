@@ -20,6 +20,7 @@ REPO="repos/ayabenz/mt5"
 from ai_provider import settings,NoRedirect
 from reference_scout import find_references
 from replay_memory import load_memory
+from structural_research import select_research_fallback,select_champion
 DEFAULT={"entry":"trend_pullback","rsi_floor_buy":52,"rsi_ceiling_buy":70,
          "rsi_floor_sell":30,"rsi_ceiling_sell":48,
          "min_body":0.0,"min_relative_volume":0.0,"min_trend_atr":0.0}
@@ -181,6 +182,7 @@ def propose_with_ai(history,key,allowed=None,replay_context=None):
       "buy_rule":{"op":"cross_up","left":{"ref":"close"},"right":{"ref":"fast"}},
       "sell_rule":{"op":"cross_down","left":{"ref":"close"},"right":{"ref":"fast"}},
       "exit":{"sl_atr":1.5,"reward_risk":2.0}}
+    champion=select_champion(history)
     system=("You are the autonomous quantitative strategy architect. "
       "You MAY invent combinations of indicators and entry/exit conditions as "
       "DECLARATIVE DATA only, and research public references for hypotheses. "
@@ -227,7 +229,19 @@ def propose_with_ai(history,key,allowed=None,replay_context=None):
       "without controlled independent evidence. "
       "If expression_v1 is not allowed choose one of the supplied legacy entries.")
     context=build_research_context(prior,allowed,replay_context,sources)
+    if champion is not None:
+        context["champion_for_diagnosis_only"]=champion
+        context["champion_not_approved_or_eligible_for_promotion"]=True
     # Evidence budget is independent from model token capacity; no 8-run cutoff.
+    # Large model capacity is useful for deep audits, but the first live
+    # connection must not ship megabytes before an endpoint is healthy.
+    # Preserve research memory while bounding request and transport latency.
+    context["prior"]=prior[-12:]
+    context["prior_count_total"]=len(prior)
+    if isinstance(context.get("completed_replay_memory"),dict):
+        mem=dict(context["completed_replay_memory"])
+        mem.pop("per_candidate",None) # full 12 records remain available in GitHub
+        context["completed_replay_memory"]=mem
     user_content=json.dumps(context,allow_nan=False)
     if len(user_content)>2500000:
         context["prior"]=prior[-120:]
@@ -242,7 +256,7 @@ def propose_with_ai(history,key,allowed=None,replay_context=None):
     for attempt in range(1,MAX_ATTEMPTS+1):
         category="other"; retry_after=None
         try:
-            with opener.open(req,timeout=65) as response:
+            with opener.open(req,timeout=28) as response:
                 body=response.read(65537)
             if len(body)>65536:raise ValueError("Oversized AI response")
             text=json.loads(body)["choices"][0]["message"]["content"]
@@ -255,9 +269,12 @@ def propose_with_ai(history,key,allowed=None,replay_context=None):
             return c,obj["hypothesis"],"ai",obj["reason"]
         except urllib.error.HTTPError as exc:
             category=classify_http(exc.code)
+            print("Quotum HTTP status:",exc.code,"class:",category,flush=True)
             retry_after=safe_retry_after(exc.headers.get("Retry-After") if exc.headers else None)
-        except (urllib.error.URLError,TimeoutError,OSError):
+        except (urllib.error.URLError,TimeoutError,OSError) as exc:
             category="network"
+            # Only exception type, never URL, token, body or headers.
+            print("Quotum transport exception type:",type(exc).__name__,flush=True)
         except (ValueError,KeyError,TypeError,IndexError):
             category="invalid_response"
         wait=retry_wait(category,attempt,retry_after)
@@ -297,9 +314,9 @@ def main():
             print("AI proposed duplicate; choosing safe unexplored candidate")
             proposal=None
     if proposal is None:
-        candidate,hypothesis=fallback(history,permitted_entries(generation),used,replay_context)
+        candidate,hypothesis=select_research_fallback(history,permitted_entries(generation),used,replay_context)
         origin="bounded_fallback"
-        diagnostic_reason="Quotum unavailable or rejected; deprioritized negative shadow-replay families"
+        diagnostic_reason="Quotum unavailable/rejected; reviewed structurally different expression candidate prioritized"
     plan={"schema_version":1,"replay_memory_source_run_id":replay_context["source_run_id"],
           "replay_memory_digest":replay_context["source_artifact_digest"],
           "research_references":find_references(),"candidate":candidate,"candidate_id":candidate_id(candidate),
