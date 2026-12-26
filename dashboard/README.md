@@ -4,10 +4,10 @@
 
 ## Now — sedang dikerjakan
 
-**Eksperimen terakhir gagal; periksa log dan watchdog.**
+**Tidak ada job aktif pada pemeriksaan terakhir.**
 
-- Run terakhir: [#51844506530](https://github.com/ayabenz/mt5/actions/runs/51844506530) — `completed` / `failure`.
-- Waktu mulai run: `2026-12-25T20:36:08Z` (UTC).
+- Run terakhir: [#51871611819](https://github.com/ayabenz/mt5/actions/runs/51871611819) — `completed` / `cancelled`.
+- Waktu mulai run: `2026-12-26T00:34:43Z` (UTC).
 - Generasi saat ini: **7**, progress **1 / 12**; selesai pada generasi sebelumnya: **72**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
@@ -54,7 +54,7 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 
 ## Next — pekerjaan berikutnya
 
-**Diagnosa kegagalan; retry otomatis hanya untuk infrastruktur sementara yang diizinkan.**
+**Menunggu workflow berikutnya; kandidat baru belum diketahui sebelum proposal dibuat.**
 
 ## Errors — kegagalan dan pemulihan
 
