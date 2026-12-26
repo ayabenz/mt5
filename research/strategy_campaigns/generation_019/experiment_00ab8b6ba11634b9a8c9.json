@@ -1,0 +1,1080 @@
+{
+  "baseline": {
+    "eligible_signals": 14,
+    "halted_by_total_dd": true,
+    "max_equity_drawdown_estimate": 0.10453312087824226,
+    "net_closed_pnl_idr": -627198.73,
+    "open_position_at_end": false,
+    "profit_factor": 0.3941238098775509,
+    "rejected": {
+      "daily_limit": 0,
+      "invalid_signal": 0,
+      "max_dd": 0,
+      "minlot": 0,
+      "spread": 0
+    },
+    "trades": 14
+  },
+  "campaign_started_at_utc": null,
+  "candidate": {
+    "entry": "trend_retest",
+    "min_body": 0.6,
+    "min_relative_volume": 1.2,
+    "min_trend_atr": 0.25,
+    "rsi_ceiling_buy": 72,
+    "rsi_ceiling_sell": 44,
+    "rsi_floor_buy": 56,
+    "rsi_floor_sell": 28
+  },
+  "candidate_id": "00ab8b6ba11634b9a8c9",
+  "candidate_result": {
+    "eligible_signals": 7,
+    "halted_by_total_dd": true,
+    "max_equity_drawdown_estimate": 0.10917905134690616,
+    "net_closed_pnl_idr": -655074.31,
+    "open_position_at_end": false,
+    "profit_factor": 0.0,
+    "rejected": {
+      "daily_limit": 0,
+      "invalid_signal": 0,
+      "max_dd": 0,
+      "minlot": 0,
+      "spread": 0
+    },
+    "trades": 7
+  },
+  "data_sha256": {
+    "2023.parquet": "11de8e09b9e6108bf16489d58a56166191fcb819152163c0b8446dcfab1ce6e8",
+    "2024.parquet": "8c500442561d6b87284a069dd3ee6b7a496c735713b12567d45d89e5296bedcd",
+    "2025.parquet": "f40f9a8e7db0a62bf29d50da1e41a4fc76f87085cd56e786a4f7b3a9de3617f7"
+  },
+  "diagnosis": {
+    "atr_buckets_not_for_selection": true,
+    "by_descriptive_atr_tercile": {
+      "high": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 2
+      },
+      "low": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 3
+      },
+      "mid": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 2
+      }
+    },
+    "by_direction": {
+      "buy": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 5
+      },
+      "sell": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 2
+      }
+    },
+    "by_entry_hour_utc": {
+      "10": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 1
+      },
+      "11": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 1
+      },
+      "13": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 1
+      },
+      "14": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 2
+      },
+      "16": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 1
+      },
+      "8": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 1
+      }
+    },
+    "by_fixed_utc_session": {
+      "asia_00_07": {
+        "avg_r": null,
+        "positive_r_rate": null,
+        "trades": 0
+      },
+      "europe_08_15": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 6
+      },
+      "us_16_23": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 1
+      }
+    },
+    "cannot_establish_causality": true,
+    "entry_bar_exit_count": 0,
+    "exit_reasons": {
+      "stop": 7
+    },
+    "gap_stop_count": 0,
+    "hypotheses_not_proven_causes": [
+      "insufficient_trades_for_independent_inference",
+      "stop_exits_exceed_targets",
+      "max_drawdown_protection_triggered"
+    ],
+    "longest_consecutive_loss_count": 7,
+    "min_trade_count_for_gate": 300,
+    "primary_observation": "total_drawdown_halt",
+    "realized_r": {
+      "max": -1.0,
+      "mean": -1.0,
+      "min": -1.0,
+      "positive_rate": 0.0
+    },
+    "rejected": {
+      "daily_limit": 0,
+      "invalid_signal": 0,
+      "max_dd": 0,
+      "minlot": 0,
+      "spread": 0
+    },
+    "risk_events": {},
+    "schema_version": 1,
+    "trade_count": 7,
+    "training_only": true
+  },
+  "diagnostic_reason": "NVIDIA unavailable/rejected; reviewed structurally different expression candidate prioritized",
+  "execution_cost_stress": {
+    "commission_usd_per_lot_side": 7.0,
+    "result": {
+      "halted_by_total_dd": true,
+      "max_equity_drawdown_estimate": 0.10843743140143172,
+      "net_closed_pnl_idr": -650624.59,
+      "profit_factor": 0.0,
+      "trades": 7
+    },
+    "same_frozen_signals": true,
+    "slippage_usd_per_oz": 0.1,
+    "training_only": true
+  },
+  "experiment_budget": 12,
+  "experiment_sequence": 6,
+  "generation": 19,
+  "hypothesis": "Reviewed bounded legacy fallback; not a proven profitable signal",
+  "independent_training_years": {
+    "2023": {
+      "halted_by_total_dd": true,
+      "independent_equity_reset": true,
+      "max_equity_drawdown_estimate": 0.10917905134690616,
+      "net_closed_pnl_idr": -655074.31,
+      "profit_factor": 0.0,
+      "trades": 7
+    },
+    "2024": {
+      "halted_by_total_dd": true,
+      "independent_equity_reset": true,
+      "max_equity_drawdown_estimate": 0.11321304258761312,
+      "net_closed_pnl_idr": -642682.57,
+      "profit_factor": 0.48900143777600147,
+      "trades": 18
+    },
+    "2025": {
+      "halted_by_total_dd": false,
+      "independent_equity_reset": true,
+      "max_equity_drawdown_estimate": 0.09913077999273356,
+      "net_closed_pnl_idr": -455096.2,
+      "profit_factor": 0.6337383950095744,
+      "trades": 20
+    }
+  },
+  "limitations": "Training-only bar proxy; costs fixed at 3.5 USD/lot/side and 0.05 USD/oz slippage. News/BE/trailing/tick parity not validated.",
+  "low_risk_diagnostic": {
+    "diagnosis": {
+      "atr_buckets_not_for_selection": true,
+      "by_descriptive_atr_tercile": {
+        "high": {
+          "avg_r": 0.030031,
+          "positive_r_rate": 0.424242,
+          "trades": 66
+        },
+        "low": {
+          "avg_r": -0.620508,
+          "positive_r_rate": 0.164179,
+          "trades": 67
+        },
+        "mid": {
+          "avg_r": -0.317243,
+          "positive_r_rate": 0.287879,
+          "trades": 66
+        }
+      },
+      "by_direction": {
+        "buy": {
+          "avg_r": -0.371103,
+          "positive_r_rate": 0.264463,
+          "trades": 121
+        },
+        "sell": {
+          "avg_r": -0.200341,
+          "positive_r_rate": 0.333333,
+          "trades": 78
+        }
+      },
+      "by_entry_hour_utc": {
+        "10": {
+          "avg_r": 0.075812,
+          "positive_r_rate": 0.454545,
+          "trades": 11
+        },
+        "11": {
+          "avg_r": -0.212967,
+          "positive_r_rate": 0.333333,
+          "trades": 21
+        },
+        "12": {
+          "avg_r": -0.64845,
+          "positive_r_rate": 0.147059,
+          "trades": 34
+        },
+        "13": {
+          "avg_r": -0.091056,
+          "positive_r_rate": 0.378378,
+          "trades": 37
+        },
+        "14": {
+          "avg_r": -0.39506,
+          "positive_r_rate": 0.25,
+          "trades": 16
+        },
+        "15": {
+          "avg_r": 0.223233,
+          "positive_r_rate": 0.5,
+          "trades": 6
+        },
+        "16": {
+          "avg_r": 0.215267,
+          "positive_r_rate": 0.5,
+          "trades": 4
+        },
+        "17": {
+          "avg_r": 0.363035,
+          "positive_r_rate": 0.571429,
+          "trades": 7
+        },
+        "18": {
+          "avg_r": -0.277854,
+          "positive_r_rate": 0.3,
+          "trades": 10
+        },
+        "19": {
+          "avg_r": -0.318486,
+          "positive_r_rate": 0.285714,
+          "trades": 14
+        },
+        "20": {
+          "avg_r": -0.721362,
+          "positive_r_rate": 0.125,
+          "trades": 8
+        },
+        "8": {
+          "avg_r": -0.468556,
+          "positive_r_rate": 0.227273,
+          "trades": 22
+        },
+        "9": {
+          "avg_r": -0.731065,
+          "positive_r_rate": 0.111111,
+          "trades": 9
+        }
+      },
+      "by_fixed_utc_session": {
+        "asia_00_07": {
+          "avg_r": null,
+          "positive_r_rate": null,
+          "trades": 0
+        },
+        "europe_08_15": {
+          "avg_r": -0.326437,
+          "positive_r_rate": 0.282051,
+          "trades": 156
+        },
+        "us_16_23": {
+          "avg_r": -0.223394,
+          "positive_r_rate": 0.325581,
+          "trades": 43
+        }
+      },
+      "cannot_establish_causality": true,
+      "entry_bar_exit_count": 1,
+      "exit_reasons": {
+        "stop": 141,
+        "take": 58
+      },
+      "gap_stop_count": 0,
+      "hypotheses_not_proven_causes": [
+        "insufficient_trades_for_independent_inference",
+        "stop_exits_exceed_targets",
+        "spread_filter_rejected_signals",
+        "entry_minute_exit_microstructure_sensitive"
+      ],
+      "longest_consecutive_loss_count": 16,
+      "min_trade_count_for_gate": 300,
+      "primary_observation": "negative_realized_expectancy",
+      "realized_r": {
+        "max": 1.465977,
+        "mean": -0.304171,
+        "min": -1.0,
+        "positive_rate": 0.291457
+      },
+      "rejected": {
+        "daily_limit": 0,
+        "invalid_signal": 0,
+        "max_dd": 0,
+        "minlot": 0,
+        "spread": 27
+      },
+      "risk_events": {},
+      "schema_version": 1,
+      "trade_count": 199,
+      "training_only": true
+    },
+    "drawdown_limits_enforced": false,
+    "non_executable_fractional_lots": true,
+    "not_for_strategy_promotion": true,
+    "observed_end_exclusive": "2025-05-01",
+    "observed_start": "2023-01-01",
+    "result": {
+      "diagnostic_only": true,
+      "drawdown_limits_enforced": false,
+      "eligible_signals": 226,
+      "evaluated_to_end_of_input": true,
+      "halted_by_total_dd": false,
+      "max_equity_drawdown_estimate": 0.06316255132082835,
+      "net_closed_pnl_idr": -353120.72,
+      "open_position_at_end": false,
+      "profit_factor": 0.5638230547039049,
+      "rejected": {
+        "daily_limit": 0,
+        "invalid_signal": 0,
+        "max_dd": 0,
+        "minlot": 0,
+        "spread": 27
+      },
+      "risk_events": [],
+      "risk_per_trade_pct": 0.1,
+      "shadow_fractional_lots": true,
+      "trades": 199,
+      "valid_for_ea_promotion": false
+    },
+    "risk_per_trade_pct": 0.1,
+    "same_execution_costs": true,
+    "same_frozen_signals": true,
+    "schema_version": 1,
+    "shadow_only": true,
+    "training_only": true
+  },
+  "origin": "bounded_fallback",
+  "proposed_at_utc": "2026-12-26T08:58:40.914929+00:00",
+  "provider_category": "duplicate_or_forbidden",
+  "provider_name": "nvidia",
+  "replay_memory_digest": "sha256:7cc94e409f9bb06d1a3335a04c3c1f9674862f9c301b74ae8df068ab16287643",
+  "replay_memory_source_run_id": 51839290743,
+  "research_evaluation": {
+    "all_three_years_positive": false,
+    "eligibility_source": "2pct_protected_primary_only",
+    "eligible_for_independent_validation": false,
+    "evidence_warnings": [
+      "Shadow fractional lots and disabled DD stops are not executable.",
+      "Yearly resets are within training, not independent OOS validation.",
+      "Multiple training experiments create selection/overfitting risk."
+    ],
+    "execution_cost_stress": {
+      "fixed_cost_stress_only": true,
+      "profit_factor": 0.0,
+      "worse_pf_than_primary": false
+    },
+    "holdout_evaluated": false,
+    "independent_training_year_resets": {
+      "2023": {
+        "halted_by_total_dd": true,
+        "positive_net": false,
+        "profit_factor": 0.0,
+        "trades": 7
+      },
+      "2024": {
+        "halted_by_total_dd": true,
+        "positive_net": false,
+        "profit_factor": 0.48900143777600147,
+        "trades": 18
+      },
+      "2025": {
+        "halted_by_total_dd": false,
+        "positive_net": false,
+        "profit_factor": 0.6337383950095744,
+        "trades": 20
+      }
+    },
+    "independent_validation_evaluated": false,
+    "primary": {
+      "dd": 0.10917905134690616,
+      "halted_by_total_dd": true,
+      "profit_factor": 0.0,
+      "trades": 7
+    },
+    "schema_version": 1,
+    "shadow_diagnostic_only": {
+      "mean_realized_r": -0.304171,
+      "not_for_promotion": true,
+      "profit_factor": 0.5638230547039049,
+      "risk_pct": 0.1,
+      "sample_300_or_more": false,
+      "synthetic_fractional_lots": true,
+      "trades": 199
+    },
+    "training_only": true
+  },
+  "research_references": [
+    {
+      "title": "MQL5 technical indicators",
+      "type": "official_docs",
+      "url": "https://www.mql5.com/en/docs/indicators"
+    },
+    {
+      "title": "MQL5 iCustom indicator integration",
+      "type": "official_docs",
+      "url": "https://www.mql5.com/en/docs/indicators/icustom"
+    },
+    {
+      "title": "MQL5 CopyBuffer indexing",
+      "type": "official_docs",
+      "url": "https://www.mql5.com/en/docs/series/copybuffer"
+    },
+    {
+      "title": "TA-Lib library",
+      "type": "source_reference",
+      "url": "https://github.com/TA-Lib/ta-lib"
+    },
+    {
+      "title": "pandas-ta indicator examples",
+      "type": "source_reference",
+      "url": "https://github.com/twopirllc/pandas-ta"
+    },
+    {
+      "title": "SMC FVG, liquidity and structure examples",
+      "type": "unreviewed_idea_reference",
+      "url": "https://github.com/joshyattridge/smart-money-concepts"
+    },
+    {
+      "title": "Alternative SMC vectorized examples",
+      "type": "unreviewed_idea_reference",
+      "url": "https://github.com/Khaymat/pyvsmc"
+    },
+    {
+      "title": "TA-Lib Python indicator definitions",
+      "type": "source_reference",
+      "url": "https://github.com/TA-Lib/ta-lib-python"
+    },
+    {
+      "blob_sha": "0b34533da977f46f27f20d6b26950a095f2d8d57",
+      "not_for_execution": true,
+      "profitability_unverified": true,
+      "source_excerpt": [
+        {
+          "line": 31,
+          "text": "*  070526 MF,CC  Speed optimization: compute the two price EMA, the"
+        },
+        {
+          "line": 32,
+          "text": "*                signal line and the histogram in a single lockstep"
+        },
+        {
+          "line": 34,
+          "text": "*  080926 MF,CC  Explicit no-smoothing signal at a signal period of 1."
+        },
+        {
+          "line": 35,
+          "text": "*  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622)."
+        },
+        {
+          "line": 38,
+          "text": "TA_LIB_API int TA_MACD_Lookback( int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )"
+        },
+        {
+          "line": 49,
+          "text": "if( (int)optInSignalPeriod == TA_INTEGER_DEFAULT )"
+        },
+        {
+          "line": 50,
+          "text": "optInSignalPeriod = 9;"
+        },
+        {
+          "line": 51,
+          "text": "else if( (int)optInSignalPeriod < 1 || (int)optInSignalPeriod > 100000 )"
+        },
+        {
+          "line": 53,
+          "text": "/* The lookback is driven by the signal line output."
+        },
+        {
+          "line": 68,
+          "text": "return TA_EMA_Lookback(optInSlowPeriod) + TA_EMA_Lookback(optInSignalPeriod);"
+        },
+        {
+          "line": 71,
+          "text": "TA_LIB_API int TA_MACD_DisplayShift( int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, int outputIdx )"
+        },
+        {
+          "line": 73,
+          "text": "if( TA_MACD_Lookback( optInFastPeriod, optInSlowPeriod, optInSignalPeriod ) < 0 )"
+        },
+        {
+          "line": 86,
+          "text": "int optInSignalPeriod,"
+        },
+        {
+          "line": 90,
+          "text": "double        outMACDSignal[],"
+        },
+        {
+          "line": 95,
+          "text": "double prevSignal;"
+        },
+        {
+          "line": 96,
+          "text": "double signalValue;"
+        },
+        {
+          "line": 101,
+          "text": "double signalK;"
+        },
+        {
+          "line": 104,
+          "text": "double signalBeta;"
+        },
+        {
+          "line": 110,
+          "text": "int lookbackSignal;"
+        },
+        {
+          "line": 127,
+          "text": "if( (int)optInSignalPeriod == TA_INTEGER_DEFAULT )"
+        },
+        {
+          "line": 128,
+          "text": "optInSignalPeriod = 9;"
+        },
+        {
+          "line": 129,
+          "text": "else if( (int)optInSignalPeriod < 1 || (int)optInSignalPeriod > 100000 )"
+        },
+        {
+          "line": 137,
+          "text": "if( !outMACDSignal )"
+        },
+        {
+          "line": 141,
+          "text": "if( outMACD == outMACDSignal || outMACD == outMACDHist || outMACDSignal == outMACDHist )"
+        }
+      ],
+      "title": "TA-Lib/ta-lib / src/ta_func/ta_MACD.c",
+      "topic": "MACD EMA differential and smoothing",
+      "type": "untrusted_source_evidence",
+      "url": "https://github.com/TA-Lib/ta-lib/blob/main/src/ta_func/ta_MACD.c"
+    },
+    {
+      "blob_sha": "adf26bb2696e0d8813ae321801013c0770d99aea",
+      "not_for_execution": true,
+      "profitability_unverified": true,
+      "source_excerpt": [
+        {
+          "line": 44,
+          "text": "TA_NOINLINE TA_LIB_API int TA_ADX_Lookback( int optInTimePeriod )"
+        },
+        {
+          "line": 50,
+          "text": "return 2 * optInTimePeriod + TA_GLOBALS_UNSTABLE(TA_FUNC_UNST_ADX,Adx,(10 + 6) * optInTimePeriod,(19 + 6) * optInTimePeriod) - 1;"
+        },
+        {
+          "line": 53,
+          "text": "TA_LIB_API int TA_ADX_DisplayShift( int optInTimePeriod, int outputIdx )"
+        },
+        {
+          "line": 55,
+          "text": "if( TA_ADX_Lookback( optInTimePeriod ) < 0 )"
+        },
+        {
+          "line": 62,
+          "text": "TA_LIB_API TA_RetCode TA_ADX( int    startIdx,"
+        },
+        {
+          "line": 92,
+          "text": "double prevADX;"
+        },
+        {
+          "line": 163,
+          "text": "* The rules remain the same when A=B and C=D (when the highs"
+        },
+        {
+          "line": 203,
+          "text": "* Calculation of the first ADX:"
+        },
+        {
+          "line": 205,
+          "text": "*    ADX14 = SUM of the first 14 DX"
+        },
+        {
+          "line": 207,
+          "text": "* Calculation of subsequent ADX:"
+        },
+        {
+          "line": 209,
+          "text": "*            ((Previous ADX14)*(14-1))+ Today's DX"
+        },
+        {
+          "line": 210,
+          "text": "*    ADX14 = -------------------------------------"
+        },
+        {
+          "line": 222,
+          "text": "* For a computer, rounding is unnecessary (and even problematic when inputs"
+        },
+        {
+          "line": 228,
+          "text": "lookbackTotal = TA_ADX_Lookback(optInTimePeriod);"
+        },
+        {
+          "line": 358,
+          "text": "/* Calculate the first ADX */"
+        },
+        {
+          "line": 359,
+          "text": "prevADX = (sumDX / optInTimePeriod);"
+        },
+        {
+          "line": 408,
+          "text": "/* Calculate the ADX */"
+        },
+        {
+          "line": 409,
+          "text": "prevADX = (prevADX - (prevADX - tempReal) * invPeriod);"
+        },
+        {
+          "line": 413,
+          "text": "/* Output the first ADX */"
+        },
+        {
+          "line": 414,
+          "text": "outReal[0] = prevADX;"
+        },
+        {
+          "line": 416,
+          "text": "/* Calculate and output subsequent ADX */"
+        },
+        {
+          "line": 463,
+          "text": "/* Calculate the ADX */"
+        },
+        {
+          "line": 464,
+          "text": "prevADX = (prevADX - (prevADX - tempReal) * invPeriod);"
+        },
+        {
+          "line": 467,
+          "text": "/* Output the ADX */"
+        }
+      ],
+      "title": "TA-Lib/ta-lib / src/ta_func/ta_ADX.c",
+      "topic": "Wilder directional movement and ADX",
+      "type": "untrusted_source_evidence",
+      "url": "https://github.com/TA-Lib/ta-lib/blob/main/src/ta_func/ta_ADX.c"
+    },
+    {
+      "blob_sha": "8beadecc30f82c69c29116b9db29708e0819d471",
+      "not_for_execution": true,
+      "profitability_unverified": true,
+      "source_excerpt": [
+        {
+          "line": 34,
+          "text": "*                KAMA math at period=1 would be a fixed-alpha EMA"
+        },
+        {
+          "line": 42,
+          "text": "*                let it exceed its own mathematical maximum, and the squared"
+        },
+        {
+          "line": 47,
+          "text": "TA_NOINLINE TA_LIB_API int TA_KAMA_Lookback( int optInTimePeriod )"
+        },
+        {
+          "line": 57,
+          "text": "return TA_GLOBALS_UNSTABLE(TA_FUNC_UNST_KAMA,Kama,0,0);"
+        },
+        {
+          "line": 59,
+          "text": "return optInTimePeriod + TA_GLOBALS_UNSTABLE(TA_FUNC_UNST_KAMA,Kama,25 * 4 * root,25 * 8 * root);"
+        },
+        {
+          "line": 62,
+          "text": "TA_LIB_API int TA_KAMA_DisplayShift( int optInTimePeriod, int outputIdx )"
+        },
+        {
+          "line": 64,
+          "text": "if( TA_KAMA_Lookback( optInTimePeriod ) < 0 )"
+        },
+        {
+          "line": 72,
+          "text": "TA_LIB_API TA_RetCode TA_KAMA( int    startIdx,"
+        },
+        {
+          "line": 86,
+          "text": "double prevKAMA;"
+        },
+        {
+          "line": 123,
+          "text": "lookbackTotal = TA_KAMA_Lookback(optInTimePeriod);"
+        },
+        {
+          "line": 145,
+          "text": "lookbackTotal = TA_KAMA_Lookback(optInTimePeriod);"
+        },
+        {
+          "line": 187,
+          "text": "/* Calculate the first KAMA */"
+        },
+        {
+          "line": 188,
+          "text": "/* The yesterday price is used here as the previous KAMA. */"
+        },
+        {
+          "line": 189,
+          "text": "prevKAMA = inReal[today - 1];"
+        },
+        {
+          "line": 222,
+          "text": "/* Calculate the KAMA like an EMA, using the"
+        },
+        {
+          "line": 225,
+          "text": "prevKAMA = fma(inReal[today++] - prevKAMA, tempReal, prevKAMA);"
+        },
+        {
+          "line": 230,
+          "text": "* needed for KAMA, but do not write it in the output."
+        },
+        {
+          "line": 273,
+          "text": "/* Calculate the KAMA like an EMA, using the"
+        },
+        {
+          "line": 276,
+          "text": "prevKAMA = fma(inReal[today++] - prevKAMA, tempReal, prevKAMA);"
+        },
+        {
+          "line": 279,
+          "text": "outReal[0] = prevKAMA;"
+        },
+        {
+          "line": 282,
+          "text": "/* Do the KAMA calculation for the requested range. */"
+        },
+        {
+          "line": 324,
+          "text": "/* Calculate the KAMA like an EMA, using the"
+        },
+        {
+          "line": 327,
+          "text": "prevKAMA = fma(inReal[today++] - prevKAMA, tempReal, prevKAMA);"
+        },
+        {
+          "line": 328,
+          "text": "outReal[outIdx++] = prevKAMA;"
+        }
+      ],
+      "title": "TA-Lib/ta-lib / src/ta_func/ta_KAMA.c",
+      "topic": "Adaptive moving average",
+      "type": "untrusted_source_evidence",
+      "url": "https://github.com/TA-Lib/ta-lib/blob/main/src/ta_func/ta_KAMA.c"
+    },
+    {
+      "blob_sha": "67be58d9a89f005062a682150c1606d1e2529a6c",
+      "not_for_execution": true,
+      "profitability_unverified": true,
+      "source_excerpt": [
+        {
+          "line": 16,
+          "text": "Indicators are analysed on the asset pair candles to generate `signals`."
+        },
+        {
+          "line": 18,
+          "text": "Signals are turned into `orders` on a cryptocurrency `exchange`, i.e. `trades`."
+        },
+        {
+          "line": 20,
+          "text": "We use the terms `entry` and `exit` instead of `buying` and `selling` because Freqtrade supports both `long` and `short` trades."
+        },
+        {
+          "line": 31,
+          "text": "Freqtrade strategies use a tabular data structure with rows and columns known as a `dataframe` to generate signals to enter and exit trades."
+        },
+        {
+          "line": 53,
+          "text": "### Populate entry signals"
+        },
+        {
+          "line": 55,
+          "text": "The `populate_entry_trend` function defines conditions for an entry signal."
+        },
+        {
+          "line": 57,
+          "text": "The dataframe column `enter_long` is added to the dataframe, and when a value of `1` is in this column, Freqtrade sees an entry signal."
+        },
+        {
+          "line": 62,
+          "text": "### Populate exit signals"
+        },
+        {
+          "line": 64,
+          "text": "The `populate_exit_trend` function defines conditions for an exit signal."
+        },
+        {
+          "line": 66,
+          "text": "The dataframe column `exit_long` is added to the dataframe, and when a value of `1` is in this column, Freqtrade sees an exit signal."
+        },
+        {
+          "line": 69,
+          "text": "To exit short trades, use the `exit_short` column."
+        },
+        {
+          "line": 87,
+          "text": "# exit profitable positions at any time when the profit is greater than 1%"
+        },
+        {
+          "line": 96,
+          "text": "def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:"
+        },
+        {
+          "line": 97,
+          "text": "# generate entry signals based on indicator values"
+        },
+        {
+          "line": 104,
+          "text": "def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:"
+        },
+        {
+          "line": 105,
+          "text": "# generate exit signals based on indicator values"
+        },
+        {
+          "line": 108,
+          "text": "'exit_long'] = 1"
+        },
+        {
+          "line": 115,
+          "text": "When a signal is found (a `1` in an entry or exit column), Freqtrade will attempt to make an order, i.e. a `trade` or `position`."
+        },
+        {
+          "line": 121,
+          "text": "However, there can be a range of scenarios where generating a signal does not always create a trade order. These include:"
+        },
+        {
+          "line": 123,
+          "text": "- not enough remaining stake to buy an asset, or funds in your wallet to sell an asset (including any fees)"
+        },
+        {
+          "line": 124,
+          "text": "- not enough remaining free slots for a new trade to be opened (the number of positions you have open equals the `max_open_trades` option)"
+        },
+        {
+          "line": 126,
+          "text": "- if an entry and exit signal is present on the same candle, they are considered as [colliding](strategy-customization.md#colliding-signals), and no order will be raised"
+        },
+        {
+          "line": 127,
+          "text": "- the strategy actively rejects the trade order due to logic you specify by using one of the relevant [entry](strategy-callbacks.md#trade-entry-buy-order-confirmation) or [exit](strategy-callbacks.md#trade-exit-sell-orde"
+        },
+        {
+          "line": 141,
+          "text": "- **dry run**: often referred to as _forward testing_, dry runs use real time data from the exchange. However, any signals that would result in trades are tracked as normal by Freqtrade, but do not have any trades opened"
+        }
+      ],
+      "title": "freqtrade/freqtrade / docs/strategy-101.md",
+      "topic": "Entry/exit and lookahead checks",
+      "type": "untrusted_source_evidence",
+      "url": "https://github.com/freqtrade/freqtrade/blob/develop/docs/strategy-101.md"
+    },
+    {
+      "blob_sha": "110759cc8e063773f4905d437f15932534e7f3b4",
+      "not_for_execution": true,
+      "profitability_unverified": true,
+      "source_excerpt": [
+        {
+          "line": 56,
+          "text": "def fvg(cls, ohlc: DataFrame, join_consecutive=False) -> Series:"
+        },
+        {
+          "line": 58,
+          "text": "FVG - Fair Value Gap"
+        },
+        {
+          "line": 63,
+          "text": "join_consecutive: bool - if there are multiple FVG in a row then they will be merged into one using the highest top and the lowest bottom"
+        },
+        {
+          "line": 66,
+          "text": "FVG = 1 if bullish fair value gap, -1 if bearish fair value gap"
+        },
+        {
+          "line": 72,
+          "text": "fvg = np.where("
+        },
+        {
+          "line": 86,
+          "text": "~np.isnan(fvg),"
+        },
+        {
+          "line": 96,
+          "text": "~np.isnan(fvg),"
+        },
+        {
+          "line": 105,
+          "text": "# if there are multiple consecutive fvg then join them together using the highest top and lowest bottom and the last index"
+        },
+        {
+          "line": 107,
+          "text": "for i in range(len(fvg) - 1):"
+        },
+        {
+          "line": 108,
+          "text": "if fvg[i] == fvg[i + 1]:"
+        },
+        {
+          "line": 111,
+          "text": "fvg[i] = top[i] = bottom[i] = np.nan"
+        },
+        {
+          "line": 114,
+          "text": "for i in np.where(~np.isnan(fvg))[0]:"
+        },
+        {
+          "line": 116,
+          "text": "if fvg[i] == 1:"
+        },
+        {
+          "line": 118,
+          "text": "elif fvg[i] == -1:"
+        },
+        {
+          "line": 124,
+          "text": "mitigated_index = np.where(np.isnan(fvg), np.nan, mitigated_index)"
+        },
+        {
+          "line": 128,
+          "text": "pd.Series(fvg, name=\"FVG\"),"
+        },
+        {
+          "line": 137,
+          "text": "def swing_highs_lows(cls, ohlc: DataFrame, swing_length: int = 50) -> Series:"
+        },
+        {
+          "line": 139,
+          "text": "Swing Highs and Lows"
+        },
+        {
+          "line": 140,
+          "text": "A swing high is when the current high is the highest high out of the swing_length amount of candles before and after."
+        },
+        {
+          "line": 141,
+          "text": "A swing low is when the current low is the lowest low out of the swing_length amount of candles before and after."
+        },
+        {
+          "line": 144,
+          "text": "swing_length: int - the amount of candles to look back and forward to determine the swing high or low"
+        },
+        {
+          "line": 147,
+          "text": "HighLow = 1 if swing high, -1 if swing low"
+        },
+        {
+          "line": 148,
+          "text": "Level = the level of the swing high or low"
+        },
+        {
+          "line": 151,
+          "text": "swing_length *= 2"
+        }
+      ],
+      "title": "joshyattridge/smart-money-concepts / smartmoneyconcepts/smc.py",
+      "topic": "FVG and market structure; check future confirmation",
+      "type": "untrusted_source_evidence",
+      "url": "https://github.com/joshyattridge/smart-money-concepts/blob/master/smartmoneyconcepts/smc.py"
+    },
+    {
+      "description": "Transparent, open-source financial analysis in Python with 1,400+ metrics for ratios, valuation models, risk, performance, technical indicators, options, bonds, econometrics and macroeconomics from 30",
+      "license": "MIT",
+      "stars": 5682,
+      "title": "JerBouma/FinanceToolkit",
+      "type": "unreviewed_code_reference",
+      "url": "https://github.com/JerBouma/FinanceToolkit"
+    },
+    {
+      "description": "Python toolkit for quantitative finance: stock analysis, technical indicators, strategy backtesting, portfolio optimization, and financial modeling.",
+      "license": "MIT",
+      "stars": 4450,
+      "title": "shashankvemuri/Finance",
+      "type": "unreviewed_code_reference",
+      "url": "https://github.com/shashankvemuri/Finance"
+    },
+    {
+      "description": "A Python Pandas implementation of technical analysis indicators",
+      "license": "MIT",
+      "stars": 786,
+      "title": "femtotrader/pandas_talib",
+      "type": "unreviewed_code_reference",
+      "url": "https://github.com/femtotrader/pandas_talib"
+    },
+    {
+      "description": "\ud83d\udd0c Claude Code Plugin for institutional-grade equity research.   Install with /plugin marketplace add. Generates professional   buy/sell recommendations with comprehensive fundamental   analysis, techn",
+      "license": "MIT",
+      "stars": 783,
+      "title": "quant-sentiment-ai/claude-equity-research",
+      "type": "unreviewed_code_reference",
+      "url": "https://github.com/quant-sentiment-ai/claude-equity-research"
+    },
+    {
+      "description": "The NSE has a website which displays the option chain in near real-time. This program retrieves this data from the NSE site and then generates useful analysis of the Option Chain for the specified Ind",
+      "license": "GPL-3.0",
+      "stars": 681,
+      "title": "VarunS2002/Python-NSE-Option-Chain-Analyzer",
+      "type": "unreviewed_code_reference",
+      "url": "https://github.com/VarunS2002/Python-NSE-Option-Chain-Analyzer"
+    }
+  ],
+  "risk_policy": {
+    "daily_dd_pct": 5.0,
+    "max_total_dd_pct": 10.0,
+    "risk_per_trade_pct": 2.0
+  },
+  "schema_version": 1,
+  "strategy_approved": false,
+  "training_end_exclusive": "2025-05-01",
+  "training_only": true,
+  "training_start": "2023-01-01"
+}
