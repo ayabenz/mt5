@@ -1,7 +1,7 @@
 import base64
 import json
 import unittest
-from dashboard_generator import read_experiments,render,summarize,REQUIRED_RISK
+from dashboard_generator import read_experiments,render,summarize,REQUIRED_RISK,read_history,render_history
 
 def record(seq=1):
     return {"candidate_id":"aaaaaaaaaaaaaaaaaaaa","experiment_sequence":seq,
