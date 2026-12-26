@@ -12,10 +12,10 @@ def load_ticks(path):
     ts=pd.to_datetime(raw.timestamp,utc=True)
     if ts.isna().any() or not ts.is_monotonic_increasing:
         raise ValueError("Unsorted or invalid tick chronology")
-    if (raw.ask<raw.bid).any() or (raw.bid<=0).any():
+    if (raw.askPrice<raw.bidPrice).any() or (raw.bidPrice<=0).any():
         raise ValueError("Invalid bid/ask quotes")
-    return pd.DataFrame({"bid":raw.bid.astype(float).to_numpy(),
-       "ask":raw.ask.astype(float).to_numpy()},index=ts)
+    return pd.DataFrame({"bid":raw.bidPrice.astype(float).to_numpy(),
+       "ask":raw.askPrice.astype(float).to_numpy()},index=ts)
 
 def tick_renko(prices,brick):
     """No future reconstruction, fixed-brick 2-brick reversal.
