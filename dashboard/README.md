@@ -4,11 +4,11 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Fetch exact ea-ci source**
+**Sedang berjalan: propose — Install fixed research dependencies**
 
-- Run terakhir: [#51894388627](https://github.com/ayabenz/mt5/actions/runs/51894388627) — `in\_progress` / `belum selesai`.
-- Waktu mulai run: `2026-12-26T04:05:53Z` (UTC).
-- Generasi saat ini: **11**, progress **6 / 12**; selesai pada generasi sebelumnya: **120**.
+- Run terakhir: [#51894663038](https://github.com/ayabenz/mt5/actions/runs/51894663038) — `in\_progress` / `belum selesai`.
+- Waktu mulai run: `2026-12-26T04:08:30Z` (UTC).
+- Generasi saat ini: **11**, progress **7 / 12**; selesai pada generasi sebelumnya: **120**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
@@ -21,32 +21,33 @@
 | [4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_b57d1af752c346cae9cf.json) | bounded\_fallback | trend\_retest | 0.417 | -611.368 | 10.92% | 14 | DD stop |
 | [5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_2cad851047ffc95932d6.json) | ai | expression\_v1 | 0.000 | -606.482 | 10.11% | 7 | DD stop |
 | [6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_48600eb68ea8a6c6cc02.json) | ai | expression\_v1 | 1.428 | 375.955 | 10.79% | 14 | DD stop |
+| [7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_d5bc0d2afb525c49a82a.json) | ai | expression\_v1 | 0.431 | -531.018 | 10.75% | 12 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_48600eb68ea8a6c6cc02.json) — `expression\_v1`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_d5bc0d2afb525c49a82a.json) — `expression\_v1`.
 
 - BUY RSI: **?–?**; SELL RSI: **?–?**.
 - Minimum body: **?**; relative volume: **?**; trend separation/ATR: **?**.
 - Asal proposal: `ai`.
-- Hipotesis: Requiring a volume surge together with a higher‑timeframe EMA trend alignment reduces false breakouts, increasing the average reward‑to‑risk and allowing a larger stop‑loss while staying within the 2 % risk limit..
+- Hipotesis: Adding a volume‑ratio filter together with a higher‑timeframe EMA trend confirmation filters out weak breakout signals, increasing the win‑rate and average reward‑to‑risk of each trade, which should raise net expectancy and reduce the stop‑heavy drawdown observed in prior candidates..
 
 Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diuji. Kandidat yang sedang berjalan dapat dilihat pada artifact `training-strategy-hypothesis` di run aktif.
 
 ## Failure diagnosis — bukti transaksi (training)
 
 - Observasi utama: `total\_drawdown\_halt`.
-- Realized average R: **0.451**; transaksi: **14**.
-- Exit: stop **8**; take **6**.
+- Realized average R: **-0.432**; transaksi: **12**.
+- Exit: stop **10**; take **2**.
 - Exit pada entry bar: **0**; gap stop: **0**.
-- Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered, spread\_filter\_rejected\_signals.
-- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **1.412**, net **Rp360.667**.
+- Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered.
+- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.423**, net **Rp-541.531**.
 
 ### Full-period shadow diagnostics — NOT for EA promotion
 
 - Risk: **0.1%/transaksi** dengan lot pecahan sintetis; ambang DD dicatat, bukan penghenti trading.
-- Full-training trades: **28**; PF: **0.950**; average realized R: **-0.035**.
-- Observed max drawdown: **1.42%**; final open position: **False**.
+- Full-training trades: **30**; PF: **0.370**; average realized R: **-0.547**.
+- Observed max drawdown: **1.92%**; final open position: **False**.
 - Hasil shadow bukan estimasi eksekusi broker dan **tidak dipakai** untuk meloloskan kandidat ke validation.
 
 ## Performance — kualitas riset
