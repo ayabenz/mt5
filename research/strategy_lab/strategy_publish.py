@@ -8,6 +8,7 @@ from pathlib import Path
 from strategy_lab import candidate_id,validate,MAX_EXPERIMENTS
 from research_manager import directory,audit,permitted_entries
 from trade_diagnosis import check_diagnosis
+from research_scorecard import scorecard
 
 REPO="repos/ayabenz/mt5"
 
@@ -122,6 +123,7 @@ def check(plan,report):
        "proposed_at_utc":plan.get("proposed_at_utc"),
        "candidate":report["candidate"],
        "candidate_id":report["candidate_id"],"hypothesis":plan["hypothesis"],
+       "research_evaluation":scorecard(report),
        "diagnostic_reason":plan.get("diagnostic_reason"),
        "replay_memory_source_run_id":plan.get("replay_memory_source_run_id"),
        "replay_memory_digest":plan.get("replay_memory_digest"),
