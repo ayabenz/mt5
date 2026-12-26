@@ -88,7 +88,7 @@ def request_patch(evidence, key):
 def main():
     evidence=read_json(OUT/"evidence.json")
     if evidence is None: raise ValueError("evidence missing")
-    key=os.environ.get("QUOTUM_API_KEY","")
+    key=os.environ.get("NVIDIA_API_KEY","")
     if not key: raise ValueError("API key missing")
     proposal=request_patch(evidence,key)
     (OUT/"patch-proposal.json").write_text(json.dumps(proposal,ensure_ascii=True,indent=2))
