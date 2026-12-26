@@ -39,12 +39,16 @@ jobs:
           python -m compileall -q research/g11_6
           python - <<'PY'
           import json
-          from research.g11_6.ablation import SOURCE,BASE_ID,variants,candidate_id
+          from research.g11_6.ablation import SOURCE,BASE_ID,variants,phase2,candidate_id
           original=json.loads(SOURCE.read_text())
           v=variants(original["candidate"])
           assert candidate_id(v["baseline"])==BASE_ID
           assert len({candidate_id(c) for c in v.values()})==6
           assert all(c["exit"]==v["baseline"]["exit"] for c in v.values())
+          w=phase2(original["candidate"])
+          assert len(w)==9 and len({candidate_id(c) for c in w.values()})==9
+          assert candidate_id(w["A_buy_only"])==candidate_id(v["A_buy_only"])
+          assert all(c["sell_rule"]==w["A_buy_only"]["sell_rule"] for c in w.values())
           PY
           python -m unittest discover -s research/strategy_lab -p 'test_*.py' -v
       - name: Fetch ONLY 2023-Apr 2025 training market shards
@@ -79,11 +83,11 @@ jobs:
         env:
           GH_TOKEN: ''
           NVIDIA_API_KEY: ''
-        run: python research/g11_6/ablation.py
+        run: python research/g11_6/ablation.py --phase 2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: g11-6-isolated-reports
+          name: g11-6-phase2-reports
           path: g11-output/
           retention-days: 30
           if-no-files-found: warn
