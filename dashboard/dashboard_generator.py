@@ -266,8 +266,127 @@ def render(experiments,runs,jobs,generation=1,previous_count=0):
     ])
     return "\n".join(head),snap
 
+def read_history(fetch, cache=None):
+    """Read every published Strategy Lab experiment from one pinned Git tree.
+
+    Cache only immutable blob-addressed reports; never count hypothetical slots.
+    No market-data downloads or trading execution.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    tree=fetch(ROOT+"/git/trees/"+BRANCH+"?recursive=1")
+    if tree.get("truncated"):
+        raise ValueError("Incomplete campaign tree")
+    pattern=re.compile(r"(?:research/strategy_experiments_risk2_dailydd5|research/strategy_campaigns/generation_([0-9]+))/experiment_([0-9a-f]{20})\\.json")
+    entries=[]
+    for item in tree.get("tree",[]):
+        m=pattern.fullmatch(item.get("path",""))
+        if item.get("type")=="blob" and m:
+            entries.append((int(m.group(1) or 1),m.group(2),item["path"],item["sha"]))
+    if not entries:
+        raise ValueError("No published Strategy Lab reports")
+    old={x.get("_path"):x for x in (cache or []) if isinstance(x,dict)}
+    def load(entry):
+        gen,identity,path,sha=entry
+        d=old.get(path,{})
+        if d.get("_blob_sha")!=sha:
+            response=fetch(ROOT+"/git/blobs/"+sha)
+            if response.get("encoding")!="base64":
+                raise ValueError("Unexpected report encoding")
+            d=json.loads(base64.b64decode(response["content"]))
+        if (d.get("candidate_id")!=identity or d.get("generation",1)!=gen
+            or d.get("risk_policy")!=REQUIRED_RISK
+            or d.get("strategy_approved") is not False
+            or d.get("training_only") is not True
+            or d.get("training_start")!="2023-01-01"
+            or d.get("training_end_exclusive")!="2025-05-01"
+            or not isinstance(d.get("candidate_result"),dict)
+            or not isinstance(d.get("candidate"),dict)):
+            raise ValueError("Invalid campaign provenance: "+path)
+        # Retain only dashboard-relevant evidence; no raw trades or model prose.
+        keys=("candidate_id","experiment_sequence","candidate","candidate_result",
+              "origin","provider_name","provider_category","risk_policy","training_only",
+              "training_start","training_end_exclusive","strategy_approved","diagnosis",
+              "hypothesis","execution_cost_stress","low_risk_diagnostic",
+              "independent_training_years","research_evaluation","baseline")
+        out={k:d[k] for k in keys if k in d}
+        out.update({"generation":gen,"_path":path,"_blob_sha":sha})
+        return out
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        rows=list(pool.map(load,entries))
+    rows.sort(key=lambda d:(d["generation"],d["experiment_sequence"]))
+    if len({d["candidate_id"] for d in rows})!=len(rows):
+        raise ValueError("Duplicate candidate IDs")
+    groups={}
+    for d in rows:groups.setdefault(d["generation"],[]).append(d)
+    if sorted(groups)!=list(range(1,max(groups)+1)):
+        raise ValueError("Missing generation")
+    for gen,items in groups.items():
+        if ([d["experiment_sequence"] for d in items]!=list(range(1,len(items)+1))
+            or len(items)>BUDGET or (gen<max(groups) and len(items)!=BUDGET)):
+            raise ValueError("Incomplete or invalid generation")
+    return rows
+
+def render_history(rows):
+    """Separate primary and shadow rankings; missing historical metrics stay n/a."""
+    def metrics(d,kind):
+        if kind=="primary":return d["candidate_result"]
+        return (d.get(kind) or {}).get("result") or {}
+    def pf(d,kind):
+        v=metrics(d,kind).get("profit_factor")
+        return v if type(v) in (int,float) and math.isfinite(v) else -1
+    def ref(d):
+        return f"[G{d['generation']} #{d['experiment_sequence']}]({EXPERIMENT_URL}{d['_path']})"
+    def strategy(d):
+        c=d["candidate"]
+        kinds=", ".join(str(i.get("kind","")) for i in c.get("indicators",[]) if isinstance(i,dict))
+        return safe_text(c.get("entry","unknown")+(" — "+kinds if kinds else ""),150)
+    def row(d):
+        p=metrics(d,"primary")
+        sh=metrics(d,"low_risk_diagnostic")
+        cost=metrics(d,"execution_cost_stress")
+        years=d.get("independent_training_years") or {}
+        return "| "+" | ".join([ref(d),strategy(d),safe_text(d.get("origin","unknown")),
+          number(p.get("profit_factor")),money(p.get("net_closed_pnl_idr")),
+          pct(p.get("max_equity_drawdown_estimate")),str(p.get("trades","n/a")),
+          "DD stop" if p.get("halted_by_total_dd") is True else "Training only",
+          number(sh.get("profit_factor")),str(sh.get("trades","n/a")),
+          pct(sh.get("max_equity_drawdown_estimate")),number(cost.get("profit_factor")),
+          *[number((years.get(str(y)) or {}).get("profit_factor")) for y in (2023,2024,2025)]])+" |"
+    header=["| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |",
+            "|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|"]
+    out=["## Riwayat seluruh generasi Strategy Lab","",
+         f"**{len(rows)} eksperimen terpublikasi, {len({d['generation'] for d in rows})} generasi.**",
+         "","Normal: risk 2%, daily DD 5%, total DD 10%. Shadow: risk sintetis 0.1%, tanpa penghentian DD; bukan eksekusi broker. n/a = tidak tercatat. Semua hasil training, bukan validasi independen. Ranking tidak meloloskan EA.","",
+         "### Ringkasan per generasi","",
+         "| Generasi | Selesai | PF normal terbaik | Kandidat | PF shadow terbaik | Kandidat | DD stop |",
+         "|---:|---:|---:|---|---:|---|---:|"]
+    groups={}
+    for d in rows:groups.setdefault(d["generation"],[]).append(d)
+    for g,items in sorted(groups.items()):
+        p=max(items,key=lambda d:pf(d,"primary"))
+        sh=max(items,key=lambda d:pf(d,"low_risk_diagnostic"))
+        out.append(f"| {g} | {len(items)}/{BUDGET} | {number(pf(p,'primary')) if pf(p,'primary')>=0 else 'n/a'} | {ref(p)} | {number(pf(sh,'low_risk_diagnostic')) if pf(sh,'low_risk_diagnostic')>=0 else 'n/a'} | {ref(sh) if pf(sh,'low_risk_diagnostic')>=0 else 'n/a'} | {sum(d['candidate_result'].get('halted_by_total_dd') is True for d in items)} |")
+    for kind,title in (("primary","Top 10 PF normal (bukan bukti robustness)"),("low_risk_diagnostic","Top 10 PF shadow (minimal 300 transaksi diagnostik)")):
+        ranked=[d for d in rows if pf(d,kind)>=0 and (kind=="primary" or metrics(d,kind).get("trades",0)>=300)]
+        out.extend(["","### "+title,"",*header])
+        out.extend(row(d) for d in sorted(ranked,key=lambda d:pf(d,kind),reverse=True)[:10])
+    out.extend(["","### Semua eksperimen (urut generasi dan nomor)",""])
+    for g,items in sorted(groups.items(),reverse=True):
+        out.extend([f"#### Generasi {g} — {len(items)}/{BUDGET}","",*header])
+        out.extend(row(d) for d in items)
+        out.append("")
+    return "\n".join(out)+"\n"
+
 def main():
-    generation,experiments,previous_count=read_campaign(api)
+    out=Path("dashboard")
+    try:
+        previous=json.loads((out/"snapshot.json").read_text(encoding="utf-8")).get("history",[])
+    except (OSError,ValueError,AttributeError):
+        previous=[]
+    history=read_history(api,previous)
+    generation=history[-1]["generation"]
+    experiments=[d for d in history if d["generation"]==generation]
+    previous_count=len(history)-len(experiments)
     data=api(ROOT+"/actions/workflows/"+WORKFLOW+"/runs?branch="+BRANCH+"&per_page=20")
     runs=data["workflow_runs"]
     if not runs:raise ValueError("No real Strategy Lab runs")
@@ -276,6 +395,9 @@ def main():
     doc,snap=render(experiments,runs,jobs,generation,previous_count)
     out=Path("dashboard")
     out.mkdir(parents=True,exist_ok=True)
+    doc += "\n"+render_history(history)
+    snap["history"]=history
+    snap["total_experiments"]=len(history)
     (out/"README.md").write_text(doc,encoding="utf-8")
     (out/"snapshot.json").write_text(json.dumps(snap,indent=2,sort_keys=True,allow_nan=False)+"\n")
     print("DASHBOARD_GENERATED",snap["count"],"/",snap["budget"],"latest_run",snap["latest_run_id"])
