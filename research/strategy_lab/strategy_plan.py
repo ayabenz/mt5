@@ -81,6 +81,7 @@ def inventory():
         "net_pnl":r["candidate_result"].get("net_closed_pnl_idr"),
         "diagnosis":r.get("diagnosis"),
         "shadow":r.get("low_risk_diagnostic"),
+        "research_evaluation":r.get("research_evaluation"),
         "provider_name":r.get("provider_name"),
         "provider_category":r.get("provider_category"),
         "proposed_at_utc":r.get("proposed_at_utc")} for r in (prev+current)]
@@ -157,7 +158,8 @@ def build_hypothesis_evidence(history):
              "trades":x["trades"],"dd":x["max_drawdown"],
              "net_pnl":x.get("net_pnl"),
              "trade_diagnosis":compact_diagnosis(x.get("diagnosis"),x.get("trades")),
-             "shadow_diagnostic":compact_shadow(x.get("shadow"))}
+             "shadow_diagnostic":compact_shadow(x.get("shadow")),
+             "research_evaluation":x.get("research_evaluation")}
              for x in history]
 
 def build_research_context(prior,allowed,replay_context,sources):
