@@ -4,7 +4,7 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Install fixed research dependencies**
+**Sedang berjalan: propose — Run actions/upload-artifact@v4**
 
 - Run terakhir: [#51930512659](https://github.com/ayabenz/mt5/actions/runs/51930512659) — `in\_progress` / `belum selesai`.
 - Waktu mulai run: `2026-12-26T09:49:32Z` (UTC).
