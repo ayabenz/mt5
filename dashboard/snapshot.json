@@ -9,10 +9,10 @@
   "last_run_created_at": "2026-12-26T03:14:57Z",
   "latest_run_conclusion": null,
   "latest_run_id": 51889001489,
-  "latest_run_status": "in_progress",
+  "latest_run_status": "queued",
   "next": "Selesaikan job berjalan, verifikasi hasil, lalu lanjut hanya jika masih ada slot.",
   "note": "Python bid/ask M1 bar-proxy; news/MT5 real tick parity not proven.",
-  "now": "Sedang berjalan: propose \u2014 Install fixed research dependencies",
+  "now": "Sedang berjalan: train",
   "risk_policy": {
     "daily_dd_pct": 5.0,
     "max_total_dd_pct": 10.0,
