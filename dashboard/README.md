@@ -4,7 +4,7 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Fetch exact ea-ci source**
+**Sedang berjalan: propose — Propose one bounded strategy hypothesis**
 
 - Run terakhir: [#51925864952](https://github.com/ayabenz/mt5/actions/runs/51925864952) — `in\_progress` / `belum selesai`.
 - Waktu mulai run: `2026-12-26T09:06:20Z` (UTC).
