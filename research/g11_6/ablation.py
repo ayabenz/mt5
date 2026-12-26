@@ -33,7 +33,39 @@ def variants(base):
     rows["E_combined"]=e
     return {k:validate(v) for k,v in rows.items()}
 
+def phase2(base):
+    """Predeclared one-factor tests around A; no holdout or automatic promotion."""
+    a=variants(base)["A_buy_only"]
+    rows={"A_buy_only":a}
+    def add(name,change):
+        c=copy.deepcopy(a)
+        change(c)
+        rows[name]=validate(c)
+    def threshold(c,v):
+        c["buy_rule"]["args"][1]["right"]={"value":v}
+    def channel(c,n):
+        for i in c["indicators"]:
+            if i["kind"] in ("donchian_high","donchian_low"):i["period"]=n
+    def align(c):
+        c["buy_rule"]["args"][2]["op"]="gt"
+    def regime(c,kind,period,op,value):
+        c["indicators"].append({"id":"regime","kind":kind,"frame":"H1","period":period,"source":"close"})
+        c["buy_rule"]["args"].append({"op":op,"left":{"ref":"regime"},"right":{"value":value}})
+    add("F_buy_alignment",align)
+    add("G_volume_1_0",lambda c:threshold(c,1.0))
+    add("H_donchian_20",lambda c:channel(c,20))
+    add("I_donchian_40",lambda c:channel(c,40))
+    add("J_efficiency_H1",lambda c:regime(c,"efficiency_ratio",20,"gt",0.3))
+    add("K_choppiness_H1",lambda c:regime(c,"choppiness",14,"lt",61.8))
+    add("L_stop_1_5",lambda c:c["exit"].update(sl_atr=1.5))
+    add("M_rr_2",lambda c:c["exit"].update(reward_risk=2.0))
+    return rows
+
 def main():
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--phase',choices=('1','2'),default='1')
+    phase=parser.parse_args().phase
     import hashlib
     import pandas as pd
     from strategy_lab import training_report,START,END
@@ -52,10 +84,15 @@ def main():
         "| Variant | PF | Net IDR | DD | Trades | PF shadow | Shadow trades | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     def fmt(x):return "n/a" if x is None else f"{x:.4f}"
-    for name,candidate in variants(original["candidate"]).items():
+    candidates=(variants if phase=="1" else phase2)(original["candidate"])
+    if len({candidate_id(c) for c in candidates.values()})!=len(candidates):
+        raise ValueError("Duplicate candidate in phase")
+    for name,candidate in candidates.items():
         r=training_report(frame,candidate,files)
         r["parent_candidate_id"]=BASE_ID
         r["variant"]=name
+        r["phase"]=phase
+        r["parent_variant"]="A_buy_only" if phase=="2" else "baseline"
         (out/(name+".json")).write_text(json.dumps(r,indent=2,allow_nan=False)+"\n")
         p=r["candidate_result"];s=r["low_risk_diagnostic"]["result"]
         if name=="baseline":
@@ -63,12 +100,15 @@ def main():
             for key in ("profit_factor","net_closed_pnl_idr","max_equity_drawdown_estimate","trades"):
                 if abs(p[key]-old[key])>1e-6:
                     raise ValueError("Baseline reproduction mismatch: "+key)
+        if phase=="2" and name=="A_buy_only":
+            if abs(p["profit_factor"]-1.4729301530252779)>1e-6 or abs(s["profit_factor"]-1.0990240585590325)>1e-6:
+                raise ValueError("Phase 1 A reproduction mismatch")
         stress=r["execution_cost_stress"]["result"]
         years=r["independent_training_years"]
         vals=[p["profit_factor"],p["net_closed_pnl_idr"],p["max_equity_drawdown_estimate"],p["trades"],s["profit_factor"],s["trades"],stress["profit_factor"]]+[years[y]["profit_factor"] for y in ("2023","2024","2025")]
         lines.append("| "+name+" | "+" | ".join(map(fmt,vals))+" |")
         (out/"README.md").write_text("\n".join(lines)+"\n")
-        print("G11_VARIANT",name,p["profit_factor"],s["profit_factor"],flush=True)
+        print("G11_VARIANT",name,p["profit_factor"],s["profit_factor"],"trades",p["trades"],s["trades"],"dd",p["max_equity_drawdown_estimate"],"stress",stress["profit_factor"],"years",*[years[y]["profit_factor"] for y in ("2023","2024","2025")],flush=True)
 
 if __name__=="__main__":
     main()
