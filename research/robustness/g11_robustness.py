@@ -7,6 +7,7 @@ import pandas as pd
 from backtest_v3 import simulate
 from strategy_lab import START,END,strategy_signals,candidate_id
 from research.g11_6.ablation import SOURCE,BASE_ID,phase2
+from robustness_score import score
 
 def block_bootstrap(values, runs=1000, block=5, seed=1106):
     """Circular moving blocks of closed-trade R, not a broker execution model."""
@@ -101,19 +102,20 @@ def main():
     rows=[]
     lines=["# G11#6 robustness — retrospective training only","",
            "No independent validation, holdout, tick parity or promotion. Bootstrap uses synthetic closed R paths; low sample estimates are unreliable.","",
-           "| Candidate | PF | Trades | DD | Shadow PF | Shadow trades | Delay+stress PF | Positive folds | Bootstrap loss probability | Bootstrap DD p95 |",
-           "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+           "| Candidate | PF | Trades | DD | Shadow PF | Shadow trades | Delay+stress PF | Positive folds | Bootstrap loss probability | Bootstrap DD p95 | Score /100 |",
+           "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     def fmt(v):return "n/a" if v is None else f"{v:.4f}"
     for name,c in candidates.items():
         r=run_candidate(frame,c)
         r.update(name=name,data_sha256=hashes)
+        r["robustness_score"]=score(r)
         rows.append(r)
         (out/(name+".json")).write_text(json.dumps(r,allow_nan=False,indent=2)+"\n")
         b=r["bootstrap"];n=r["normal"];s=r["shadow"]
-        vals=[n["profit_factor"],n["trades"],n["max_equity_drawdown_estimate"],s["profit_factor"],s["trades"],r["delay_1min_and_cost_stress"]["profit_factor"],r["positive_folds"],b.get("probability_negative_return"),b.get("closed_drawdown_p95")]
+        vals=[n["profit_factor"],n["trades"],n["max_equity_drawdown_estimate"],s["profit_factor"],s["trades"],r["delay_1min_and_cost_stress"]["profit_factor"],r["positive_folds"],b.get("probability_negative_return"),b.get("closed_drawdown_p95"),r["robustness_score"]["score_out_of_100"]]
         lines.append("| "+name+" | "+" | ".join(map(fmt,vals))+" |")
         (out/"README.md").write_text("\n".join(lines)+"\n")
         (out/"summary.json").write_text(json.dumps(rows,allow_nan=False,indent=2)+"\n")
-        print("ROBUSTNESS",name,json.dumps({"normal":n,"shadow":s,"delay":r["delay_1min_and_cost_stress"],"bootstrap":b,"positive_folds":r["positive_folds"],"gates":r["research_gates"]},allow_nan=False),flush=True)
+        print("ROBUSTNESS",name,json.dumps({"normal":n,"shadow":s,"delay":r["delay_1min_and_cost_stress"],"bootstrap":b,"positive_folds":r["positive_folds"],"gates":r["research_gates"],"score":r["robustness_score"]},allow_nan=False),flush=True)
 
 if __name__=="__main__":main()
