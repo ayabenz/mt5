@@ -20,6 +20,8 @@ def analyze(result):
     reasons=Counter()
     dirs=defaultdict(list)
     hours=defaultdict(list)
+    sessions=defaultdict(list)
+    atr_observations=[]
     r_values=[]
     win_streak=loss_streak=max_loss_streak=0
     same_bar=0
@@ -37,6 +39,13 @@ def analyze(result):
         reasons[reason]+=1
         dirs["buy" if direction==1 else "sell"].append(float(multiple))
         hours[str(hour)].append(float(multiple))
+        # Fixed UTC buckets, deliberately not optimized against future profits.
+        session=("asia_00_07" if hour<8 else "europe_08_15" if hour<16
+                 else "us_16_23")
+        sessions[session].append(float(multiple))
+        atr=trade.get("entry_atr14")
+        if _number(atr) is not None and atr>0:
+            atr_observations.append((float(atr),float(multiple)))
         r_values.append(float(multiple))
         same_bar+=int(trade.get("exit_on_entry_bar") is True)
         if pnl<0:
@@ -52,6 +61,19 @@ def analyze(result):
                 "avg_r":_number(sum(values)/len(values)) if values else None,
                 "positive_r_rate":_number(sum(v>0 for v in values)/len(values)) if values else None}
     hours_sorted=sorted(hours.items(),key=lambda v:int(v[0]))
+    # These ATR thirds are descriptive in-sample partitions, NEVER proposed
+    # as threshold parameters or treated as out-of-sample evidence.
+    atr_regimes={}
+    if atr_observations:
+        all_atr=sorted(a for a,_ in atr_observations)
+        low=all_atr[(len(all_atr)-1)//3]
+        high=all_atr[2*(len(all_atr)-1)//3]
+        for name,values in (
+            ("low", [r for a,r in atr_observations if a<=low]),
+            ("mid", [r for a,r in atr_observations if low<a<=high]),
+            ("high",[r for a,r in atr_observations if a>high])):
+            atr_regimes[name]=group(values)
+    
     rejected=result.get("rejected",{})
     if not isinstance(rejected,dict) or any(type(v) is not int or v<0 for v in rejected.values()):
         raise ValueError("Invalid rejection counters")
@@ -92,6 +114,10 @@ def analyze(result):
             "exit_reasons":dict(sorted(reasons.items())),
             "by_direction":{k:group(dirs[k]) for k in ("buy","sell")},
             "by_entry_hour_utc":{k:group(v) for k,v in hours_sorted},
+            "by_fixed_utc_session":{k:group(sessions[k]) for k in
+                ("asia_00_07","europe_08_15","us_16_23")},
+            "by_descriptive_atr_tercile":atr_regimes,
+            "atr_buckets_not_for_selection":True,
             "longest_consecutive_loss_count":max_loss_streak,
             "entry_bar_exit_count":same_bar,
             "gap_stop_count":int(result.get("gap_stops",0)),
