@@ -4,10 +4,10 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Install fixed research dependencies**
+**Sedang berjalan: queued**
 
-- Run terakhir: [#51905965496](https://github.com/ayabenz/mt5/actions/runs/51905965496) — `in\_progress` / `belum selesai`.
-- Waktu mulai run: `2026-12-26T05:57:04Z` (UTC).
+- Run terakhir: [#51906149574](https://github.com/ayabenz/mt5/actions/runs/51906149574) — `pending` / `belum selesai`.
+- Waktu mulai run: `2026-12-26T05:58:59Z` (UTC).
 - Generasi saat ini: **14**, progress **7 / 12**; selesai pada generasi sebelumnya: **156**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
@@ -78,3 +78,294 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 ---
 
 Dashboard dihasilkan otomatis setelah run Strategy Lab selesai, dengan pemeriksaan terjadwal tiap jam sebagai cadangan. Data berasal dari GitHub API, tidak dari estimasi model bahasa.
+
+## Riwayat seluruh generasi Strategy Lab
+
+**163 eksperimen terpublikasi, 14 generasi.**
+
+Normal: risk 2%, daily DD 5%, total DD 10%. Shadow: risk sintetis 0.1%, tanpa penghentian DD; bukan eksekusi broker. n/a = tidak tercatat. Semua hasil training, bukan validasi independen. Ranking tidak meloloskan EA.
+
+### Ringkasan per generasi
+
+| Generasi | Selesai | PF normal terbaik | Kandidat | PF shadow terbaik | Kandidat | DD stop |
+|---:|---:|---:|---|---:|---|---:|
+| 1 | 12/12 | 0.737 | [G1 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_a6aa9d0fa70b61fe8d2f.json) | n/a | n/a | 12 |
+| 2 | 12/12 | 0.688 | [G2 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_a982ad77fad25ff64bbc.json) | n/a | n/a | 12 |
+| 3 | 12/12 | 0.715 | [G3 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_5b721e2fc3c7284f0526.json) | n/a | n/a | 12 |
+| 4 | 12/12 | 0.953 | [G4 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_f1b3d703b00dbc732c25.json) | n/a | n/a | 12 |
+| 5 | 12/12 | 0.947 | [G5 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_e668678e70692e5e23d1.json) | 0.458 | [G5 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_65b4ca2a5cc51b6ef887.json) | 12 |
+| 6 | 12/12 | 0.763 | [G6 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_e738aed34c85d467fcf1.json) | 0.707 | [G6 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_2807bdae6b90aca72b56.json) | 12 |
+| 7 | 12/12 | 0.759 | [G7 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_df153b7242696f57d891.json) | 0.656 | [G7 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_6552308a66cb528b4c23.json) | 12 |
+| 8 | 12/12 | 0.388 | [G8 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_fa454263e44cf7951f41.json) | 0.681 | [G8 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_51b48f6e607cb6a9e7df.json) | 12 |
+| 9 | 12/12 | 0.508 | [G9 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_de0346299a072c7aac58.json) | 0.692 | [G9 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_18a2548f055ff8bb6e98.json) | 12 |
+| 10 | 12/12 | 1.031 | [G10 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_6ad789e89a171ee56b9d.json) | 0.763 | [G10 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_d3ce6aa5d850bf0259b0.json) | 12 |
+| 11 | 12/12 | 1.428 | [G11 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_48600eb68ea8a6c6cc02.json) | 0.950 | [G11 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_48600eb68ea8a6c6cc02.json) | 12 |
+| 12 | 12/12 | 0.920 | [G12 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_f59a7636dfead2c27fbf.json) | 0.712 | [G12 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_f59a7636dfead2c27fbf.json) | 12 |
+| 13 | 12/12 | 1.171 | [G13 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_6b1df5c706191cdede6e.json) | 0.692 | [G13 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_6b1df5c706191cdede6e.json) | 12 |
+| 14 | 7/12 | 0.593 | [G14 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_014/experiment_2b134b6c07f0e87c1b63.json) | 0.641 | [G14 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_014/experiment_2b134b6c07f0e87c1b63.json) | 7 |
+
+### Top 10 PF normal (bukan bukti robustness)
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G11 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_48600eb68ea8a6c6cc02.json) | expression\_v1 — donchian\_high, donchian\_low, ema, ema, volume\_ratio | ai | 1.428 | 375.955 | 10.79% | 14 | DD stop | 0.950 | 28 | 1.42% | 1.412 | 1.564 | 0.666 | 0.000 |
+| [G13 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_6b1df5c706191cdede6e.json) | expression\_v1 — sma, atr | ai | 1.171 | 241.486 | 10.53% | 22 | DD stop | 0.692 | 3516 | 54.22% | 1.233 | 1.171 | 0.534 | 0.416 |
+| [G10 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_6ad789e89a171ee56b9d.json) | expression\_v1 — sma, atr | bounded\_fallback | 1.031 | 42.921 | 10.03% | 22 | DD stop | 0.571 | 3130 | 59.62% | 0.933 | 1.031 | 0.253 | 0.535 |
+| [G4 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_f1b3d703b00dbc732c25.json) | volatility\_squeeze\_breakout | bounded\_fallback | 0.953 | -64.936 | 10.51% | 22 | DD stop | n/a | n/a | n/a | 0.670 | 0.953 | 0.227 | 0.696 |
+| [G5 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_e668678e70692e5e23d1.json) | volatility\_squeeze\_breakout | bounded\_fallback | 0.947 | -72.881 | 10.63% | 22 | DD stop | n/a | n/a | n/a | 0.686 | 0.947 | 0.219 | 0.701 |
+| [G12 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_f59a7636dfead2c27fbf.json) | expression\_v1 — sweep\_bull\_reversal, sweep\_bear\_reversal, choppiness | bounded\_fallback | 0.920 | -221.869 | 10.54% | 52 | DD stop | 0.712 | 3836 | 51.90% | 0.863 | 0.920 | 0.446 | 0.886 |
+| [G5 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_d45cd80fbb5788d6daac.json) | volatility\_squeeze\_breakout | bounded\_fallback | 0.900 | -137.801 | 11.61% | 22 | DD stop | n/a | n/a | n/a | 0.653 | 0.900 | 0.219 | 0.655 |
+| [G11 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_a2930fa58dbac0f50541.json) | channel\_breakout\_12 | bounded\_fallback | 0.831 | -237.428 | 10.95% | 23 | DD stop | 0.562 | 914 | 25.04% | 0.765 | 0.831 | 0.320 | 0.136 |
+| [G5 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_3c7a20271b1ed02c1f5a.json) | volatility\_squeeze\_breakout | bounded\_fallback | 0.795 | -138.053 | 10.30% | 10 | DD stop | n/a | n/a | n/a | 0.423 | 0.795 | 0.354 | 0.480 |
+| [G13 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_c0e38746d9991a37c991.json) | trend\_impulse | bounded\_fallback | 0.774 | -320.617 | 11.24% | 22 | DD stop | 0.651 | 673 | 14.91% | 0.751 | 0.774 | 0.702 | 0.154 |
+
+### Top 10 PF shadow (minimal 300 transaksi diagnostik)
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G10 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_d3ce6aa5d850bf0259b0.json) | expression\_v1 — donchian\_high, donchian\_low, ema | bounded\_fallback | 0.295 | -632.068 | 10.53% | 11 | DD stop | 0.763 | 1843 | 28.11% | 0.000 | 0.295 | 0.471 | 0.219 |
+| [G10 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_f755278f6f9d54a07806.json) | expression\_v1 — volume\_ratio, rsi, ema | bounded\_fallback | 0.705 | -273.709 | 10.89% | 14 | DD stop | 0.732 | 1309 | 23.00% | 0.730 | 0.705 | 0.632 | 0.760 |
+| [G12 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_f59a7636dfead2c27fbf.json) | expression\_v1 — sweep\_bull\_reversal, sweep\_bear\_reversal, choppiness | bounded\_fallback | 0.920 | -221.869 | 10.54% | 52 | DD stop | 0.712 | 3836 | 51.90% | 0.863 | 0.920 | 0.446 | 0.886 |
+| [G6 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_2807bdae6b90aca72b56.json) | trend\_impulse | bounded\_fallback | 0.596 | -551.755 | 11.58% | 19 | DD stop | 0.707 | 692 | 12.77% | 0.580 | 0.596 | 0.789 | 0.153 |
+| [G10 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_675e430370e81cc8baf4.json) | trend\_impulse | bounded\_fallback | 0.182 | -593.888 | 10.16% | 8 | DD stop | 0.702 | 518 | 9.87% | 0.186 | 0.182 | 0.555 | 0.000 |
+| [G9 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_18a2548f055ff8bb6e98.json) | channel\_breakout\_6 | bounded\_fallback | 0.160 | -569.649 | 10.21% | 8 | DD stop | 0.692 | 1288 | 22.65% | 0.310 | 0.160 | 0.542 | 0.154 |
+| [G13 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_6b1df5c706191cdede6e.json) | expression\_v1 — sma, atr | ai | 1.171 | 241.486 | 10.53% | 22 | DD stop | 0.692 | 3516 | 54.22% | 1.233 | 1.171 | 0.534 | 0.416 |
+| [G9 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_323caa2243767420add9.json) | trend\_impulse | bounded\_fallback | 0.455 | -602.647 | 10.35% | 15 | DD stop | 0.684 | 578 | 11.67% | 0.311 | 0.455 | 0.655 | 0.000 |
+| [G8 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_51b48f6e607cb6a9e7df.json) | trend\_impulse | bounded\_fallback | 0.300 | -586.066 | 10.07% | 10 | DD stop | 0.681 | 742 | 14.78% | 0.632 | 0.300 | 0.739 | 0.153 |
+| [G12 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_4b1f84b8bf3cb83dffe2.json) | expression\_v1 — fvg\_bull\_retest, fvg\_bear\_retest, ema | bounded\_fallback | 0.331 | -382.779 | 10.93% | 7 | DD stop | 0.680 | 3629 | 56.34% | 0.215 | 0.331 | 0.231 | 0.199 |
+
+### Semua eksperimen (urut generasi dan nomor)
+
+#### Generasi 14 — 7/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G14 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_014/experiment_679bf6cd6a819a78c07e.json) | trend\_retest | bounded\_fallback | 0.387 | -601.307 | 10.02% | 13 | DD stop | 0.530 | 347 | 11.07% | 0.306 | 0.387 | 0.456 | 0.525 |
+| [G14 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_014/experiment_c790a52a88a59d5a296e.json) | channel\_breakout\_12 | bounded\_fallback | 0.141 | -660.644 | 11.01% | 9 | DD stop | 0.625 | 1079 | 24.04% | 0.144 | 0.141 | 0.360 | 0.253 |
+| [G14 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_014/experiment_9073734556dc0210e9c7.json) | channel\_breakout\_12 | bounded\_fallback | 0.000 | -612.435 | 10.21% | 6 | DD stop | 0.613 | 656 | 16.03% | 0.000 | 0.000 | 0.739 | 0.138 |
+| [G14 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_014/experiment_4250ad7e5380e047932e.json) | trend\_retest | bounded\_fallback | 0.264 | -637.761 | 10.63% | 11 | DD stop | 0.484 | 294 | 10.60% | 0.250 | 0.264 | 0.379 | 0.496 |
+| [G14 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_014/experiment_d7c8d20656d91dd3b9e8.json) | channel\_breakout\_6 | bounded\_fallback | 0.129 | -594.701 | 11.21% | 8 | DD stop | 0.626 | 1235 | 27.19% | 0.126 | 0.129 | 0.524 | 0.143 |
+| [G14 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_014/experiment_2b134b6c07f0e87c1b63.json) | channel\_breakout\_12 | bounded\_fallback | 0.593 | -580.554 | 10.09% | 22 | DD stop | 0.641 | 585 | 13.53% | 0.469 | 0.593 | 0.734 | 0.000 |
+| [G14 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_014/experiment_ef37a3ae4165fd52897b.json) | trend\_impulse | bounded\_fallback | 0.298 | -591.898 | 10.17% | 10 | DD stop | 0.626 | 1209 | 26.57% | 0.297 | 0.298 | 0.659 | 0.352 |
+
+#### Generasi 13 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G13 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_53151f715217bd94fad5.json) | channel\_breakout\_6 | bounded\_fallback | 0.406 | -651.002 | 10.85% | 15 | DD stop | 0.593 | 610 | 15.65% | 0.394 | 0.406 | 0.642 | 0.258 |
+| [G13 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_c0e38746d9991a37c991.json) | trend\_impulse | bounded\_fallback | 0.774 | -320.617 | 11.24% | 22 | DD stop | 0.651 | 673 | 14.91% | 0.751 | 0.774 | 0.702 | 0.154 |
+| [G13 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_9967bdad9d74865f609e.json) | trend\_retest | bounded\_fallback | 0.000 | -629.242 | 10.49% | 7 | DD stop | 0.567 | 904 | 24.11% | 0.000 | 0.000 | 0.639 | 0.633 |
+| [G13 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_a0ca3a1de87d0d4861e6.json) | trend\_impulse | bounded\_fallback | 0.298 | -591.898 | 10.17% | 10 | DD stop | 0.653 | 751 | 16.23% | 0.297 | 0.298 | 0.721 | 0.278 |
+| [G13 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_82e7b59e44d75a2f9f13.json) | channel\_breakout\_6 | bounded\_fallback | 0.000 | -605.911 | 10.10% | 6 | DD stop | 0.640 | 806 | 17.71% | 0.000 | 0.000 | 0.362 | 0.373 |
+| [G13 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_292dee7807f6c200f056.json) | trend\_impulse | bounded\_fallback | 0.178 | -611.528 | 10.19% | 8 | DD stop | 0.610 | 980 | 23.49% | 0.164 | 0.178 | 0.460 | 0.418 |
+| [G13 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_000670a911e08407db86.json) | channel\_breakout\_6 | bounded\_fallback | 0.000 | -602.619 | 10.04% | 6 | DD stop | 0.572 | 410 | 11.71% | 0.000 | 0.000 | 0.518 | 0.000 |
+| [G13 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_039b5544c44f9a450b40.json) | channel\_breakout\_12 | bounded\_fallback | 0.606 | -618.255 | 10.30% | 25 | DD stop | 0.618 | 576 | 14.14% | 0.563 | 0.606 | 0.663 | 0.508 |
+| [G13 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_257d39b774e54a8c9826.json) | trend\_retest | bounded\_fallback | 0.187 | -681.169 | 11.35% | 10 | DD stop | 0.554 | 225 | 7.25% | 0.110 | 0.187 | 0.685 | 0.741 |
+| [G13 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_1606779e634cf7c96349.json) | trend\_retest | bounded\_fallback | 0.000 | -673.856 | 11.23% | 7 | DD stop | 0.611 | 538 | 13.39% | 0.000 | 0.000 | 0.588 | 0.813 |
+| [G13 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_6b1df5c706191cdede6e.json) | expression\_v1 — sma, atr | ai | 1.171 | 241.486 | 10.53% | 22 | DD stop | 0.692 | 3516 | 54.22% | 1.233 | 1.171 | 0.534 | 0.416 |
+| [G13 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_013/experiment_fac0ddcad8fb68df82da.json) | trend\_retest | bounded\_fallback | 0.294 | -674.101 | 11.24% | 12 | DD stop | 0.583 | 281 | 8.26% | 0.257 | 0.294 | 0.379 | 0.717 |
+
+#### Generasi 12 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G12 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_4a43a2287285dde3b826.json) | trend\_retest | bounded\_fallback | 0.412 | -623.917 | 10.40% | 14 | DD stop | 0.614 | 357 | 9.11% | 0.312 | 0.412 | 0.302 | 0.767 |
+| [G12 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_9d961a48a759c9c1fac7.json) | trend\_retest | bounded\_fallback | 0.000 | -655.074 | 10.92% | 7 | DD stop | 0.494 | 188 | 7.09% | 0.000 | 0.000 | 0.288 | 0.412 |
+| [G12 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_565ade00688118f0753d.json) | channel\_breakout\_6 | bounded\_fallback | 0.000 | -611.527 | 10.19% | 6 | DD stop | 0.607 | 770 | 18.67% | 0.000 | 0.000 | 0.349 | 0.373 |
+| [G12 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_23644f97375abadc2d12.json) | expression\_v1 — donchian\_high, donchian\_low, ema, ema, volume\_ratio | ai | 0.000 | -679.414 | 11.32% | 7 | DD stop | 0.489 | 41 | 1.83% | 0.000 | 0.000 | 0.567 | n/a |
+| [G12 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_4595434d9e9a283df1ed.json) | expression\_v1 — donchian\_high, donchian\_low, ema, ema, volume\_ratio | ai | 0.000 | -617.976 | 10.30% | 7 | DD stop | 0.484 | 41 | 1.86% | 0.000 | 0.000 | 0.678 | 0.000 |
+| [G12 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_afaf7beb6581b79b09c7.json) | expression\_v1 — donchian\_high, donchian\_low, ema, ema, volume\_ratio | ai | 0.248 | -530.412 | 10.23% | 9 | DD stop | 0.689 | 49 | 1.86% | 0.237 | 0.248 | 0.853 | 0.000 |
+| [G12 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_56f4837c45fd351c3edc.json) | expression\_v1 — zscore, choppiness, efficiency\_ratio | bounded\_fallback | 0.479 | -679.151 | 11.32% | 19 | DD stop | 0.568 | 1417 | 33.37% | 0.439 | 0.479 | 0.518 | 0.264 |
+| [G12 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_4b1f84b8bf3cb83dffe2.json) | expression\_v1 — fvg\_bull\_retest, fvg\_bear\_retest, ema | bounded\_fallback | 0.331 | -382.779 | 10.93% | 7 | DD stop | 0.680 | 3629 | 56.34% | 0.215 | 0.331 | 0.231 | 0.199 |
+| [G12 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_f59a7636dfead2c27fbf.json) | expression\_v1 — sweep\_bull\_reversal, sweep\_bear\_reversal, choppiness | bounded\_fallback | 0.920 | -221.869 | 10.54% | 52 | DD stop | 0.712 | 3836 | 51.90% | 0.863 | 0.920 | 0.446 | 0.886 |
+| [G12 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_b3e463b81df5dacd1207.json) | trend\_retest | bounded\_fallback | 0.362 | -605.908 | 10.10% | 13 | DD stop | 0.548 | 431 | 12.86% | 0.328 | 0.362 | 0.358 | 0.669 |
+| [G12 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_0541ac98d3b2c6b6a9ae.json) | trend\_retest | bounded\_fallback | 0.000 | -622.094 | 10.37% | 7 | DD stop | 0.586 | 475 | 12.76% | 0.000 | 0.000 | 0.497 | 0.665 |
+| [G12 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_82e9a05fec0da52b5d58.json) | trend\_impulse | bounded\_fallback | 0.309 | -594.882 | 10.18% | 10 | DD stop | 0.655 | 1042 | 21.35% | 0.168 | 0.309 | 0.537 | 0.251 |
+
+#### Generasi 11 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G11 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_a2930fa58dbac0f50541.json) | channel\_breakout\_12 | bounded\_fallback | 0.831 | -237.428 | 10.95% | 23 | DD stop | 0.562 | 914 | 25.04% | 0.765 | 0.831 | 0.320 | 0.136 |
+| [G11 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_6afcee57fbc24bc21116.json) | channel\_breakout\_12 | bounded\_fallback | 0.147 | -688.716 | 11.52% | 9 | DD stop | 0.615 | 723 | 17.31% | 0.156 | 0.147 | 0.794 | 0.146 |
+| [G11 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_dc668748512963f679b1.json) | trend\_retest | bounded\_fallback | 0.185 | -647.961 | 10.80% | 9 | DD stop | 0.619 | 786 | 18.57% | 0.187 | 0.185 | 0.317 | 0.571 |
+| [G11 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_b57d1af752c346cae9cf.json) | trend\_retest | bounded\_fallback | 0.417 | -611.368 | 10.92% | 14 | DD stop | 0.655 | 315 | 7.50% | 0.312 | 0.417 | 0.452 | 0.836 |
+| [G11 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_2cad851047ffc95932d6.json) | expression\_v1 — donchian\_high, donchian\_low, ema, ema, volume\_ratio | ai | 0.000 | -606.482 | 10.11% | 7 | DD stop | 0.335 | 24 | 1.39% | 0.000 | 0.000 | 0.806 | 0.000 |
+| [G11 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_48600eb68ea8a6c6cc02.json) | expression\_v1 — donchian\_high, donchian\_low, ema, ema, volume\_ratio | ai | 1.428 | 375.955 | 10.79% | 14 | DD stop | 0.950 | 28 | 1.42% | 1.412 | 1.564 | 0.666 | 0.000 |
+| [G11 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_d5bc0d2afb525c49a82a.json) | expression\_v1 — donchian\_high, donchian\_low, ema, ema, volume\_ratio | ai | 0.431 | -531.018 | 10.75% | 12 | DD stop | 0.370 | 30 | 1.92% | 0.423 | 0.431 | 0.000 | 0.000 |
+| [G11 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_da2191a7fe815442fd50.json) | trend\_retest | bounded\_fallback | 0.112 | -620.971 | 10.35% | 8 | DD stop | 0.565 | 239 | 7.43% | 0.108 | 0.112 | 0.380 | 0.487 |
+| [G11 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_000332a2fdf3550a5e48.json) | trend\_retest | bounded\_fallback | 0.409 | -630.205 | 10.50% | 15 | DD stop | 0.615 | 347 | 8.91% | 0.319 | 0.409 | 0.000 | 0.686 |
+| [G11 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_62652fda7ad9e64f182a.json) | channel\_breakout\_6 | bounded\_fallback | 0.121 | -641.423 | 10.69% | 8 | DD stop | 0.638 | 1564 | 31.53% | 0.115 | 0.121 | 0.469 | 0.320 |
+| [G11 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_e0fd731333ec91642907.json) | channel\_breakout\_12 | bounded\_fallback | 0.389 | -479.737 | 10.28% | 11 | DD stop | 0.573 | 435 | 12.37% | 0.427 | 0.389 | 0.651 | 0.000 |
+| [G11 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_011/experiment_150674113cebace74248.json) | trend\_impulse | bounded\_fallback | 0.520 | -588.688 | 10.11% | 17 | DD stop | 0.622 | 532 | 13.02% | 0.311 | 0.520 | 0.752 | 0.138 |
+
+#### Generasi 10 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G10 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_6ad789e89a171ee56b9d.json) | expression\_v1 — sma, atr | bounded\_fallback | 1.031 | 42.921 | 10.03% | 22 | DD stop | 0.571 | 3130 | 59.62% | 0.933 | 1.031 | 0.253 | 0.535 |
+| [G10 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_d3ce6aa5d850bf0259b0.json) | expression\_v1 — donchian\_high, donchian\_low, ema | bounded\_fallback | 0.295 | -632.068 | 10.53% | 11 | DD stop | 0.763 | 1843 | 28.11% | 0.000 | 0.295 | 0.471 | 0.219 |
+| [G10 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_a60acf1404403e86da71.json) | expression\_v1 — roc, ema | bounded\_fallback | 0.497 | -370.426 | 10.62% | 9 | DD stop | 0.505 | 4181 | 77.84% | 0.168 | 0.497 | 0.787 | 0.488 |
+| [G10 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_8e36f5efcdf97295afce.json) | expression\_v1 — bollinger\_upper, bollinger\_lower, zscore | bounded\_fallback | 0.611 | -636.214 | 10.74% | 27 | DD stop | 0.646 | 3285 | 52.00% | 0.612 | 0.611 | 0.291 | 0.543 |
+| [G10 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_f755278f6f9d54a07806.json) | expression\_v1 — volume\_ratio, rsi, ema | bounded\_fallback | 0.705 | -273.709 | 10.89% | 14 | DD stop | 0.732 | 1309 | 23.00% | 0.730 | 0.705 | 0.632 | 0.760 |
+| [G10 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_ed739139d9fac10330ff.json) | channel\_breakout\_6 | bounded\_fallback | 0.410 | -640.153 | 10.67% | 15 | DD stop | 0.631 | 691 | 15.66% | 0.408 | 0.410 | 0.642 | 0.365 |
+| [G10 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_14eff181f609b61e11b2.json) | trend\_retest | bounded\_fallback | 0.000 | -633.026 | 10.55% | 7 | DD stop | 0.569 | 1069 | 27.72% | 0.000 | 0.000 | 0.492 | 0.416 |
+| [G10 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_dfd44b08b7ec53121ebd.json) | trend\_retest | bounded\_fallback | 0.477 | -603.106 | 10.05% | 16 | DD stop | 0.612 | 454 | 11.47% | 0.374 | 0.477 | 0.579 | 0.870 |
+| [G10 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_675e430370e81cc8baf4.json) | trend\_impulse | bounded\_fallback | 0.182 | -593.888 | 10.16% | 8 | DD stop | 0.702 | 518 | 9.87% | 0.186 | 0.182 | 0.555 | 0.000 |
+| [G10 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_b806abd2fcadd2278436.json) | channel\_breakout\_12 | bounded\_fallback | 0.144 | -648.672 | 10.81% | 9 | DD stop | 0.615 | 1252 | 27.86% | 0.146 | 0.144 | 0.346 | 0.261 |
+| [G10 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_f995ce2b1edcd88eb6a4.json) | channel\_breakout\_6 | bounded\_fallback | 0.000 | -611.524 | 10.19% | 6 | DD stop | 0.594 | 579 | 15.09% | 0.000 | 0.000 | 0.178 | 0.143 |
+| [G10 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_010/experiment_52ed251735a985c4d034.json) | trend\_retest | bounded\_fallback | 0.000 | -624.560 | 10.41% | 7 | DD stop | 0.591 | 1302 | 30.48% | 0.000 | 0.000 | 0.485 | 0.417 |
+
+#### Generasi 9 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G9 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_0b6c79f8e6ed8661e81c.json) | channel\_breakout\_12 | bounded\_fallback | 0.000 | -619.926 | 10.33% | 7 | DD stop | 0.596 | 315 | 8.64% | 0.000 | 0.000 | 0.651 | 0.559 |
+| [G9 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_1f1befb1b257dc33f4f5.json) | trend\_retest | bounded\_fallback | 0.156 | -638.766 | 10.65% | 9 | DD stop | 0.624 | 681 | 16.48% | 0.332 | 0.156 | 0.567 | 0.552 |
+| [G9 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_35c0631f74fb2f11aef1.json) | trend\_impulse | bounded\_fallback | 0.463 | -584.501 | 10.04% | 15 | DD stop | 0.676 | 570 | 11.80% | 0.284 | 0.463 | 0.655 | 0.000 |
+| [G9 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_b3b2ff5f86b187c44075.json) | trend\_retest | bounded\_fallback | 0.156 | -638.766 | 10.65% | 9 | DD stop | 0.617 | 737 | 17.93% | 0.332 | 0.156 | 0.317 | 0.621 |
+| [G9 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_323caa2243767420add9.json) | trend\_impulse | bounded\_fallback | 0.455 | -602.647 | 10.35% | 15 | DD stop | 0.684 | 578 | 11.67% | 0.311 | 0.455 | 0.655 | 0.000 |
+| [G9 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_ecc73c468e6fa77de82a.json) | trend\_retest | bounded\_fallback | 0.146 | -689.779 | 11.50% | 9 | DD stop | 0.627 | 720 | 16.81% | 0.152 | 0.146 | 0.567 | 0.505 |
+| [G9 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_1b07b88b4b253f8fae87.json) | trend\_retest | bounded\_fallback | 0.312 | -675.377 | 11.26% | 13 | DD stop | 0.541 | 338 | 10.53% | 0.313 | 0.312 | 0.519 | 0.816 |
+| [G9 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_e70a9eecfea6533190ad.json) | channel\_breakout\_12 | bounded\_fallback | 0.000 | -636.099 | 10.60% | 7 | DD stop | 0.636 | 396 | 9.49% | 0.000 | 0.000 | 0.643 | 0.272 |
+| [G9 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_18a2548f055ff8bb6e98.json) | channel\_breakout\_6 | bounded\_fallback | 0.160 | -569.649 | 10.21% | 8 | DD stop | 0.692 | 1288 | 22.65% | 0.310 | 0.160 | 0.542 | 0.154 |
+| [G9 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_2278837b79fe180ed3ff.json) | channel\_breakout\_6 | bounded\_fallback | 0.257 | -605.601 | 10.09% | 10 | DD stop | 0.582 | 505 | 13.64% | 0.228 | 0.257 | 0.587 | 0.400 |
+| [G9 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_de0346299a072c7aac58.json) | channel\_breakout\_6 | bounded\_fallback | 0.508 | -425.008 | 10.06% | 13 | DD stop | 0.635 | 1152 | 24.64% | 0.400 | 0.508 | 0.454 | 0.239 |
+| [G9 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_009/experiment_1c3c32d311e2d5386707.json) | trend\_retest | bounded\_fallback | 0.000 | -623.461 | 10.39% | 6 | DD stop | 0.606 | 573 | 14.28% | 0.000 | 0.000 | 0.589 | 0.772 |
+
+#### Generasi 8 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G8 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_cd3edede9411b2f89265.json) | trend\_retest | bounded\_fallback | 0.000 | -629.242 | 10.49% | 7 | DD stop | 0.574 | 936 | 24.43% | 0.000 | 0.000 | 0.639 | 0.633 |
+| [G8 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_d78a5d3d09f8051e1af8.json) | channel\_breakout\_6 | bounded\_fallback | 0.000 | -677.309 | 11.29% | 7 | DD stop | 0.589 | 629 | 16.56% | 0.127 | 0.000 | 0.325 | 0.328 |
+| [G8 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_32d302f6eadb79251bc5.json) | trend\_retest | bounded\_fallback | 0.294 | -674.101 | 11.24% | 12 | DD stop | 0.535 | 280 | 9.00% | 0.257 | 0.294 | 0.000 | 0.715 |
+| [G8 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_cde2ef26db65c0a630df.json) | trend\_impulse | bounded\_fallback | 0.180 | -605.165 | 10.09% | 8 | DD stop | 0.631 | 624 | 14.86% | 0.159 | 0.180 | 0.510 | 0.307 |
+| [G8 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_fa454263e44cf7951f41.json) | trend\_retest | bounded\_fallback | 0.388 | -600.652 | 10.01% | 13 | DD stop | 0.500 | 342 | 11.76% | 0.312 | 0.388 | 0.588 | 0.608 |
+| [G8 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_1f012707fd7446d1ee30.json) | channel\_breakout\_6 | bounded\_fallback | 0.000 | -615.529 | 10.26% | 6 | DD stop | 0.600 | 478 | 12.48% | 0.000 | 0.000 | 0.619 | 0.353 |
+| [G8 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_af6b6a50dcf8d612d208.json) | channel\_breakout\_12 | bounded\_fallback | 0.000 | -615.793 | 10.26% | 6 | DD stop | 0.634 | 393 | 9.47% | 0.146 | 0.000 | 0.763 | 0.000 |
+| [G8 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_a310a8b8d125f06573de.json) | trend\_impulse | bounded\_fallback | 0.291 | -653.629 | 11.16% | 11 | DD stop | 0.670 | 388 | 8.36% | 0.301 | 0.291 | 0.479 | 0.662 |
+| [G8 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_4d2a6f3a52cf0a208d9e.json) | channel\_breakout\_6 | bounded\_fallback | 0.126 | -612.422 | 10.21% | 8 | DD stop | 0.673 | 1672 | 30.07% | 0.119 | 0.126 | 0.467 | 0.142 |
+| [G8 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_3dc8ad4300933c916034.json) | trend\_impulse | bounded\_fallback | 0.286 | -668.644 | 11.41% | 11 | DD stop | 0.644 | 445 | 10.34% | 0.295 | 0.286 | 0.578 | 0.353 |
+| [G8 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_51b48f6e607cb6a9e7df.json) | trend\_impulse | bounded\_fallback | 0.300 | -586.066 | 10.07% | 10 | DD stop | 0.681 | 742 | 14.78% | 0.632 | 0.300 | 0.739 | 0.153 |
+| [G8 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_008/experiment_4eca1622bb2fd217f52e.json) | trend\_impulse | bounded\_fallback | 0.340 | -520.746 | 10.65% | 10 | DD stop | 0.633 | 309 | 7.74% | 0.325 | 0.340 | 0.410 | 0.507 |
+
+#### Generasi 7 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G7 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_b73d90c75734e77b2f1b.json) | channel\_breakout\_6 | bounded\_fallback | 0.143 | -528.330 | 10.12% | 7 | DD stop | 0.648 | 1504 | 30.24% | 0.141 | 0.143 | 0.569 | 0.253 |
+| [G7 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_3b612d419969a0f8b42f.json) | trend\_impulse | bounded\_fallback | 0.587 | -449.073 | 11.20% | 16 | DD stop | 0.609 | 466 | 12.20% | 0.369 | 0.587 | 0.580 | 0.000 |
+| [G7 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_6552308a66cb528b4c23.json) | channel\_breakout\_12 | bounded\_fallback | 0.193 | -493.985 | 10.01% | 7 | DD stop | 0.656 | 818 | 17.71% | 0.332 | 0.193 | 0.777 | 0.133 |
+| [G7 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_014d53e09b54c1de0bd8.json) | trend\_impulse | bounded\_fallback | 0.178 | -610.640 | 10.18% | 8 | DD stop | 0.632 | 617 | 14.66% | 0.444 | 0.178 | 0.510 | 0.307 |
+| [G7 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_dfea2d86fd0ae0bfdd3a.json) | channel\_breakout\_12 | bounded\_fallback | 0.141 | -660.644 | 11.01% | 9 | DD stop | 0.613 | 995 | 23.20% | 0.144 | 0.141 | 0.360 | 0.284 |
+| [G7 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_24e9ef724a5fd824c0f8.json) | channel\_breakout\_6 | bounded\_fallback | 0.407 | -377.984 | 10.40% | 8 | DD stop | 0.579 | 658 | 17.79% | 0.415 | 0.407 | 0.276 | 0.133 |
+| [G7 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_71a8ced060c3b06c5fa9.json) | trend\_retest | bounded\_fallback | 0.294 | -674.101 | 11.24% | 12 | DD stop | 0.539 | 289 | 9.16% | 0.257 | 0.294 | 0.302 | 0.569 |
+| [G7 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_db89aa1ec32ebaf5f8c7.json) | channel\_breakout\_12 | bounded\_fallback | 0.454 | -598.144 | 10.77% | 15 | DD stop | 0.593 | 530 | 13.95% | 0.417 | 0.454 | 0.741 | 0.142 |
+| [G7 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_cbeae23611006096f3e9.json) | trend\_retest | bounded\_fallback | 0.000 | -655.074 | 10.92% | 7 | DD stop | 0.506 | 196 | 7.04% | 0.000 | 0.000 | 0.524 | 0.384 |
+| [G7 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_8581312ffc260e81f0d2.json) | channel\_breakout\_6 | bounded\_fallback | 0.151 | -666.997 | 11.15% | 9 | DD stop | 0.649 | 938 | 19.64% | 0.161 | 0.151 | 0.420 | 0.356 |
+| [G7 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_df153b7242696f57d891.json) | channel\_breakout\_12 | bounded\_fallback | 0.759 | -397.225 | 10.19% | 27 | DD stop | 0.615 | 996 | 23.36% | 0.735 | 0.759 | 0.316 | 0.137 |
+| [G7 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_007/experiment_d009865e5a6ba5f8db23.json) | channel\_breakout\_6 | bounded\_fallback | 0.129 | -592.620 | 11.18% | 8 | DD stop | 0.590 | 1343 | 31.86% | 0.126 | 0.129 | 0.585 | 0.253 |
+
+#### Generasi 6 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G6 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_e738aed34c85d467fcf1.json) | volatility\_squeeze\_breakout | bounded\_fallback | 0.763 | -204.001 | 10.18% | 13 | DD stop | 0.503 | 284 | 10.28% | 0.605 | 0.763 | 0.524 | 0.521 |
+| [G6 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_2807bdae6b90aca72b56.json) | trend\_impulse | bounded\_fallback | 0.596 | -551.755 | 11.58% | 19 | DD stop | 0.707 | 692 | 12.77% | 0.580 | 0.596 | 0.789 | 0.153 |
+| [G6 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_b2f77a9db55a1994690e.json) | channel\_breakout\_6 | bounded\_fallback | 0.149 | -676.722 | 11.32% | 9 | DD stop | 0.635 | 756 | 17.11% | 0.158 | 0.149 | 0.245 | 0.000 |
+| [G6 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_9fb8053b8e27b2417c41.json) | channel\_breakout\_12 | bounded\_fallback | 0.144 | -648.672 | 10.81% | 9 | DD stop | 0.612 | 1271 | 28.52% | 0.146 | 0.144 | 0.374 | 0.261 |
+| [G6 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_8ae598605b2560eed544.json) | liquidity\_sweep\_reversal | bounded\_fallback | 0.359 | -539.653 | 11.40% | 10 | DD stop | 0.319 | 21 | 1.29% | 0.285 | 0.359 | 0.240 | 0.000 |
+| [G6 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_39dded53ad564e9b84bf.json) | trend\_impulse | bounded\_fallback | 0.466 | -440.731 | 11.51% | 11 | DD stop | 0.638 | 1186 | 25.01% | 0.290 | 0.466 | 0.656 | 0.252 |
+| [G6 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_2a9dd2f7acd75eb21e6a.json) | trend\_retest | bounded\_fallback | 0.000 | -604.486 | 10.07% | 6 | DD stop | 0.522 | 443 | 14.14% | 0.369 | 0.000 | 0.391 | 0.622 |
+| [G6 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_7e882e7bc4e15eda2b75.json) | trend\_retest | bounded\_fallback | 0.000 | -633.026 | 10.55% | 7 | DD stop | 0.567 | 1121 | 28.94% | 0.000 | 0.000 | 0.492 | 0.416 |
+| [G6 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_0e9ab2f97fe53d32efcb.json) | channel\_breakout\_6 | bounded\_fallback | 0.000 | -608.078 | 10.13% | 6 | DD stop | 0.597 | 662 | 16.92% | 0.000 | 0.000 | 0.178 | 0.141 |
+| [G6 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_06aebcf01564ccefbceb.json) | trend\_impulse | bounded\_fallback | 0.521 | -586.562 | 10.08% | 17 | DD stop | 0.612 | 525 | 13.24% | 0.458 | 0.521 | 0.752 | 0.138 |
+| [G6 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_0fde6dd4af926df153e7.json) | trend\_impulse | bounded\_fallback | 0.429 | -353.276 | 10.02% | 8 | DD stop | 0.654 | 1089 | 22.11% | 0.174 | 0.429 | 0.403 | 0.252 |
+| [G6 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_006/experiment_d35bfe25282234f3a6cf.json) | channel\_breakout\_6 | bounded\_fallback | 0.172 | -567.724 | 11.21% | 8 | DD stop | 0.638 | 890 | 19.64% | 0.173 | 0.172 | 0.403 | 0.147 |
+
+#### Generasi 5 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G5 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_9e0d48930b41def2c298.json) | volatility\_squeeze\_breakout | bounded\_fallback | 0.573 | -281.387 | 10.33% | 9 | DD stop | n/a | n/a | n/a | 0.291 | 0.573 | 0.176 | 0.529 |
+| [G5 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_3c7a20271b1ed02c1f5a.json) | volatility\_squeeze\_breakout | bounded\_fallback | 0.795 | -138.053 | 10.30% | 10 | DD stop | n/a | n/a | n/a | 0.423 | 0.795 | 0.354 | 0.480 |
+| [G5 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_dd2c5a8b01df5369ee4f.json) | volatility\_squeeze\_breakout | bounded\_fallback | 0.747 | -329.741 | 10.82% | 20 | DD stop | n/a | n/a | n/a | 0.619 | 0.747 | 0.222 | 0.686 |
+| [G5 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_97fa9e910d32b8d4dd28.json) | liquidity\_sweep\_reversal | bounded\_fallback | 0.548 | -643.818 | 10.73% | 21 | DD stop | n/a | n/a | n/a | 0.365 | 0.365 | 1.052 | 0.000 |
+| [G5 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_806e416c75637313d9d7.json) | liquidity\_sweep\_reversal | bounded\_fallback | 0.193 | -633.635 | 10.56% | 9 | DD stop | n/a | n/a | n/a | 0.105 | 0.000 | 0.787 | 0.000 |
+| [G5 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_e14b48a161dcb028921b.json) | liquidity\_sweep\_reversal | bounded\_fallback | 0.314 | -635.915 | 10.60% | 12 | DD stop | n/a | n/a | n/a | 0.280 | 0.276 | 0.390 | 0.000 |
+| [G5 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_e668678e70692e5e23d1.json) | volatility\_squeeze\_breakout | bounded\_fallback | 0.947 | -72.881 | 10.63% | 22 | DD stop | n/a | n/a | n/a | 0.686 | 0.947 | 0.219 | 0.701 |
+| [G5 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_1f663c6769f1e590769b.json) | liquidity\_sweep\_reversal | bounded\_fallback | 0.223 | -430.985 | 10.42% | 7 | DD stop | n/a | n/a | n/a | 0.203 | 0.223 | 0.232 | 0.000 |
+| [G5 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_d45cd80fbb5788d6daac.json) | volatility\_squeeze\_breakout | bounded\_fallback | 0.900 | -137.801 | 11.61% | 22 | DD stop | n/a | n/a | n/a | 0.653 | 0.900 | 0.219 | 0.655 |
+| [G5 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_a47a328cf0c9f1ec7926.json) | liquidity\_sweep\_reversal | bounded\_fallback | 0.223 | -430.985 | 10.42% | 7 | DD stop | n/a | n/a | n/a | 0.203 | 0.223 | 0.232 | 0.000 |
+| [G5 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_6fa88dccebd224a800b7.json) | volatility\_squeeze\_breakout | bounded\_fallback | 0.443 | -511.837 | 11.52% | 12 | DD stop | n/a | n/a | n/a | 0.357 | 0.443 | 0.490 | 0.515 |
+| [G5 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_005/experiment_65b4ca2a5cc51b6ef887.json) | liquidity\_sweep\_reversal | bounded\_fallback | 0.422 | -444.371 | 10.83% | 10 | DD stop | 0.458 | 65 | 3.00% | 0.305 | 0.422 | 0.317 | 0.237 |
+
+#### Generasi 4 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G4 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_840515774a34ca5c4cd5.json) | trend\_retest | ai | 0.154 | -644.631 | 10.74% | 9 | DD stop | n/a | n/a | n/a | n/a | 0.154 | 0.289 | 0.450 |
+| [G4 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_6f1233cbc51d9b77dc56.json) | trend\_retest | bounded\_fallback | 0.000 | -608.819 | 10.15% | 6 | DD stop | n/a | n/a | n/a | n/a | 0.000 | 0.358 | 0.770 |
+| [G4 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_b0698c48345a4b901f60.json) | trend\_retest | bounded\_fallback | 0.000 | -661.870 | 11.03% | 7 | DD stop | n/a | n/a | n/a | n/a | 0.000 | 0.542 | 0.581 |
+| [G4 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_4207770f1200f7868183.json) | trend\_impulse | bounded\_fallback | 0.205 | -515.205 | 10.56% | 7 | DD stop | n/a | n/a | n/a | n/a | 0.205 | 0.484 | 0.270 |
+| [G4 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_350f167de1c74cdddc86.json) | trend\_retest | bounded\_fallback | 0.112 | -620.971 | 10.35% | 8 | DD stop | n/a | n/a | n/a | n/a | 0.112 | 0.806 | 0.692 |
+| [G4 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_67b71e000986b16650a3.json) | channel\_breakout\_6 | bounded\_fallback | 0.602 | -502.541 | 10.15% | 19 | DD stop | n/a | n/a | n/a | n/a | 0.602 | 0.276 | 0.000 |
+| [G4 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_fb11e67b21b090515f48.json) | channel\_breakout\_12 | bounded\_fallback | 0.256 | -608.897 | 10.15% | 11 | DD stop | n/a | n/a | n/a | n/a | 0.256 | 0.628 | 0.609 |
+| [G4 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_e625f9448707fb9aa945.json) | channel\_breakout\_12 | bounded\_fallback | 0.558 | -485.838 | 10.65% | 16 | DD stop | n/a | n/a | n/a | n/a | 0.558 | 0.726 | 0.143 |
+| [G4 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_9d90e718ab5ea26d9fe4.json) | liquidity\_sweep\_reversal | bounded\_fallback | 0.193 | -631.268 | 10.52% | 9 | DD stop | n/a | n/a | n/a | n/a | 0.000 | 0.842 | 0.000 |
+| [G4 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_ec09baf92704317643ee.json) | trend\_impulse | bounded\_fallback | 0.297 | -594.689 | 10.21% | 10 | DD stop | n/a | n/a | n/a | 0.293 | 0.297 | 0.555 | 0.352 |
+| [G4 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_f1b3d703b00dbc732c25.json) | volatility\_squeeze\_breakout | bounded\_fallback | 0.953 | -64.936 | 10.51% | 22 | DD stop | n/a | n/a | n/a | 0.670 | 0.953 | 0.227 | 0.696 |
+| [G4 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_004/experiment_f7dd94b70d18fc0770a8.json) | liquidity\_sweep\_reversal | bounded\_fallback | 0.352 | -681.991 | 11.37% | 14 | DD stop | n/a | n/a | n/a | 0.302 | 0.000 | 0.688 | 0.000 |
+
+#### Generasi 3 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G3 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_bfbec40fad69fe519cee.json) | channel\_breakout\_12 | bounded\_fallback | 0.658 | -333.910 | 10.32% | 15 | DD stop | n/a | n/a | n/a | n/a | 0.658 | 0.791 | 0.666 |
+| [G3 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_838e29a8141aa896f9ce.json) | channel\_breakout\_12 | bounded\_fallback | 0.558 | -671.633 | 11.60% | 23 | DD stop | n/a | n/a | n/a | n/a | 0.558 | 0.745 | 0.000 |
+| [G3 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_74e4c6ef243fadb85214.json) | channel\_breakout\_12 | bounded\_fallback | 0.149 | -619.224 | 10.32% | 8 | DD stop | n/a | n/a | n/a | n/a | 0.149 | 0.360 | 0.256 |
+| [G3 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_bf49c4470f5552bc7ba6.json) | trend\_impulse | bounded\_fallback | 0.594 | -436.943 | 11.00% | 16 | DD stop | n/a | n/a | n/a | n/a | 0.594 | 0.580 | 0.000 |
+| [G3 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_e6e15d7b90285ec7ecd4.json) | trend\_impulse | bounded\_fallback | 0.476 | -598.037 | 10.23% | 15 | DD stop | n/a | n/a | n/a | n/a | 0.476 | 0.510 | 0.307 |
+| [G3 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_05bd765d5446768468b0.json) | trend\_impulse | bounded\_fallback | 0.272 | -672.058 | 11.50% | 11 | DD stop | n/a | n/a | n/a | n/a | 0.272 | 0.735 | 0.153 |
+| [G3 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_659daeefd4cd07bd3189.json) | channel\_breakout\_12 | bounded\_fallback | 0.139 | -672.754 | 11.21% | 9 | DD stop | n/a | n/a | n/a | n/a | 0.139 | 0.389 | 0.244 |
+| [G3 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_e5933666ec15ecc77a28.json) | trend\_impulse | bounded\_fallback | 0.205 | -515.205 | 10.56% | 7 | DD stop | n/a | n/a | n/a | n/a | 0.205 | 0.484 | 0.363 |
+| [G3 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_0aa3b058d2abe7a05795.json) | channel\_breakout\_12 | bounded\_fallback | 0.144 | -648.672 | 10.81% | 9 | DD stop | n/a | n/a | n/a | n/a | 0.144 | 0.389 | 0.261 |
+| [G3 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_6f590bef4b6a6f9806da.json) | trend\_impulse | bounded\_fallback | 0.174 | -630.008 | 10.76% | 8 | DD stop | n/a | n/a | n/a | n/a | 0.174 | 0.460 | 0.417 |
+| [G3 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_f4e62ea94e8519c72eae.json) | channel\_breakout\_12 | bounded\_fallback | 0.000 | -612.435 | 10.21% | 6 | DD stop | n/a | n/a | n/a | n/a | 0.000 | 0.710 | 0.284 |
+| [G3 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_003/experiment_5b721e2fc3c7284f0526.json) | trend\_impulse | bounded\_fallback | 0.715 | -153.349 | 10.18% | 8 | DD stop | n/a | n/a | n/a | n/a | 0.715 | 0.744 | 0.252 |
+
+#### Generasi 2 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G2 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_5927a107430b51af72d0.json) | trend\_retest | ai | 0.154 | -644.631 | 10.74% | 9 | DD stop | n/a | n/a | n/a | n/a | 0.154 | 0.289 | 0.450 |
+| [G2 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_38adedc6cc5e19dfa08e.json) | trend\_retest | bounded\_fallback | 0.264 | -637.761 | 10.63% | 11 | DD stop | n/a | n/a | n/a | n/a | 0.264 | 0.452 | 0.496 |
+| [G2 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_2033e4c6d02c3697bb1b.json) | trend\_retest | bounded\_fallback | 0.000 | -604.486 | 10.07% | 6 | DD stop | n/a | n/a | n/a | n/a | 0.000 | 0.423 | 0.606 |
+| [G2 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_3098cb2238d2d5ad5f8a.json) | trend\_retest | bounded\_fallback | 0.000 | -624.560 | 10.41% | 7 | DD stop | n/a | n/a | n/a | n/a | 0.000 | 0.485 | 0.416 |
+| [G2 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_a982ad77fad25ff64bbc.json) | channel\_breakout\_6 | bounded\_fallback | 0.688 | -362.397 | 10.22% | 18 | DD stop | n/a | n/a | n/a | n/a | 0.688 | 0.276 | 0.000 |
+| [G2 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_b8434206fba25a338720.json) | channel\_breakout\_6 | bounded\_fallback | 0.138 | -505.121 | 10.29% | 7 | DD stop | n/a | n/a | n/a | n/a | 0.138 | 0.667 | 0.437 |
+| [G2 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_833770d4689801c41c30.json) | channel\_breakout\_6 | bounded\_fallback | 0.151 | -666.997 | 11.15% | 9 | DD stop | n/a | n/a | n/a | n/a | 0.151 | 0.370 | 0.000 |
+| [G2 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_4ac68f61bdd0a630e7de.json) | trend\_retest | bounded\_fallback | 0.000 | -674.102 | 11.24% | 7 | DD stop | n/a | n/a | n/a | n/a | 0.000 | 0.487 | 0.633 |
+| [G2 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_62718c6cfd592540ae5b.json) | channel\_breakout\_6 | bounded\_fallback | 0.495 | -466.238 | 10.21% | 12 | DD stop | n/a | n/a | n/a | n/a | 0.495 | 0.473 | 0.251 |
+| [G2 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_a8a90ae20cef369edd89.json) | trend\_retest | bounded\_fallback | 0.000 | -674.835 | 11.25% | 7 | DD stop | n/a | n/a | n/a | n/a | 0.000 | 0.487 | 0.567 |
+| [G2 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_5da68d05141077f436c3.json) | channel\_breakout\_6 | bounded\_fallback | 0.263 | -457.316 | 10.07% | 7 | DD stop | n/a | n/a | n/a | n/a | 0.263 | 0.594 | 0.403 |
+| [G2 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_002/experiment_dbe1f142da0469472d36.json) | trend\_retest | bounded\_fallback | 0.425 | -673.672 | 11.23% | 16 | DD stop | n/a | n/a | n/a | n/a | 0.425 | 0.358 | 0.777 |
+
+#### Generasi 1 — 12/12
+
+| Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| [G1 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_163ef37c312b3b3a33e6.json) | trend\_pullback | bounded\_fallback | 0.394 | -627.199 | 10.45% | 14 | DD stop | n/a | n/a | n/a | n/a | 0.394 | 0.360 | 0.556 |
+| [G1 #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_7323df268f8e9912268f.json) | trend\_pullback | bounded\_fallback | 0.451 | -505.433 | 10.98% | 12 | DD stop | n/a | n/a | n/a | n/a | 0.451 | 0.669 | 0.470 |
+| [G1 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_c5b7196850e890cfe599.json) | trend\_pullback | bounded\_fallback | 0.459 | -625.544 | 10.43% | 16 | DD stop | n/a | n/a | n/a | n/a | 0.459 | 1.145 | 0.279 |
+| [G1 #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_94a5624219ca26013418.json) | trend\_pullback | bounded\_fallback | 0.660 | -394.691 | 10.37% | 18 | DD stop | n/a | n/a | n/a | n/a | 0.660 | 0.655 | 0.556 |
+| [G1 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_a6aa9d0fa70b61fe8d2f.json) | trend\_breakout | bounded\_fallback | 0.737 | -192.823 | 11.00% | 11 | DD stop | n/a | n/a | n/a | n/a | 0.737 | 0.314 | 0.000 |
+| [G1 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_ede34571bc2400ea44b2.json) | trend\_breakout | bounded\_fallback | 0.483 | -667.770 | 11.39% | 18 | DD stop | n/a | n/a | n/a | n/a | 0.483 | 0.702 | 0.393 |
+| [G1 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_c4a8128b2936e322802c.json) | trend\_pullback | ai | 0.448 | -465.113 | 10.36% | 12 | DD stop | n/a | n/a | n/a | n/a | 0.448 | 0.689 | 0.556 |
+| [G1 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_76b2d77cf6d5bc4678c0.json) | trend\_breakout | bounded\_fallback | 0.273 | -667.504 | 11.16% | 11 | DD stop | n/a | n/a | n/a | n/a | 0.273 | 0.424 | 0.000 |
+| [G1 #9](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_21beb1f3c863d2ee1146.json) | trend\_pullback | bounded\_fallback | 0.448 | -465.113 | 10.36% | 12 | DD stop | n/a | n/a | n/a | n/a | 0.448 | 0.357 | 0.581 |
+| [G1 #10](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_5456cad543e2517255e5.json) | trend\_breakout | bounded\_fallback | 0.428 | -626.780 | 11.12% | 15 | DD stop | n/a | n/a | n/a | n/a | 0.428 | 0.525 | 0.402 |
+| [G1 #11](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_fe92aff98afdd17dbf37.json) | trend\_pullback | bounded\_fallback | 0.307 | -632.052 | 10.53% | 12 | DD stop | n/a | n/a | n/a | n/a | 0.307 | 0.352 | 0.581 |
+| [G1 #12](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_experiments_risk2_dailydd5/experiment_cb46e3a0e02dfe26b1cc.json) | trend\_breakout | bounded\_fallback | 0.468 | -441.992 | 10.34% | 11 | DD stop | n/a | n/a | n/a | n/a | 0.468 | 0.291 | 0.499 |
+
