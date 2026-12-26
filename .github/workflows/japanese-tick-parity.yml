@@ -4,6 +4,7 @@ on:
     branches: [research/japanese-indicators]
     paths:
       - 'research/g11_6/japanese_tick_parity.py'
+      - 'research/g11_6/test_japanese_tick_parity.py'
       - '.github/workflows/japanese-tick-parity.yml'
   workflow_dispatch:
 permissions:
@@ -27,6 +28,8 @@ jobs:
           python-version: '3.11'
       - name: Install Python dependencies
         run: python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3'
+      - name: Check Renko causality and prefix invariance
+        run: python -m unittest research.g11_6.test_japanese_tick_parity -v
       - name: Obtain one 2024 training day of actual bid/ask ticks
         run: |
           set -euo pipefail
