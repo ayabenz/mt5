@@ -4,10 +4,10 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: queued**
+**Tidak ada job aktif pada pemeriksaan terakhir.**
 
-- Run terakhir: [#51897005203](https://github.com/ayabenz/mt5/actions/runs/51897005203) — `pending` / `belum selesai`.
-- Waktu mulai run: `2026-12-26T04:30:37Z` (UTC).
+- Run terakhir: [#51897231606](https://github.com/ayabenz/mt5/actions/runs/51897231606) — `completed` / `cancelled`.
+- Waktu mulai run: `2026-12-26T04:32:44Z` (UTC).
 - Generasi saat ini: **12**, progress **2 / 12**; selesai pada generasi sebelumnya: **132**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
@@ -55,7 +55,7 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 
 ## Next — pekerjaan berikutnya
 
-**Selesaikan job berjalan, verifikasi hasil, lalu lanjut hanya jika masih ada slot.**
+**Menunggu workflow berikutnya; kandidat baru belum diketahui sebelum proposal dibuat.**
 
 ## Errors — kegagalan dan pemulihan
 
