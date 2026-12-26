@@ -276,7 +276,7 @@ def read_history(fetch, cache=None):
     tree=fetch(ROOT+"/git/trees/"+BRANCH+"?recursive=1")
     if tree.get("truncated"):
         raise ValueError("Incomplete campaign tree")
-    pattern=re.compile(r"(?:research/strategy_experiments_risk2_dailydd5|research/strategy_campaigns/generation_([0-9]+))/experiment_([0-9a-f]{20})\\.json")
+    pattern=re.compile(r"(?:research/strategy_experiments_risk2_dailydd5|research/strategy_campaigns/generation_([0-9]+))/experiment_([0-9a-f]{20})\.json")
     entries=[]
     for item in tree.get("tree",[]):
         m=pattern.fullmatch(item.get("path",""))
