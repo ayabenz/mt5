@@ -22,6 +22,7 @@ from reference_scout import find_references
 from replay_memory import load_memory
 from datetime import datetime,timezone
 from structural_research import select_research_fallback,select_champion
+from nvidia_response import parse_nvidia_choice
 DEFAULT={"entry":"trend_pullback","rsi_floor_buy":52,"rsi_ceiling_buy":70,
          "rsi_floor_sell":30,"rsi_ceiling_sell":48,
          "min_body":0.0,"min_relative_volume":0.0,"min_trend_atr":0.0}
@@ -287,21 +288,24 @@ def propose_with_ai(history,key,allowed=None,replay_context=None):
         user_content=json.dumps(context,allow_nan=False)
     payload={"model":model,"messages":[{"role":"system","content":system},
               {"role":"user","content":user_content}],
-             "max_tokens":2400}
+             "max_tokens":4096}
     req=urllib.request.Request(endpoint,data=json.dumps(payload).encode(),
         headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"},method="POST")
     opener=urllib.request.build_opener(NoRedirect())
     for attempt in range(1,MAX_ATTEMPTS+1):
         category="other"; retry_after=None
         try:
-            with opener.open(req,timeout=28) as response:
+            with opener.open(req,timeout=85) as response:
                 body=response.read(65537)
             if len(body)>65536:raise ValueError("Oversized AI response")
-            text=json.loads(body)["choices"][0]["message"]["content"]
-            if not isinstance(text,str) or key in text:raise ValueError("Unsafe content")
-            obj=json.loads(text)
-            if set(obj)!={"candidate","hypothesis","reason"}:raise ValueError("Unexpected proposal")
-            c=validate(obj["candidate"])
+            obj=parse_nvidia_choice(json.loads(body),key)
+            # Keep a reviewable rejection category without logging any
+            # model content, secrets, URLs or market data.
+            try:
+                c=validate(obj["candidate"])
+            except (ValueError,TypeError,KeyError) as exc:
+                print("NVIDIA_PROPOSAL_SCHEMA_REJECTED",type(exc).__name__,flush=True)
+                raise
             if any(type(obj[x]) is not str or not 5<=len(obj[x])<=400
                    for x in ("hypothesis","reason")):raise ValueError("Invalid hypothesis")
             LAST_PROVIDER_CATEGORY="success"
@@ -314,8 +318,9 @@ def propose_with_ai(history,key,allowed=None,replay_context=None):
             category="network"
             # Only exception type, never URL, token, body or headers.
             print("NVIDIA transport exception type:",type(exc).__name__,flush=True)
-        except (ValueError,KeyError,TypeError,IndexError):
+        except (ValueError,KeyError,TypeError,IndexError) as exc:
             category="invalid_response"
+            print("NVIDIA_FINAL_RESPONSE_REJECTED",type(exc).__name__,flush=True)
         LAST_PROVIDER_CATEGORY=category
         # NVIDIA documents HTTP 429 as a daily budget limit. Avoid three
         # retries of the same exhausted allowance within every run.
@@ -361,7 +366,8 @@ def main():
     if proposal:
         candidate,hypothesis,origin,diagnostic_reason=proposal
         if candidate["entry"] not in permitted_entries(generation) or candidate_id(candidate) in used:
-            print("AI proposed duplicate; choosing safe unexplored candidate")
+            print("NVIDIA_VALID_PROPOSAL_DUPLICATE_OR_UNAVAILABLE_ENTRY",flush=True)
+            provider_category="duplicate_or_forbidden"
             proposal=None
     if proposal is None:
         candidate,hypothesis=select_research_fallback(history,permitted_entries(generation),used,replay_context)
