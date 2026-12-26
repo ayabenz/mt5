@@ -1,0 +1,559 @@
+{
+  "baseline": {
+    "eligible_signals": 14,
+    "halted_by_total_dd": true,
+    "max_equity_drawdown_estimate": 0.10453312087824226,
+    "net_closed_pnl_idr": -627198.73,
+    "open_position_at_end": false,
+    "profit_factor": 0.3941238098775509,
+    "rejected": {
+      "daily_limit": 0,
+      "invalid_signal": 0,
+      "max_dd": 0,
+      "minlot": 0,
+      "spread": 0
+    },
+    "trades": 14
+  },
+  "campaign_started_at_utc": "2026-12-26T05:37:39.259926+00:00",
+  "candidate": {
+    "entry": "trend_retest",
+    "min_body": 0.0,
+    "min_relative_volume": 1.2,
+    "min_trend_atr": 0.25,
+    "rsi_ceiling_buy": 72,
+    "rsi_ceiling_sell": 44,
+    "rsi_floor_buy": 56,
+    "rsi_floor_sell": 28
+  },
+  "candidate_id": "679bf6cd6a819a78c07e",
+  "candidate_result": {
+    "eligible_signals": 13,
+    "halted_by_total_dd": true,
+    "max_equity_drawdown_estimate": 0.10021784837566673,
+    "net_closed_pnl_idr": -601307.09,
+    "open_position_at_end": false,
+    "profit_factor": 0.3873294208126398,
+    "rejected": {
+      "daily_limit": 0,
+      "invalid_signal": 0,
+      "max_dd": 0,
+      "minlot": 0,
+      "spread": 0
+    },
+    "trades": 13
+  },
+  "data_sha256": {
+    "2023.parquet": "11de8e09b9e6108bf16489d58a56166191fcb819152163c0b8446dcfab1ce6e8",
+    "2024.parquet": "8c500442561d6b87284a069dd3ee6b7a496c735713b12567d45d89e5296bedcd",
+    "2025.parquet": "f40f9a8e7db0a62bf29d50da1e41a4fc76f87085cd56e786a4f7b3a9de3617f7"
+  },
+  "diagnosis": {
+    "atr_buckets_not_for_selection": true,
+    "by_descriptive_atr_tercile": {
+      "high": {
+        "avg_r": 0.193489,
+        "positive_r_rate": 0.5,
+        "trades": 4
+      },
+      "low": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 5
+      },
+      "mid": {
+        "avg_r": -0.408268,
+        "positive_r_rate": 0.25,
+        "trades": 4
+      }
+    },
+    "by_direction": {
+      "buy": {
+        "avg_r": -0.318006,
+        "positive_r_rate": 0.285714,
+        "trades": 7
+      },
+      "sell": {
+        "avg_r": -0.605512,
+        "positive_r_rate": 0.166667,
+        "trades": 6
+      }
+    },
+    "by_entry_hour_utc": {
+      "10": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 1
+      },
+      "11": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 1
+      },
+      "12": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 1
+      },
+      "13": {
+        "avg_r": -0.199847,
+        "positive_r_rate": 0.333333,
+        "trades": 3
+      },
+      "14": {
+        "avg_r": -1.0,
+        "positive_r_rate": 0.0,
+        "trades": 2
+      },
+      "18": {
+        "avg_r": 0.186748,
+        "positive_r_rate": 0.5,
+        "trades": 2
+      },
+      "8": {
+        "avg_r": -0.211024,
+        "positive_r_rate": 0.333333,
+        "trades": 3
+      }
+    },
+    "by_fixed_utc_session": {
+      "asia_00_07": {
+        "avg_r": null,
+        "positive_r_rate": null,
+        "trades": 0
+      },
+      "europe_08_15": {
+        "avg_r": -0.566601,
+        "positive_r_rate": 0.181818,
+        "trades": 11
+      },
+      "us_16_23": {
+        "avg_r": 0.186748,
+        "positive_r_rate": 0.5,
+        "trades": 2
+      }
+    },
+    "cannot_establish_causality": true,
+    "entry_bar_exit_count": 0,
+    "exit_reasons": {
+      "stop": 10,
+      "take": 3
+    },
+    "gap_stop_count": 0,
+    "hypotheses_not_proven_causes": [
+      "insufficient_trades_for_independent_inference",
+      "stop_exits_exceed_targets",
+      "max_drawdown_protection_triggered"
+    ],
+    "longest_consecutive_loss_count": 4,
+    "min_trade_count_for_gate": 300,
+    "primary_observation": "total_drawdown_halt",
+    "realized_r": {
+      "max": 1.400458,
+      "mean": -0.450701,
+      "min": -1.0,
+      "positive_rate": 0.230769
+    },
+    "rejected": {
+      "daily_limit": 0,
+      "invalid_signal": 0,
+      "max_dd": 0,
+      "minlot": 0,
+      "spread": 0
+    },
+    "risk_events": {
+      "max_10pct": 1
+    },
+    "schema_version": 1,
+    "trade_count": 13,
+    "training_only": true
+  },
+  "diagnostic_reason": "NVIDIA unavailable/rejected; reviewed structurally different expression candidate prioritized",
+  "execution_cost_stress": {
+    "commission_usd_per_lot_side": 7.0,
+    "result": {
+      "halted_by_total_dd": true,
+      "max_equity_drawdown_estimate": 0.1107410448258679,
+      "net_closed_pnl_idr": -664446.27,
+      "profit_factor": 0.3062924261417046,
+      "trades": 13
+    },
+    "same_frozen_signals": true,
+    "slippage_usd_per_oz": 0.1,
+    "training_only": true
+  },
+  "experiment_budget": 12,
+  "experiment_sequence": 1,
+  "generation": 14,
+  "hypothesis": "Reviewed bounded legacy fallback; not a proven profitable signal",
+  "independent_training_years": {
+    "2023": {
+      "halted_by_total_dd": true,
+      "independent_equity_reset": true,
+      "max_equity_drawdown_estimate": 0.10021784837566673,
+      "net_closed_pnl_idr": -601307.09,
+      "profit_factor": 0.3873294208126398,
+      "trades": 13
+    },
+    "2024": {
+      "halted_by_total_dd": true,
+      "independent_equity_reset": true,
+      "max_equity_drawdown_estimate": 0.11288951581073295,
+      "net_closed_pnl_idr": -609431.36,
+      "profit_factor": 0.4561956593386153,
+      "trades": 15
+    },
+    "2025": {
+      "halted_by_total_dd": true,
+      "independent_equity_reset": true,
+      "max_equity_drawdown_estimate": 0.10382118615257435,
+      "net_closed_pnl_idr": -574660.76,
+      "profit_factor": 0.5252883491949372,
+      "trades": 20
+    }
+  },
+  "limitations": "Training-only bar proxy; costs fixed at 3.5 USD/lot/side and 0.05 USD/oz slippage. News/BE/trailing/tick parity not validated.",
+  "low_risk_diagnostic": {
+    "diagnosis": {
+      "atr_buckets_not_for_selection": true,
+      "by_descriptive_atr_tercile": {
+        "high": {
+          "avg_r": -0.1219,
+          "positive_r_rate": 0.362069,
+          "trades": 116
+        },
+        "low": {
+          "avg_r": -0.501001,
+          "positive_r_rate": 0.215517,
+          "trades": 116
+        },
+        "mid": {
+          "avg_r": -0.379927,
+          "positive_r_rate": 0.26087,
+          "trades": 115
+        }
+      },
+      "by_direction": {
+        "buy": {
+          "avg_r": -0.383775,
+          "positive_r_rate": 0.259434,
+          "trades": 212
+        },
+        "sell": {
+          "avg_r": -0.256206,
+          "positive_r_rate": 0.311111,
+          "trades": 135
+        }
+      },
+      "by_entry_hour_utc": {
+        "10": {
+          "avg_r": -0.289523,
+          "positive_r_rate": 0.3,
+          "trades": 20
+        },
+        "11": {
+          "avg_r": -0.187992,
+          "positive_r_rate": 0.344828,
+          "trades": 29
+        },
+        "12": {
+          "avg_r": -0.488557,
+          "positive_r_rate": 0.214286,
+          "trades": 70
+        },
+        "13": {
+          "avg_r": -0.200025,
+          "positive_r_rate": 0.333333,
+          "trades": 66
+        },
+        "14": {
+          "avg_r": -0.44896,
+          "positive_r_rate": 0.227273,
+          "trades": 22
+        },
+        "15": {
+          "avg_r": -0.189605,
+          "positive_r_rate": 0.333333,
+          "trades": 15
+        },
+        "16": {
+          "avg_r": -0.088897,
+          "positive_r_rate": 0.375,
+          "trades": 8
+        },
+        "17": {
+          "avg_r": -0.043553,
+          "positive_r_rate": 0.4,
+          "trades": 15
+        },
+        "18": {
+          "avg_r": -0.360632,
+          "positive_r_rate": 0.266667,
+          "trades": 15
+        },
+        "19": {
+          "avg_r": -0.371296,
+          "positive_r_rate": 0.263158,
+          "trades": 19
+        },
+        "20": {
+          "avg_r": -0.814242,
+          "positive_r_rate": 0.083333,
+          "trades": 12
+        },
+        "8": {
+          "avg_r": -0.301063,
+          "positive_r_rate": 0.3,
+          "trades": 40
+        },
+        "9": {
+          "avg_r": -0.558874,
+          "positive_r_rate": 0.1875,
+          "trades": 16
+        }
+      },
+      "by_fixed_utc_session": {
+        "asia_00_07": {
+          "avg_r": null,
+          "positive_r_rate": null,
+          "trades": 0
+        },
+        "europe_08_15": {
+          "avg_r": -0.332189,
+          "positive_r_rate": 0.280576,
+          "trades": 278
+        },
+        "us_16_23": {
+          "avg_r": -0.342021,
+          "positive_r_rate": 0.275362,
+          "trades": 69
+        }
+      },
+      "cannot_establish_causality": true,
+      "entry_bar_exit_count": 2,
+      "exit_reasons": {
+        "stop": 250,
+        "take": 97
+      },
+      "gap_stop_count": 0,
+      "hypotheses_not_proven_causes": [
+        "stop_exits_exceed_targets",
+        "spread_filter_rejected_signals",
+        "entry_minute_exit_microstructure_sensitive"
+      ],
+      "longest_consecutive_loss_count": 20,
+      "min_trade_count_for_gate": 300,
+      "primary_observation": "negative_realized_expectancy",
+      "realized_r": {
+        "max": 1.465977,
+        "mean": -0.334144,
+        "min": -1.0,
+        "positive_rate": 0.279539
+      },
+      "rejected": {
+        "daily_limit": 0,
+        "invalid_signal": 0,
+        "max_dd": 0,
+        "minlot": 0,
+        "spread": 43
+      },
+      "risk_events": {
+        "max_10pct": 1
+      },
+      "schema_version": 1,
+      "trade_count": 347,
+      "training_only": true
+    },
+    "drawdown_limits_enforced": false,
+    "non_executable_fractional_lots": true,
+    "not_for_strategy_promotion": true,
+    "observed_end_exclusive": "2025-05-01",
+    "observed_start": "2023-01-01",
+    "result": {
+      "diagnostic_only": true,
+      "drawdown_limits_enforced": false,
+      "eligible_signals": 390,
+      "evaluated_to_end_of_input": true,
+      "halted_by_total_dd": false,
+      "max_equity_drawdown_estimate": 0.11073589406356713,
+      "net_closed_pnl_idr": -658034.63,
+      "open_position_at_end": false,
+      "profit_factor": 0.5300354197519858,
+      "rejected": {
+        "daily_limit": 0,
+        "invalid_signal": 0,
+        "max_dd": 0,
+        "minlot": 0,
+        "spread": 43
+      },
+      "risk_events": [
+        {
+          "time": "2024-10-17T11:40:00+00:00",
+          "type": "max_10pct"
+        }
+      ],
+      "risk_per_trade_pct": 0.1,
+      "shadow_fractional_lots": true,
+      "trades": 347,
+      "valid_for_ea_promotion": false
+    },
+    "risk_per_trade_pct": 0.1,
+    "same_execution_costs": true,
+    "same_frozen_signals": true,
+    "schema_version": 1,
+    "shadow_only": true,
+    "training_only": true
+  },
+  "origin": "bounded_fallback",
+  "proposed_at_utc": "2026-12-26T05:37:38.739269+00:00",
+  "provider_category": "invalid_response",
+  "provider_name": "nvidia",
+  "replay_memory_digest": "sha256:7cc94e409f9bb06d1a3335a04c3c1f9674862f9c301b74ae8df068ab16287643",
+  "replay_memory_source_run_id": 51839290743,
+  "research_evaluation": {
+    "all_three_years_positive": false,
+    "eligibility_source": "2pct_protected_primary_only",
+    "eligible_for_independent_validation": false,
+    "evidence_warnings": [
+      "Shadow fractional lots and disabled DD stops are not executable.",
+      "Yearly resets are within training, not independent OOS validation.",
+      "Multiple training experiments create selection/overfitting risk."
+    ],
+    "execution_cost_stress": {
+      "fixed_cost_stress_only": true,
+      "profit_factor": 0.3062924261417046,
+      "worse_pf_than_primary": true
+    },
+    "holdout_evaluated": false,
+    "independent_training_year_resets": {
+      "2023": {
+        "halted_by_total_dd": true,
+        "positive_net": false,
+        "profit_factor": 0.3873294208126398,
+        "trades": 13
+      },
+      "2024": {
+        "halted_by_total_dd": true,
+        "positive_net": false,
+        "profit_factor": 0.4561956593386153,
+        "trades": 15
+      },
+      "2025": {
+        "halted_by_total_dd": true,
+        "positive_net": false,
+        "profit_factor": 0.5252883491949372,
+        "trades": 20
+      }
+    },
+    "independent_validation_evaluated": false,
+    "primary": {
+      "dd": 0.10021784837566673,
+      "halted_by_total_dd": true,
+      "profit_factor": 0.3873294208126398,
+      "trades": 13
+    },
+    "schema_version": 1,
+    "shadow_diagnostic_only": {
+      "mean_realized_r": -0.334144,
+      "not_for_promotion": true,
+      "profit_factor": 0.5300354197519858,
+      "risk_pct": 0.1,
+      "sample_300_or_more": true,
+      "synthetic_fractional_lots": true,
+      "trades": 347
+    },
+    "training_only": true
+  },
+  "research_references": [
+    {
+      "title": "MQL5 technical indicators",
+      "type": "official_docs",
+      "url": "https://www.mql5.com/en/docs/indicators"
+    },
+    {
+      "title": "MQL5 iCustom indicator integration",
+      "type": "official_docs",
+      "url": "https://www.mql5.com/en/docs/indicators/icustom"
+    },
+    {
+      "title": "MQL5 CopyBuffer indexing",
+      "type": "official_docs",
+      "url": "https://www.mql5.com/en/docs/series/copybuffer"
+    },
+    {
+      "title": "TA-Lib library",
+      "type": "source_reference",
+      "url": "https://github.com/TA-Lib/ta-lib"
+    },
+    {
+      "title": "pandas-ta indicator examples",
+      "type": "source_reference",
+      "url": "https://github.com/twopirllc/pandas-ta"
+    },
+    {
+      "title": "SMC FVG, liquidity and structure examples",
+      "type": "unreviewed_idea_reference",
+      "url": "https://github.com/joshyattridge/smart-money-concepts"
+    },
+    {
+      "title": "Alternative SMC vectorized examples",
+      "type": "unreviewed_idea_reference",
+      "url": "https://github.com/Khaymat/pyvsmc"
+    },
+    {
+      "title": "TA-Lib Python indicator definitions",
+      "type": "source_reference",
+      "url": "https://github.com/TA-Lib/ta-lib-python"
+    },
+    {
+      "description": "Transparent, open-source financial analysis in Python with 1,400+ metrics for ratios, valuation models, risk, performance, technical indicators, options, bonds, econometrics and macroeconomics from 30",
+      "license": "MIT",
+      "stars": 5682,
+      "title": "JerBouma/FinanceToolkit",
+      "type": "unreviewed_code_reference",
+      "url": "https://github.com/JerBouma/FinanceToolkit"
+    },
+    {
+      "description": "Python toolkit for quantitative finance: stock analysis, technical indicators, strategy backtesting, portfolio optimization, and financial modeling.",
+      "license": "MIT",
+      "stars": 4450,
+      "title": "shashankvemuri/Finance",
+      "type": "unreviewed_code_reference",
+      "url": "https://github.com/shashankvemuri/Finance"
+    },
+    {
+      "description": "A Python Pandas implementation of technical analysis indicators",
+      "license": "MIT",
+      "stars": 786,
+      "title": "femtotrader/pandas_talib",
+      "type": "unreviewed_code_reference",
+      "url": "https://github.com/femtotrader/pandas_talib"
+    },
+    {
+      "description": "\ud83d\udd0c Claude Code Plugin for institutional-grade equity research.   Install with /plugin marketplace add. Generates professional   buy/sell recommendations with comprehensive fundamental   analysis, techn",
+      "license": "MIT",
+      "stars": 783,
+      "title": "quant-sentiment-ai/claude-equity-research",
+      "type": "unreviewed_code_reference",
+      "url": "https://github.com/quant-sentiment-ai/claude-equity-research"
+    },
+    {
+      "description": "The NSE has a website which displays the option chain in near real-time. This program retrieves this data from the NSE site and then generates useful analysis of the Option Chain for the specified Ind",
+      "license": "GPL-3.0",
+      "stars": 681,
+      "title": "VarunS2002/Python-NSE-Option-Chain-Analyzer",
+      "type": "unreviewed_code_reference",
+      "url": "https://github.com/VarunS2002/Python-NSE-Option-Chain-Analyzer"
+    }
+  ],
+  "risk_policy": {
+    "daily_dd_pct": 5.0,
+    "max_total_dd_pct": 10.0,
+    "risk_per_trade_pct": 2.0
+  },
+  "schema_version": 1,
+  "strategy_approved": false,
+  "training_end_exclusive": "2025-05-01",
+  "training_only": true,
+  "training_start": "2023-01-01"
+}
