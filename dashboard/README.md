@@ -4,9 +4,9 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Install fixed research dependencies**
+**Generasi 33 selesai (12/12); menunggu audit dan resume kampanye berikutnya.**
 
-- Run terakhir: [#51989325053](https://github.com/ayabenz/mt5/actions/runs/51989325053) — `in\_progress` / `belum selesai`.
+- Run terakhir: [#51989325053](https://github.com/ayabenz/mt5/actions/runs/51989325053) — `completed` / `failure`.
 - Waktu mulai run: `2026-12-26T18:23:34Z` (UTC).
 - Generasi saat ini: **33**, progress **12 / 12**; selesai pada generasi sebelumnya: **384**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
@@ -69,7 +69,7 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 
 ## Errors — kegagalan dan pemulihan
 
-- Tidak ada run berstatus `failure` dalam hingga 20 run Strategy Lab terbaru yang diperiksa.
+- [Run #51989325053](https://github.com/ayabenz/mt5/actions/runs/51989325053) — `failure` (lihat job log; tidak otomatis berarti strategi buruk).
 - Watchdog: hanya mengulang satu kali kegagalan infrastruktur sementara yang diizinkan; kegagalan validasi strategi tidak diulang otomatis.
 
 ## Links
