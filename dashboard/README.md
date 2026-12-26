@@ -4,7 +4,7 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Set up job**
+**Sedang berjalan: propose — Propose one bounded strategy hypothesis**
 
 - Run terakhir: [#51930860016](https://github.com/ayabenz/mt5/actions/runs/51930860016) — `in\_progress` / `belum selesai`.
 - Waktu mulai run: `2026-12-26T09:52:48Z` (UTC).
