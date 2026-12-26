@@ -26,8 +26,8 @@ def classify(value, key, endpoint="", model=""):
             "ready":state=="enabled" and bool(key.strip()) and endpoint_valid and model_valid}
 
 def main():
-    result = classify(os.environ.get("AI_ENABLED",""),os.environ.get("QUOTUM_API_KEY",""),
-                      os.environ.get("QUOTUM_API_ENDPOINT",""),os.environ.get("QUOTUM_API_MODEL",""))
+    result = classify(os.environ.get("AI_ENABLED",""),os.environ.get("NVIDIA_API_KEY",""),
+                      os.environ.get("NVIDIA_API_ENDPOINT",""),os.environ.get("NVIDIA_API_MODEL",""))
     path=Path("agent-output/config-audit.json")
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(result,indent=2))
