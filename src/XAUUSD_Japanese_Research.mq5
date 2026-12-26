@@ -120,8 +120,8 @@ int CloudTrend(ENUM_TIMEFRAMES tf){
  double ten=MidRange(bars,27,9),kij=MidRange(bars,27,26);
  double top=MathMax((ten+kij)*0.5,MidRange(bars,27,52));
  double bot=MathMin((ten+kij)*0.5,MidRange(bars,27,52));
- if(bars[1].close>top && MidRange(bars,1,9)>MidRange(bars,1,26))return 1;
- if(bars[1].close<bot && MidRange(bars,1,9)<MidRange(bars,1,26))return -1;
+ if(bars[1].close>top && bars[1].close>bars[27].high && MidRange(bars,1,9)>MidRange(bars,1,26))return 1;
+ if(bars[1].close<bot && bars[1].close<bars[27].low && MidRange(bars,1,9)<MidRange(bars,1,26))return -1;
  return 0;
 }
 int RenkoSignal(MqlRates &bars[],int count){
@@ -150,6 +150,7 @@ int Signal(double &atr){
   if(t1>k1 && t2<=k2)dir=1;
   else if(t1<k1 && t2>=k2)dir=-1;
  }else if(JapaneseMode==RENKO_2_REVERSAL){dir=RenkoSignal(bars,300);}
+ if(dir!=0 && JapaneseMode==TK_CROSS && CloudTrend(PERIOD_M5)!=dir)return 0;
  if(dir!=0 && UseMTFConfirmation &&
     (CloudTrend(PERIOD_M15)!=dir || CloudTrend(PERIOD_H1)!=dir))return 0;
  return dir;
