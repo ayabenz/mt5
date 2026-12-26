@@ -4,11 +4,11 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose**
+**Sedang berjalan: propose — Set up job**
 
-- Run terakhir: [#51896601027](https://github.com/ayabenz/mt5/actions/runs/51896601027) — `queued` / `belum selesai`.
-- Waktu mulai run: `2026-12-26T04:26:46Z` (UTC).
-- Generasi saat ini: **12**, progress **1 / 12**; selesai pada generasi sebelumnya: **132**.
+- Run terakhir: [#51896923072](https://github.com/ayabenz/mt5/actions/runs/51896923072) — `in\_progress` / `belum selesai`.
+- Waktu mulai run: `2026-12-26T04:29:56Z` (UTC).
+- Generasi saat ini: **12**, progress **2 / 12**; selesai pada generasi sebelumnya: **132**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
@@ -16,13 +16,14 @@
 | # | Origin | Entry | PF | Net PnL (IDR) | Max DD | Trades | Hasil |
 |---:|---|---|---:|---:|---:|---:|---|
 | [1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_4a43a2287285dde3b826.json) | bounded\_fallback | trend\_retest | 0.412 | -623.917 | 10.40% | 14 | DD stop |
+| [2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_9d961a48a759c9c1fac7.json) | bounded\_fallback | trend\_retest | 0.000 | -655.074 | 10.92% | 7 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_4a43a2287285dde3b826.json) — `trend\_retest`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_9d961a48a759c9c1fac7.json) — `trend\_retest`.
 
-- BUY RSI: **52–70**; SELL RSI: **30–48**.
-- Minimum body: **0.6**; relative volume: **1.0**; trend separation/ATR: **0.0**.
+- BUY RSI: **54–68**; SELL RSI: **32–46**.
+- Minimum body: **0.6**; relative volume: **1.2**; trend separation/ATR: **0.25**.
 - Asal proposal: `bounded\_fallback`.
 - Hipotesis: Reviewed bounded legacy fallback; not a proven profitable signal.
 
@@ -31,17 +32,17 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 ## Failure diagnosis — bukti transaksi (training)
 
 - Observasi utama: `total\_drawdown\_halt`.
-- Realized average R: **-0.494**; transaksi: **14**.
-- Exit: stop **11**; take **3**.
-- Exit pada entry bar: **1**; gap stop: **0**.
-- Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered, entry\_minute\_exit\_microstructure\_sensitive.
-- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.312**, net **Rp-651.635**.
+- Realized average R: **-1.000**; transaksi: **7**.
+- Exit: stop **7**; take **0**.
+- Exit pada entry bar: **0**; gap stop: **0**.
+- Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered.
+- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.000**, net **Rp-650.625**.
 
 ### Full-period shadow diagnostics — NOT for EA promotion
 
 - Risk: **0.1%/transaksi** dengan lot pecahan sintetis; ambang DD dicatat, bukan penghenti trading.
-- Full-training trades: **357**; PF: **0.614**; average realized R: **-0.261**.
-- Observed max drawdown: **9.11%**; final open position: **False**.
+- Full-training trades: **188**; PF: **0.494**; average realized R: **-0.366**.
+- Observed max drawdown: **7.09%**; final open position: **False**.
 - Hasil shadow bukan estimasi eksekusi broker dan **tidak dipakai** untuk meloloskan kandidat ke validation.
 
 ## Performance — kualitas riset
