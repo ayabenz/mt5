@@ -12,7 +12,7 @@
   "latest_run_status": "in_progress",
   "next": "Audit expectancy dan robustness, lalu segera mulai generasi berikutnya jika hipotesis baru yang valid tersedia; tidak ada batas satu kampanye per hari.",
   "note": "Python bid/ask M1 bar-proxy; news/MT5 real tick parity not proven.",
-  "now": "Sedang berjalan: propose \u2014 Install fixed research dependencies",
+  "now": "Sedang berjalan: propose \u2014 Propose one bounded strategy hypothesis",
   "risk_policy": {
     "daily_dd_pct": 5.0,
     "max_total_dd_pct": 10.0,
