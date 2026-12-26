@@ -1,0 +1,54 @@
+name: Recover failed Strategy Lab publish — run 51844506530
+on:
+  push:
+    branches: [ea-ci]
+    paths:
+      - '.github/workflows/ai-recover-publish-51844506530.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: autonomous-strategy-lab
+  cancel-in-progress: false
+jobs:
+  recover-artifact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONPATH: research/strategy_lab:research/ai_agent:research/dukascopy
+    steps:
+      - name: Fetch trusted current ea-ci publisher
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > src.tar.gz
+          tar -xzf src.tar.gz --strip-components=1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install policy dependencies
+        run: python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3'
+      - name: Verify publisher and archive integrity tests
+        run: |
+          python -m unittest discover -s research/strategy_lab -p 'test_contents_publisher.py' -v
+          python -m unittest discover -s research/strategy_lab -p 'test_strategy_loop.py' -v
+      - uses: actions/download-artifact@v4
+        with:
+          name: training-strategy-hypothesis
+          run-id: 51844506530
+          github-token: ${{ github.token }}
+          path: proposal
+      - uses: actions/download-artifact@v4
+        with:
+          name: isolated-strategy-training-report
+          run-id: 51844506530
+          github-token: ${{ github.token }}
+          path: results
+      - name: Verify and restore original result without retraining
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUOTUM_API_KEY: ''
+          RCLONE_CONFIG_B64: ''
+        run: python research/strategy_lab/recover_failed_publish.py
