@@ -4,7 +4,7 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Install fixed research dependencies**
+**Sedang berjalan: propose — Propose one bounded strategy hypothesis**
 
 - Run terakhir: [#51906315185](https://github.com/ayabenz/mt5/actions/runs/51906315185) — `in\_progress` / `belum selesai`.
 - Waktu mulai run: `2026-12-26T06:00:32Z` (UTC).
