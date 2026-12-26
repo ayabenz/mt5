@@ -4,9 +4,9 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose**
+**Sedang berjalan: propose — Propose one bounded strategy hypothesis**
 
-- Run terakhir: [#51897311683](https://github.com/ayabenz/mt5/actions/runs/51897311683) — `queued` / `belum selesai`.
+- Run terakhir: [#51897311683](https://github.com/ayabenz/mt5/actions/runs/51897311683) — `in\_progress` / `belum selesai`.
 - Waktu mulai run: `2026-12-26T04:33:32Z` (UTC).
 - Generasi saat ini: **12**, progress **3 / 12**; selesai pada generasi sebelumnya: **132**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
