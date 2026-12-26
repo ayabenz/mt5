@@ -1,0 +1,98 @@
+name: Japanese indicators isolated training
+on:
+  push:
+    branches: [research/japanese-indicators]
+    paths:
+      - 'research/g11_6/japanese_indicators.py'
+      - '.github/workflows/japanese-indicators.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: japanese-indicators-isolated
+  cancel-in-progress: false
+jobs:
+  train:
+    if: github.repository == 'ayabenz/mt5' && github.ref == 'refs/heads/research/japanese-indicators'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    environment: hfm-demo-testing
+    env:
+      PYTHONPATH: .:research/strategy_lab:research/ai_agent:research/dukascopy:research/robustness:research/g11_6
+    steps:
+      - name: Fetch exact branch source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > src.tar.gz
+          tar -xzf src.tar.gz --strip-components=1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Dependencies
+        run: |
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3' 'pyarrow>=17,<24'
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+      - name: Validate frozen candidate and unique ablations
+        run: |
+          python -m compileall -q research/g11_6 research/robustness
+          python -m unittest discover -s research/g11_6 -p 'test_*.py' -v
+          python -m unittest discover -s research/robustness -p 'test_*.py' -v
+          python - <<'PY'
+          import json
+          from research.g11_6.ablation import SOURCE,BASE_ID,variants,phase2,candidate_id
+          original=json.loads(SOURCE.read_text())
+          v=variants(original["candidate"])
+          assert candidate_id(v["baseline"])==BASE_ID
+          assert len({candidate_id(c) for c in v.values()})==6
+          assert all(c["exit"]==v["baseline"]["exit"] for c in v.values())
+          w=phase2(original["candidate"])
+          assert len(w)==9 and len({candidate_id(c) for c in w.values()})==9
+          assert candidate_id(w["A_buy_only"])==candidate_id(v["A_buy_only"])
+          assert all(c["sell_rule"]==w["A_buy_only"]["sell_rule"] for c in w.values())
+          PY
+          python -m unittest discover -s research/strategy_lab -p 'test_*.py' -v
+      - name: Fetch ONLY 2023-Apr 2025 training market shards
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_B64:-}"
+          umask 077
+          conf="$RUNNER_TEMP/strategy-data.conf"
+          trap 'rm -f "$conf"; unset RCLONE_CONFIG_B64' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          mkdir -p input
+          for year in 2023 2024 2025; do
+            for ext in parquet manifest.json; do
+              rclone --config "$conf" copyto "hfm-drive:XAUUSD/M1/$year.$ext" "input/$year.$ext" \
+                --drive-root-folder-id '13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M' \
+                --retries 3 --log-level ERROR
+            done
+          done
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          for y in (2023,2024,2025):
+              p=Path(f"input/{y}.parquet")
+              m=json.loads(Path(f"input/{y}.manifest.json").read_text())
+              assert m["symbol"]=="XAUUSD" and m["source_has_bid_ask_volume"] is True
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==m["parquet_sha256"]
+          print("TRAINING_SOURCE_VERIFIED")
+          PY
+      - name: Run Japanese chart hypotheses
+        env:
+          GH_TOKEN: ''
+          NVIDIA_API_KEY: ''
+        run: python research/g11_6/japanese_indicators.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: japanese-indicator-reports
+          path: japanese-output/
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Remove temporary data
+        if: always()
+        run: rm -rf input
