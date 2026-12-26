@@ -13,7 +13,10 @@ import pandas as pd
 
 KINDS={"ema","sma","rsi","roc","zscore","bollinger_upper",
        "bollinger_lower","donchian_high","donchian_low",
-       "volume_sma","volume_ratio","atr","formula"}
+       "volume_sma","volume_ratio","atr","formula",
+       "fvg_bull_retest","fvg_bear_retest","sweep_bull_reversal",
+       "sweep_bear_reversal","structure_break_up","structure_break_down",
+       "choppiness","efficiency_ratio"}
 FRAMES={"M5":("5min",5),"M15":("15min",15),"H1":("1h",60)}
 PRICE_SOURCES={"open","high","low","close","volume"}
 OPERATORS={"gt","lt","gte","lte","cross_up","cross_down","and","or","not"}
@@ -190,6 +193,63 @@ def _series(frame,spec,prior=None):
         avg=frame.groupby("segment",sort=False)["bid_volume"].transform(
             lambda s:s.shift(1).rolling(period,min_periods=period).mean())
         return vol/avg.replace(0,np.nan)
+    if kind in ("fvg_bull_retest","fvg_bear_retest"):
+        # Three-bar fair-value gap confirmed at candle t. Entry retest may
+        # only use a gap that existed by the PRIOR closed candle (t-1).
+        # Minimum gap is 0.05 * ATR14 to exclude near-zero microgaps.
+        g=frame.groupby("segment",sort=False)
+        prior_high=g.bid_high.shift(2)
+        prior_low=g.bid_low.shift(2)
+        bullish=(frame.bid_low>prior_high+frame.atr14*0.05)
+        bearish=(frame.bid_high<prior_low-frame.atr14*0.05)
+        if kind=="fvg_bull_retest":
+            lower=prior_high.where(bullish).groupby(frame.segment).ffill(limit=period)
+            upper=frame.bid_low.where(bullish).groupby(frame.segment).ffill(limit=period)
+            lower=lower.groupby(frame.segment).shift(1)
+            upper=upper.groupby(frame.segment).shift(1)
+            value=(frame.bid_low<=upper)&(frame.bid_close>lower)&(frame.bid_close>frame.bid_open)
+        else:
+            upper=prior_low.where(bearish).groupby(frame.segment).ffill(limit=period)
+            lower=frame.bid_high.where(bearish).groupby(frame.segment).ffill(limit=period)
+            upper=upper.groupby(frame.segment).shift(1)
+            lower=lower.groupby(frame.segment).shift(1)
+            value=(frame.bid_high>=lower)&(frame.bid_close<upper)&(frame.bid_close<frame.bid_open)
+        return value.fillna(False).astype(float)
+    if kind in ("sweep_bull_reversal","sweep_bear_reversal",
+                "structure_break_up","structure_break_down"):
+        g=frame.groupby("segment",sort=False)
+        prev_high=g.bid_high.transform(
+            lambda q:q.shift(1).rolling(period,min_periods=period).max())
+        prev_low=g.bid_low.transform(
+            lambda q:q.shift(1).rolling(period,min_periods=period).min())
+        if kind=="sweep_bull_reversal":
+            condition=(frame.bid_low<prev_low)&(frame.bid_close>prev_low)
+        elif kind=="sweep_bear_reversal":
+            condition=(frame.bid_high>prev_high)&(frame.bid_close<prev_high)
+        elif kind=="structure_break_up":
+            condition=frame.bid_close>prev_high
+        else:
+            condition=frame.bid_close<prev_low
+        return condition.fillna(False).astype(float)
+    if kind in ("choppiness","efficiency_ratio"):
+        g=frame.groupby("segment",sort=False)
+        if kind=="efficiency_ratio":
+            move=(frame.bid_close-g.bid_close.shift(period)).abs()
+            path=g.bid_close.diff().abs().groupby(frame.segment).transform(
+                lambda q:q.rolling(period,min_periods=period).sum())
+            return (move/path.replace(0,np.nan)).clip(lower=0,upper=1)
+        previous=g.bid_close.shift(1)
+        tr=pd.concat([frame.bid_high-frame.bid_low,
+            (frame.bid_high-previous).abs(),
+            (frame.bid_low-previous).abs()],axis=1).max(axis=1)
+        total=tr.groupby(frame.segment).transform(
+            lambda q:q.rolling(period,min_periods=period).sum())
+        maximum=g.bid_high.transform(
+            lambda q:q.rolling(period,min_periods=period).max())
+        minimum=g.bid_low.transform(
+            lambda q:q.rolling(period,min_periods=period).min())
+        ratio=total/(maximum-minimum).replace(0,np.nan)
+        return (100*np.log10(ratio.where(ratio>0))/np.log10(period)).clip(lower=0,upper=100)
     if kind=="atr":
         # groupby.apply(Series) can become a 2-D frame when there is one
         # segment. Use a fixed-length, index-aligned vector instead.
