@@ -81,6 +81,40 @@ def reviewed_programs():
               _cmp("gt","close","trend")),
        {"sl_atr":1.5,"reward_risk":2.0}),
     ]
+    # Independent implementations using existing causal formula grammar.
+    def binary(op,left,right):
+        return {"op":op,"left":_term(left) if isinstance(left,str) else _number(left),
+                "right":_term(right) if isinstance(right,str) else _number(right)}
+    def formula(name,node,period):
+        return {**_ind(name,"formula","M5",period),"formula":node}
+    programs.extend([
+      ("macd_line_zero_cross_h1_regime",
+       [_ind("fast","ema","M5",12),_ind("slow","ema","M5",26),
+        formula("macdline",binary("sub","fast","slow"),26),
+        _ind("htrend","ema","H1",50)],
+       _group(_cmp("cross_up","macdline",0),_cmp("gt","close","htrend")),
+       _group(_cmp("cross_down","macdline",0),_cmp("lt","close","htrend")),
+       {"sl_atr":1.5,"reward_risk":2.0}),
+      ("keltner_channel_breakout",
+       [_ind("mid","ema","M5",20),_ind("atrx","atr","M5",20),
+        formula("width",binary("mul","atrx",2.0),20),
+        formula("upper",binary("add","mid","width"),20),
+        formula("lower",binary("sub","mid","width"),20),
+        _ind("eff","efficiency_ratio","H1",20)],
+       _group(_cmp("cross_up","close","upper"),_cmp("gt","eff",0.3)),
+       _group(_cmp("cross_down","close","lower"),_cmp("gt","eff",0.3)),
+       {"sl_atr":2.0,"reward_risk":2.0}),
+      ("rolling_volume_weighted_reversion",
+       [formula("pv",binary("mul","close","volume"),24),
+        formula("pvmean",{"op":"rolling_mean","arg":_term("pv"),"window":24},24),
+        formula("vmean",{"op":"rolling_mean","arg":_term("volume"),"window":24},24),
+        formula("vwmean",binary("div","pvmean","vmean"),24),
+        _ind("chop","choppiness","M15",14)],
+       _group(_cmp("cross_up","close","vwmean"),_cmp("gt","chop",55)),
+       _group(_cmp("cross_down","close","vwmean"),_cmp("gt","chop",55)),
+       {"sl_atr":1.0,"reward_risk":1.5}),
+    ])
+    programs=programs[:-7]+programs[-3:]+programs[-7:-3]
     for _,indicators,buy,sell,exit in programs:
         yield validate({"entry":"expression_v1","indicators":indicators,
             "buy_rule":buy,"sell_rule":sell,"exit":exit})
