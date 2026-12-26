@@ -52,5 +52,37 @@ class DashboardTests(unittest.TestCase):
         doc,_=render([d],runs(),[])
         self.assertNotIn("<img",doc)
 
-if __name__=="__main__":
-    unittest.main()
+class HistoryTests(unittest.TestCase):
+    def test_pinned_reports_and_cache(self):
+        rows=[]
+        for g,count in ((1,12),(2,1)):
+            for i in range(1,count+1):
+                d=record(i)
+                identity=f"{g*100+i:020x}"
+                path=("research/strategy_experiments_risk2_dailydd5" if g==1 else
+                      "research/strategy_campaigns/generation_002")+"/experiment_"+identity+".json"
+                d.update(candidate_id=identity,generation=g,_path=path)
+                rows.append((path,identity,d))
+        calls=[]
+        def fetch(path):
+            if "/git/trees/" in path:
+                return {"tree":[{"type":"blob","path":p,"sha":sha} for p,sha,_ in rows]}
+            calls.append(path)
+            d=next(d for _,sha,d in rows if path.endswith("/"+sha))
+            return {"encoding":"base64","content":base64.b64encode(json.dumps(d).encode()).decode()}
+        history=read_history(fetch)
+        self.assertEqual(len(history),13)
+        self.assertEqual(len(calls),13)
+        calls.clear()
+        self.assertEqual(read_history(fetch,history),history)
+        self.assertEqual(calls,[])
+        doc=render_history(history)
+        self.assertIn("Generasi 1",doc)
+        self.assertIn("Generasi 2",doc)
+        self.assertIn("n/a",doc)
+        self.assertIn("G2 #1",doc)
+    def test_reject_truncated_history(self):
+        with self.assertRaises(ValueError):
+            read_history(lambda _: {"truncated":True})
+
+if __name__=="__main__":unittest.main()
