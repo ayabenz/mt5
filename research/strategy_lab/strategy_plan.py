@@ -80,6 +80,7 @@ def inventory():
         "net_pnl":r["candidate_result"].get("net_closed_pnl_idr"),
         "diagnosis":r.get("diagnosis"),
         "shadow":r.get("low_risk_diagnostic"),
+        "provider_name":r.get("provider_name"),
         "provider_category":r.get("provider_category"),
         "proposed_at_utc":r.get("proposed_at_utc")} for r in (prev+current)]
     return generation,current_hist,set(ids),previous_audit
@@ -177,12 +178,15 @@ LAST_PROVIDER_CATEGORY=None
 def provider_daily_cooldown(history,now=None):
     """A 429 budget failure suppresses subsequent model calls until next UTC day.
 
-    Actual next reset belongs to Quotum; this is a conservative bounded
+    Actual next reset belongs to NVIDIA; this is a conservative bounded
     research cooldown, not a claim about the provider's exact reset time.
     """
     now=now or datetime.now(timezone.utc)
     if now.tzinfo is None:raise ValueError("Timezone-aware time required")
     for row in reversed(history):
+        # Never let a previous Quotum cooldown block NVIDIA.
+        if row.get("provider_name")!="nvidia":
+            continue
         category=row.get("provider_category")
         stamped=row.get("proposed_at_utc")
         if category is None or not isinstance(stamped,str):continue
@@ -304,19 +308,19 @@ def propose_with_ai(history,key,allowed=None,replay_context=None):
             return c,obj["hypothesis"],"ai",obj["reason"]
         except urllib.error.HTTPError as exc:
             category=classify_http(exc.code)
-            print("Quotum HTTP status:",exc.code,"class:",category,flush=True)
+            print("NVIDIA HTTP status:",exc.code,"class:",category,flush=True)
             retry_after=safe_retry_after(exc.headers.get("Retry-After") if exc.headers else None)
         except (urllib.error.URLError,TimeoutError,OSError) as exc:
             category="network"
             # Only exception type, never URL, token, body or headers.
-            print("Quotum transport exception type:",type(exc).__name__,flush=True)
+            print("NVIDIA transport exception type:",type(exc).__name__,flush=True)
         except (ValueError,KeyError,TypeError,IndexError):
             category="invalid_response"
         LAST_PROVIDER_CATEGORY=category
-        # Quotum documents HTTP 429 as a daily budget limit. Avoid three
+        # NVIDIA documents HTTP 429 as a daily budget limit. Avoid three
         # retries of the same exhausted allowance within every run.
         if category=="rate_limit":
-            print("QUOTUM_RATE_LIMIT_COOLDOWN_UNTIL_NEXT_UTC_DAY",flush=True)
+            print("NVIDIA_RATE_LIMIT_COOLDOWN_UNTIL_NEXT_UTC_DAY",flush=True)
             return None
         wait=retry_wait(category,attempt,retry_after)
         if wait is None:
@@ -335,26 +339,23 @@ def main():
     current_count=len(history)-MAX_EXPERIMENTS
     if current_count>=MAX_EXPERIMENTS:
         raise ValueError("Campaign inventory unexpectedly full")
-    key=os.environ.get("QUOTUM_API_KEY","")
+    key=os.environ.get("NVIDIA_API_KEY","")
     proposal=None
     provider_category="not_configured" if not key else "not_attempted"
     if key and provider_daily_cooldown(history):
-        print("QUOTUM_DAILY_BUDGET_COOLDOWN_FROM_RESEARCH_HISTORY",flush=True)
+        print("NVIDIA_DAILY_BUDGET_COOLDOWN_FROM_RESEARCH_HISTORY",flush=True)
         provider_category="rate_limit"
     elif key:
-        # Reuse the model circuit breaker state from the persistent research journal.
-        try:
-            from memory import load_records
-            cooldown=active_cooldown(load_records())
-        except (RuntimeError,subprocess.CalledProcessError):
-            cooldown={"category":"unknown"}
+        # Provider-specific cooldown is already checked against published
+        # NVIDIA outcomes above; old journal state belongs to Quotum.
+        cooldown=None
         if cooldown is None:
             try:
                 proposal=propose_with_ai(history,key,permitted_entries(generation),replay_context)
                 provider_category=LAST_PROVIDER_CATEGORY or "unknown"
             except ValueError:
                 provider_category="invalid_configuration"
-                print("Quotum provider variables unavailable or invalid; deterministic research fallback")
+                print("NVIDIA provider variables unavailable or invalid; deterministic research fallback")
         else:
             provider_category="existing_circuit_breaker"
     if proposal:
@@ -365,8 +366,9 @@ def main():
     if proposal is None:
         candidate,hypothesis=select_research_fallback(history,permitted_entries(generation),used,replay_context)
         origin="bounded_fallback"
-        diagnostic_reason="Quotum unavailable/rejected; reviewed structurally different expression candidate prioritized"
-    plan={"schema_version":1,"provider_category":provider_category,
+        diagnostic_reason="NVIDIA unavailable/rejected; reviewed structurally different expression candidate prioritized"
+    plan={"schema_version":1,"provider_name":"nvidia",
+          "provider_category":provider_category,
           "proposed_at_utc":datetime.now(timezone.utc).isoformat(),
           "replay_memory_source_run_id":replay_context["source_run_id"],
           "replay_memory_digest":replay_context["source_artifact_digest"],

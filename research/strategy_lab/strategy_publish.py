@@ -112,7 +112,11 @@ def check(plan,report):
         "auth","invalid_response","other","not_configured","not_attempted",
         "existing_circuit_breaker","invalid_configuration","unknown","legacy"):
         raise ValueError("Unrecognized model failure category")
+    provider=plan.get("provider_name","legacy")
+    if provider not in ("nvidia","quotum","legacy"):
+        raise ValueError("Unknown provider provenance")
     return {"schema_version":1,
+       "provider_name":provider,
        "provider_category":category,
        "proposed_at_utc":plan.get("proposed_at_utc"),
        "candidate":report["candidate"],

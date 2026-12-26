@@ -47,9 +47,9 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          QUOTUM_API_KEY: ${{ secrets.QUOTUM_API_KEY }}
-          QUOTUM_API_ENDPOINT: ${{ vars.QUOTUM_API_ENDPOINT }}
-          QUOTUM_API_MODEL: ${{ vars.QUOTUM_API_MODEL }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          NVIDIA_API_ENDPOINT: ${{ vars.NVIDIA_API_ENDPOINT }}
+          NVIDIA_API_MODEL: ${{ vars.NVIDIA_API_MODEL }}
         run: |
           set -euo pipefail
           python research/strategy_lab/strategy_plan.py
@@ -124,7 +124,7 @@ jobs:
           PY
       - name: Run one guarded hypothesis against fixed baseline
         env:
-          QUOTUM_API_KEY: ''
+          NVIDIA_API_KEY: ''
           GH_TOKEN: ''
         run: |
           set -euo pipefail
@@ -180,6 +180,6 @@ jobs:
       - name: Independently verify and commit JSON-only training research
         env:
           GH_TOKEN: ${{ github.token }}
-          QUOTUM_API_KEY: ''
+          NVIDIA_API_KEY: ''
           RCLONE_CONFIG_B64: ''
         run: python research/strategy_lab/strategy_publish.py

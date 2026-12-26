@@ -1,4 +1,4 @@
-"""Minimal credential-safe Quotum API probe. No strategy source or market data.
+"""Minimal credential-safe NVIDIA API probe. No strategy source or market data.
 
 A failed smoke test is classified without logging response body/headers/token.
 Not included in automated strategy promotion or backtesting.
@@ -28,19 +28,19 @@ def probe():
             entries=[]
         listed={x.get("id") for x in entries if isinstance(x,dict)} if isinstance(entries,list) else set()
         if listed and model not in listed:
-            print("QUOTUM_MODEL_NOT_LISTED_IN_CATALOG_PROBE_CHAT_ANYWAY")
+            print("NVIDIA_MODEL_NOT_LISTED_IN_CATALOG_PROBE_CHAT_ANYWAY")
         else:
-            print("QUOTUM_MODEL_CATALOG_REACHABLE")
+            print("NVIDIA_MODEL_CATALOG_REACHABLE")
     except urllib.error.HTTPError as exc:
-        print("QUOTUM_CATALOG_HTTP",exc.code)
+        print("NVIDIA_CATALOG_HTTP",exc.code)
         return 1
     except (urllib.error.URLError,TimeoutError,OSError) as exc:
-        print("QUOTUM_CATALOG_TRANSPORT",type(exc).__name__)
+        print("NVIDIA_CATALOG_TRANSPORT",type(exc).__name__)
         return 1
     except (ValueError,TypeError,KeyError):
         # Providers may return a catalog envelope other than {"data":...}.
         # Model availability must be determined by the direct chat call.
-        print("QUOTUM_CATALOG_UNRECOGNIZED_CHECK_CHAT_DIRECTLY")
+        print("NVIDIA_CATALOG_UNRECOGNIZED_CHECK_CHAT_DIRECTLY")
     payload={"model":model,"messages":[{"role":"user",
         "content":"Return exactly this single word: OK"}],"max_tokens":16}
     req=urllib.request.Request(endpoint,data=json.dumps(payload).encode(),headers={
@@ -51,16 +51,16 @@ def probe():
         if len(body)>16384:raise ValueError("probe response oversized")
         result=json.loads(body)
         if not result.get("choices"):
-            print("QUOTUM_COMPLETION_EMPTY")
+            print("NVIDIA_COMPLETION_EMPTY")
             return 1
-        print("QUOTUM_CHAT_COMPLETION_REACHABLE")
+        print("NVIDIA_CHAT_COMPLETION_REACHABLE")
         return 0
     except urllib.error.HTTPError as exc:
-        print("QUOTUM_CHAT_HTTP",exc.code)
+        print("NVIDIA_CHAT_HTTP",exc.code)
     except (urllib.error.URLError,TimeoutError,OSError) as exc:
-        print("QUOTUM_CHAT_TRANSPORT",type(exc).__name__)
+        print("NVIDIA_CHAT_TRANSPORT",type(exc).__name__)
     except (ValueError,KeyError,TypeError):
-        print("QUOTUM_CHAT_INVALID_RESPONSE")
+        print("NVIDIA_CHAT_INVALID_RESPONSE")
     return 1
 
 if __name__=="__main__":

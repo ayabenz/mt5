@@ -82,7 +82,7 @@ def main():
     out=Path("agent-output")
     out.mkdir(exist_ok=True)
     health=out/"api-health.json"
-    key=os.environ.get("QUOTUM_API_KEY","")
+    key=os.environ.get("NVIDIA_API_KEY","")
     if not key:
         health.write_text(json.dumps(audit("unavailable","auth"),indent=2))
         print("AI endpoint unavailable: key not configured")
@@ -90,7 +90,9 @@ def main():
     evidence=current_evidence()
     try:
         records=json.loads((out/"journal-history.json").read_text())
-        pending=active_cooldown(records)
+        provider_records=[r for r in records
+            if (r.get("api_health") or {}).get("provider")=="nvidia"]
+        pending=active_cooldown(provider_records)
         if pending:
             health.write_text(json.dumps({"status":"cooldown_skipped","category":pending["category"],
                 "cooldown_until":pending["cooldown_until"],"attempts":0,
@@ -98,6 +100,7 @@ def main():
             print("AI circuit breaker open; deterministic training studies remain eligible")
             return 1
         raw, state=call_model(evidence,key,records)
+        state["provider"]="nvidia"
         health.write_text(json.dumps(state,indent=2))
         if raw is None:
             print("AI endpoint temporarily unavailable; fallback study permitted")

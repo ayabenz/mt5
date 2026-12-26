@@ -13,18 +13,18 @@ class ProviderTests(unittest.TestCase):
             with self.subTest(url=url),self.assertRaises(ValueError):
                 chat_endpoint(url)
     def test_model_from_repo_variable_only(self):
-        self.assertEqual(ai_model("quotum/gpt-4o-mini"),"quotum/gpt-4o-mini")
+        self.assertEqual(ai_model("nvidia/nemotron"),"nvidia/nemotron")
         for value in ("", "x\nAuthorization: Bearer leak", " "):
             with self.assertRaises(ValueError):ai_model(value)
     def test_env_secret_not_embedded_in_url(self):
-        url,model,key=settings({"QUOTUM_API_ENDPOINT":"https://example.org/v1",
-             "QUOTUM_API_MODEL":"quotum-model","QUOTUM_API_KEY":"private_key"})
+        url,model,key=settings({"NVIDIA_API_ENDPOINT":"https://example.org/v1",
+             "NVIDIA_API_MODEL":"nvidia-model","NVIDIA_API_KEY":"private_key"})
         self.assertNotIn(key,url)
-        self.assertEqual(model,"quotum-model")
+        self.assertEqual(model,"nvidia-model")
     def test_missing_config_fails_closed(self):
-        for key in ("QUOTUM_API_ENDPOINT","QUOTUM_API_MODEL","QUOTUM_API_KEY"):
-            env={"QUOTUM_API_ENDPOINT":"https://example.org/v1",
-                 "QUOTUM_API_MODEL":"model-1","QUOTUM_API_KEY":"secret"}
+        for key in ("NVIDIA_API_ENDPOINT","NVIDIA_API_MODEL","NVIDIA_API_KEY"):
+            env={"NVIDIA_API_ENDPOINT":"https://example.org/v1",
+                 "NVIDIA_API_MODEL":"model-1","NVIDIA_API_KEY":"secret"}
             env.pop(key)
             with self.subTest(key=key),self.assertRaises(ValueError):settings(env)
 
