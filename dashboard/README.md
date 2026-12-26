@@ -6,9 +6,9 @@
 
 **Sedang berjalan: propose — Install fixed research dependencies**
 
-- Run terakhir: [#51971853772](https://github.com/ayabenz/mt5/actions/runs/51971853772) — `in\_progress` / `belum selesai`.
-- Waktu mulai run: `2026-12-26T15:59:28Z` (UTC).
-- Generasi saat ini: **30**, progress **7 / 12**; selesai pada generasi sebelumnya: **348**.
+- Run terakhir: [#51972177053](https://github.com/ayabenz/mt5/actions/runs/51972177053) — `in\_progress` / `belum selesai`.
+- Waktu mulai run: `2026-12-26T16:01:59Z` (UTC).
+- Generasi saat ini: **30**, progress **8 / 12**; selesai pada generasi sebelumnya: **348**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
@@ -22,13 +22,14 @@
 | [5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_0571a8ef6fd793665584.json) | bounded\_fallback | channel\_breakout\_12 | 0.146 | -691.507 | 11.56% | 9 | DD stop |
 | [6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_1e0cda122670242d5da6.json) | bounded\_fallback | channel\_breakout\_6 | 0.150 | -669.788 | 11.20% | 9 | DD stop |
 | [7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_cf201109804ff859a429.json) | bounded\_fallback | trend\_impulse | 0.509 | -632.200 | 10.54% | 18 | DD stop |
+| [8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_4d6ea42a953b414d9e27.json) | bounded\_fallback | channel\_breakout\_6 | 0.000 | -649.070 | 10.82% | 7 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_cf201109804ff859a429.json) — `trend\_impulse`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_4d6ea42a953b414d9e27.json) — `channel\_breakout\_6`.
 
-- BUY RSI: **54–68**; SELL RSI: **32–46**.
-- Minimum body: **0.4**; relative volume: **1.0**; trend separation/ATR: **0.1**.
+- BUY RSI: **56–72**; SELL RSI: **28–44**.
+- Minimum body: **0.6**; relative volume: **1.2**; trend separation/ATR: **0.25**.
 - Asal proposal: `bounded\_fallback`.
 - Hipotesis: Reviewed bounded legacy fallback; not a proven profitable signal.
 
@@ -37,17 +38,17 @@ Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diu
 ## Failure diagnosis — bukti transaksi (training)
 
 - Observasi utama: `total\_drawdown\_halt`.
-- Realized average R: **-0.343**; transaksi: **18**.
-- Exit: stop **13**; take **5**.
-- Exit pada entry bar: **1**; gap stop: **0**.
-- Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered, entry\_minute\_exit\_microstructure\_sensitive.
-- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.498**, net **Rp-634.302**.
+- Realized average R: **-1.000**; transaksi: **7**.
+- Exit: stop **7**; take **0**.
+- Exit pada entry bar: **0**; gap stop: **0**.
+- Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered.
+- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.000**, net **Rp-648.240**.
 
 ### Full-period shadow diagnostics — NOT for EA promotion
 
 - Risk: **0.1%/transaksi** dengan lot pecahan sintetis; ambang DD dicatat, bukan penghenti trading.
-- Full-training trades: **582**; PF: **0.623**; average realized R: **-0.254**.
-- Observed max drawdown: **14.40%**; final open position: **False**.
+- Full-training trades: **477**; PF: **0.629**; average realized R: **-0.249**.
+- Observed max drawdown: **11.46%**; final open position: **False**.
 - Hasil shadow bukan estimasi eksekusi broker dan **tidak dipakai** untuk meloloskan kandidat ke validation.
 
 ## Performance — kualitas riset
@@ -81,7 +82,7 @@ Dashboard dihasilkan otomatis setelah run Strategy Lab selesai, dengan pemeriksa
 
 ## Riwayat seluruh generasi Strategy Lab
 
-**355 eksperimen terpublikasi, 30 generasi.**
+**356 eksperimen terpublikasi, 30 generasi.**
 
 Normal: risk 2%, daily DD 5%, total DD 10%. Shadow: risk sintetis 0.1%, tanpa penghentian DD; bukan eksekusi broker. n/a = tidak tercatat. Semua hasil training, bukan validasi independen. Ranking tidak meloloskan EA.
 
@@ -118,7 +119,7 @@ Normal: risk 2%, daily DD 5%, total DD 10%. Shadow: risk sintetis 0.1%, tanpa pe
 | 27 | 12/12 | 0.755 | [G27 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_027/experiment_19effeaf6e5cfdade263.json) | 0.711 | [G27 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_027/experiment_19effeaf6e5cfdade263.json) | 12 |
 | 28 | 12/12 | 1.276 | [G28 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_028/experiment_265aec0439b0dd2cd5d9.json) | 0.820 | [G28 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_028/experiment_265aec0439b0dd2cd5d9.json) | 12 |
 | 29 | 12/12 | 1.276 | [G29 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_029/experiment_48db47e43671a2d30057.json) | 0.820 | [G29 #1](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_029/experiment_48db47e43671a2d30057.json) | 12 |
-| 30 | 7/12 | 1.015 | [G30 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_e09e6339153dc6879be8.json) | 0.736 | [G30 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_e09e6339153dc6879be8.json) | 7 |
+| 30 | 8/12 | 1.015 | [G30 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_e09e6339153dc6879be8.json) | 0.736 | [G30 #3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_e09e6339153dc6879be8.json) | 8 |
 
 ### Top 10 PF normal (bukan bukti robustness)
 
@@ -152,7 +153,7 @@ Normal: risk 2%, daily DD 5%, total DD 10%. Shadow: risk sintetis 0.1%, tanpa pe
 
 ### Semua eksperimen (urut generasi dan nomor)
 
-#### Generasi 30 — 7/12
+#### Generasi 30 — 8/12
 
 | Eksperimen | Strategi / indikator | Origin | PF normal | PnL IDR | DD normal | Trades | Status | PF shadow | Trades shadow | DD shadow | PF stress | PF 2023 | PF 2024 | PF Jan-Apr 2025 |
 |---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
@@ -163,6 +164,7 @@ Normal: risk 2%, daily DD 5%, total DD 10%. Shadow: risk sintetis 0.1%, tanpa pe
 | [G30 #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_0571a8ef6fd793665584.json) | channel\_breakout\_12 | bounded\_fallback | 0.146 | -691.507 | 11.56% | 9 | DD stop | 0.606 | 692 | 17.11% | 0.161 | 0.146 | 0.788 | 0.138 |
 | [G30 #6](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_1e0cda122670242d5da6.json) | channel\_breakout\_6 | bounded\_fallback | 0.150 | -669.788 | 11.20% | 9 | DD stop | 0.657 | 970 | 19.87% | 0.145 | 0.150 | 0.394 | 0.139 |
 | [G30 #7](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_cf201109804ff859a429.json) | trend\_impulse | bounded\_fallback | 0.509 | -632.200 | 10.54% | 18 | DD stop | 0.623 | 582 | 14.40% | 0.498 | 0.509 | 0.746 | 0.307 |
+| [G30 #8](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_030/experiment_4d6ea42a953b414d9e27.json) | channel\_breakout\_6 | bounded\_fallback | 0.000 | -649.070 | 10.82% | 7 | DD stop | 0.629 | 477 | 11.46% | 0.000 | 0.000 | 0.602 | 0.000 |
 
 #### Generasi 29 — 12/12
 
