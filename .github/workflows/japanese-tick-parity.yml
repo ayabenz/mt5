@@ -1,0 +1,47 @@
+name: Japanese Renko tick parity training sample
+on:
+  push:
+    branches: [research/japanese-indicators]
+    paths:
+      - 'research/g11_6/japanese_tick_parity.py'
+      - '.github/workflows/japanese-tick-parity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: japanese-renko-tick-parity
+  cancel-in-progress: false
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Python dependencies
+        run: python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3'
+      - name: Obtain one 2024 training day of actual bid/ask ticks
+        run: |
+          set -euo pipefail
+          mkdir -p raw
+          npx --yes dukascopy-node@1.52.0 -i xauusd -from '2024-03-05' -to '2024-03-06' -t tick -f csv -v -dir raw -fn xauusd-ticks-2024-03-05 --cache --retries 4 --rate-limit-retries 6 --batch-size 5 --batch-pause 500 --request-interval 100
+          test -s raw/xauusd-ticks-2024-03-05.csv
+      - name: Audit actual tick versus M5-close Renko reversals
+        run: |
+          python research/g11_6/japanese_tick_parity.py --ticks raw/xauusd-ticks-2024-03-05.csv --brick 2.0 --output japanese-tick-output/parity.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: japanese-renko-tick-parity
+          path: japanese-tick-output/
+          if-no-files-found: warn
+      - name: Remove raw tick data
+        if: always()
+        run: rm -rf raw
