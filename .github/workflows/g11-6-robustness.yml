@@ -3,7 +3,9 @@ on:
   push:
     branches: [research/g11-6]
     paths:
-      - 'research/robustness/**'
+      - 'research/robustness/g11_robustness.py'
+      - 'research/robustness/robustness_score.py'
+      - 'research/robustness/test_g11_robustness.py'
       - '.github/workflows/g11-6-robustness.yml'
   workflow_dispatch:
 permissions:
