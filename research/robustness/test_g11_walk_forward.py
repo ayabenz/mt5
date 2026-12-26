@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 import pandas as pd
-from g11_walk_forward import select_candidate,evaluate,FOLDS,MIN_TRAIN_TRADES
+from g11_walk_forward import select_candidate,evaluate,FOLDS,MIN_TRAIN_TRADES,reject_reasons
 
 class WalkForwardTests(unittest.TestCase):
     def result(self,pf=1.5,trades=100,dd=.03,halt=False):
@@ -14,6 +14,15 @@ class WalkForwardTests(unittest.TestCase):
         self.assertIsNone(select_candidate({"a":self.result(trades=19)}))
         self.assertIsNone(select_candidate({"a":self.result(pf=.9)}))
         self.assertIsNone(select_candidate({"a":self.result(halt=True)}))
+    def test_rejection_audit_all_reasons(self):
+        r=self.result(pf=.8,trades=12,dd=.11,halt=True)
+        self.assertEqual(set(reject_reasons(r)),{
+            "insufficient_training_trades",
+            "profit_factor_not_above_one",
+            "drawdown_halt",
+            "drawdown_not_below_10pct"})
+        self.assertEqual(reject_reasons(self.result()),[])
+        self.assertIsNone(select_candidate({"x":r}))
     def test_select_without_future_data(self):
         rows={"a":self.result(pf=1.4,trades=80),"b":self.result(pf=1.6,trades=100)}
         self.assertEqual(select_candidate(rows),"b")
@@ -45,6 +54,8 @@ class WalkForwardTests(unittest.TestCase):
             self.assertTrue(is_shadow)
         self.assertFalse(report["independent_oos_evaluated"])
         self.assertFalse(report["strategy_approved"])
+        for fold in report["folds"]:
+            self.assertIn("insufficient_training_trades",fold["training_rejection_reasons"]["a"])
 
 if __name__=="__main__":
     unittest.main()
