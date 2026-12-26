@@ -6,9 +6,9 @@
 
 **Sedang berjalan: propose — Install fixed research dependencies**
 
-- Run terakhir: [#51897641482](https://github.com/ayabenz/mt5/actions/runs/51897641482) — `in\_progress` / `belum selesai`.
-- Waktu mulai run: `2026-12-26T04:36:36Z` (UTC).
-- Generasi saat ini: **12**, progress **4 / 12**; selesai pada generasi sebelumnya: **132**.
+- Run terakhir: [#51897995163](https://github.com/ayabenz/mt5/actions/runs/51897995163) — `in\_progress` / `belum selesai`.
+- Waktu mulai run: `2026-12-26T04:40:05Z` (UTC).
+- Generasi saat ini: **12**, progress **5 / 12**; selesai pada generasi sebelumnya: **132**.
 - Risk policy: **2%/transaksi · 5% daily DD · 10% total DD**.
 
 ## Done — yang sudah selesai
@@ -19,32 +19,33 @@
 | [2](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_9d961a48a759c9c1fac7.json) | bounded\_fallback | trend\_retest | 0.000 | -655.074 | 10.92% | 7 | DD stop |
 | [3](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_565ade00688118f0753d.json) | bounded\_fallback | channel\_breakout\_6 | 0.000 | -611.527 | 10.19% | 6 | DD stop |
 | [4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_23644f97375abadc2d12.json) | ai | expression\_v1 | 0.000 | -679.414 | 11.32% | 7 | DD stop |
+| [5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_4595434d9e9a283df1ed.json) | ai | expression\_v1 | 0.000 | -617.976 | 10.30% | 7 | DD stop |
 
 ## Strategy — strategi yang dipakai
 
-**Strategi terakhir yang dipublikasikan:** [eksperimen #4](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_23644f97375abadc2d12.json) — `expression\_v1`.
+**Strategi terakhir yang dipublikasikan:** [eksperimen #5](https://github.com/ayabenz/mt5/blob/ea-ci/research/strategy_campaigns/generation_012/experiment_4595434d9e9a283df1ed.json) — `expression\_v1`.
 
 - BUY RSI: **?–?**; SELL RSI: **?–?**.
 - Minimum body: **?**; relative volume: **?**; trend separation/ATR: **?**.
 - Asal proposal: `ai`.
-- Hipotesis: The confluence of a Donchian breakout on M5 with a volume surge and alignment of the fast EMA above the slow EMA on H1 reduces false breakouts and captures sustained momentum, thereby improving net expectancy..
+- Hipotesis: Combining a Donchian breakout with a volume surge and a fast EMA crossing a slower EMA on a higher timeframe filters false breakouts, widens the effective stop distance \(sl\_atr 1.5\) while keeping reward‑risk 2.5, which should raise average R and lower stop frequency, thereby improving net expectancy.
 
 Catatan: ini strategi **terakhir selesai**, bukan klaim strategi yang sedang diuji. Kandidat yang sedang berjalan dapat dilihat pada artifact `training-strategy-hypothesis` di run aktif.
 
 ## Failure diagnosis — bukti transaksi (training)
 
 - Observasi utama: `total\_drawdown\_halt`.
-- Realized average R: **-1.005**; transaksi: **7**.
+- Realized average R: **-1.000**; transaksi: **7**.
 - Exit: stop **7**; take **0**.
-- Exit pada entry bar: **0**; gap stop: **1**.
+- Exit pada entry bar: **0**; gap stop: **0**.
 - Hipotesis (bukan sebab kausal terbukti): insufficient\_trades\_for\_independent\_inference, stop\_exits\_exceed\_targets, max\_drawdown\_protection\_triggered.
-- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.000**, net **Rp-603.447**.
+- Cost stress (komisi USD 7/lot/sisi, slippage USD 0,10/oz): PF **0.000**, net **Rp-607.336**.
 
 ### Full-period shadow diagnostics — NOT for EA promotion
 
 - Risk: **0.1%/transaksi** dengan lot pecahan sintetis; ambang DD dicatat, bukan penghenti trading.
-- Full-training trades: **41**; PF: **0.489**; average realized R: **-0.424**.
-- Observed max drawdown: **1.83%**; final open position: **False**.
+- Full-training trades: **41**; PF: **0.484**; average realized R: **-0.427**.
+- Observed max drawdown: **1.86%**; final open position: **False**.
 - Hasil shadow bukan estimasi eksekusi broker dan **tidak dipakai** untuk meloloskan kandidat ke validation.
 
 ## Performance — kualitas riset
