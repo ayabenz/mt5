@@ -191,12 +191,15 @@ def _series(frame,spec,prior=None):
             lambda s:s.shift(1).rolling(period,min_periods=period).mean())
         return vol/avg.replace(0,np.nan)
     if kind=="atr":
-        def calc(g):
-            previous=g.bid_close.shift()
-            tr=pd.concat([g.bid_high-g.bid_low,
-                (g.bid_high-previous).abs(),(g.bid_low-previous).abs()],axis=1).max(axis=1)
-            return tr.ewm(alpha=1/period,adjust=False,min_periods=period).mean()
-        return frame.groupby("segment",group_keys=False).apply(calc,include_groups=False).reindex(frame.index)
+        # groupby.apply(Series) can become a 2-D frame when there is one
+        # segment. Use a fixed-length, index-aligned vector instead.
+        previous=frame.groupby("segment",sort=False).bid_close.shift(1)
+        tr=pd.concat([frame.bid_high-frame.bid_low,
+            (frame.bid_high-previous).abs(),(frame.bid_low-previous).abs()],
+            axis=1).max(axis=1)
+        return tr.groupby(frame["segment"],sort=False).transform(
+            lambda x:x.ewm(alpha=1/period,adjust=False,
+                            min_periods=period).mean())
     raise ValueError("Indicator kind unsupported")
 
 def compile_program(frame,candidate):
