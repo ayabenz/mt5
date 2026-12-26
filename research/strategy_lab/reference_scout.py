@@ -1,4 +1,4 @@
-"""Read-only public research reference inventory for the Quotum strategy architect.
+"""Read-only public research reference inventory for the NVIDIA strategy architect.
 
 Public descriptions are untrusted and never imported or executed. Stars and
 descriptions are discovery hints, NOT backtest evidence or profitability proof.
@@ -12,6 +12,10 @@ REFERENCES=(
  {"title":"MQL5 CopyBuffer indexing","url":"https://www.mql5.com/en/docs/series/copybuffer","type":"official_docs"},
  {"title":"TA-Lib library","url":"https://github.com/TA-Lib/ta-lib","type":"source_reference"},
  {"title":"pandas-ta indicator examples","url":"https://github.com/twopirllc/pandas-ta","type":"source_reference"},
+ {"title":"SMC FVG, liquidity and structure examples","url":"https://github.com/joshyattridge/smart-money-concepts","type":"unreviewed_idea_reference"},
+ {"title":"Alternative SMC vectorized examples","url":"https://github.com/Khaymat/pyvsmc","type":"unreviewed_idea_reference"},
+ {"title":"TA-Lib Python indicator definitions","url":"https://github.com/TA-Lib/ta-lib-python","type":"source_reference"},
+
 )
 def find_references():
     result=list(REFERENCES)
