@@ -126,6 +126,9 @@ def compact_diagnosis(diagnosis,trades):
         "entry_bar_exits":diagnosis.get("entry_bar_exit_count",0),
         "gap_stops":diagnosis.get("gap_stop_count",0),
         "risk_events":diagnosis.get("risk_events",{}),
+        "fixed_utc_sessions":diagnosis.get("by_fixed_utc_session",{}),
+        "descriptive_atr_terciles":diagnosis.get("by_descriptive_atr_tercile",{}),
+        "atr_terciles_not_for_selection":True,
         "rejected":diagnosis.get("rejected",{})}
 
 def compact_shadow(shadow):

@@ -24,6 +24,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(d["avg_r"],-0.4)
         self.assertNotIn("trade_ledger",d)
         self.assertIn("top_entry_hours",d)
+        self.assertTrue(d.get("atr_terciles_not_for_selection",False))
 
     def test_fallback_deprioritizes_failed_shadow_families(self):
         history=[]

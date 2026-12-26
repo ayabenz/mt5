@@ -20,6 +20,19 @@ class DiagnosisTests(unittest.TestCase):
         self.assertEqual(d["primary_observation"],"total_drawdown_halt")
         self.assertNotIn("trade_ledger",d)
         self.assertEqual(check_diagnosis({"diagnosis":d,"candidate_result":{"trades":3}}),d)
+    def test_session_and_atr_partitions_are_descriptive(self):
+        data={"trades":3,"trade_ledger":[
+            dict(trade(-100),entry_atr14=1.0,entry_hour_utc=2),
+            dict(trade(100,reason="take"),entry_atr14=2.0,entry_hour_utc=10),
+            dict(trade(-100),entry_atr14=3.0,entry_hour_utc=18)],
+            "risk_events":[]}
+        d=analyze(data)
+        self.assertTrue(d["atr_buckets_not_for_selection"])
+        self.assertEqual(d["by_fixed_utc_session"]["asia_00_07"]["trades"],1)
+        self.assertEqual(d["by_fixed_utc_session"]["europe_08_15"]["trades"],1)
+        self.assertEqual(d["by_fixed_utc_session"]["us_16_23"]["trades"],1)
+        self.assertEqual(sum(x["trades"] for x in d["by_descriptive_atr_tercile"].values()),3)
+
     def test_mismatched_ledger_fails(self):
         with self.assertRaises(ValueError):analyze({"trades":2,"trade_ledger":[trade(-100)]})
 if __name__=="__main__":
