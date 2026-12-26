@@ -110,7 +110,8 @@ def check(plan,report):
     category=plan.get("provider_category","legacy")
     if category not in ("success","rate_limit","network","server","quota",
         "auth","invalid_response","other","not_configured","not_attempted",
-        "existing_circuit_breaker","invalid_configuration","unknown","legacy"):
+        "existing_circuit_breaker","invalid_configuration","unknown","legacy",
+        "duplicate_or_forbidden"):
         raise ValueError("Unrecognized model failure category")
     provider=plan.get("provider_name","legacy")
     if provider not in ("nvidia","quotum","legacy"):
