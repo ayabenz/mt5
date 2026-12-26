@@ -7,9 +7,9 @@ import pandas as pd
 
 def load_ticks(path):
     raw=pd.read_csv(path)
-    if not {"timestamp","bid","ask"}.issubset(raw):
-        raise ValueError("Required timestamp,bid,ask columns absent")
-    ts=pd.to_datetime(raw.timestamp,utc=True)
+    if not {"timestamp","bidPrice","askPrice"}.issubset(raw):
+        raise ValueError("Required Dukascopy timestamp,bidPrice,askPrice columns absent")
+    ts=pd.to_datetime(raw.timestamp,utc=True,unit="ms")
     if ts.isna().any() or not ts.is_monotonic_increasing:
         raise ValueError("Unsorted or invalid tick chronology")
     if (raw.askPrice<raw.bidPrice).any() or (raw.bidPrice<=0).any():
