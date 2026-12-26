@@ -1,5 +1,5 @@
 import unittest
-from strategy_plan import DEFAULT,generate_options,fallback
+from strategy_plan import DEFAULT,generate_options,fallback,provider_daily_cooldown
 from strategy_lab import validate,candidate_id,MAX_EXPERIMENTS
 from strategy_publish import check
 from strategy_plan import compact_diagnosis
@@ -34,6 +34,17 @@ class PlannerTests(unittest.TestCase):
             "volatility_squeeze_breakout","liquidity_sweep_reversal",
             "trend_retest"),set(),family_memory)
         self.assertEqual(candidate["entry"],"trend_retest")
+
+    def test_rate_limit_budget_is_not_retried_in_every_run(self):
+        from datetime import datetime,timezone
+        now=datetime(2026,12,26,4,0,tzinfo=timezone.utc)
+        row={"provider_category":"rate_limit",
+             "proposed_at_utc":"2026-12-26T03:10:00+00:00"}
+        self.assertTrue(provider_daily_cooldown([row],now))
+        self.assertFalse(provider_daily_cooldown([row],
+            datetime(2026,12,27,4,0,tzinfo=timezone.utc)))
+        self.assertFalse(provider_daily_cooldown([row,{"provider_category":"success",
+            "proposed_at_utc":"2026-12-26T03:20:00+00:00"}],now))
 
     def test_publish_training_gate(self):
         c=validate({**DEFAULT,"entry":"trend_retest"})

@@ -107,7 +107,15 @@ def check(plan,report):
         raise ValueError("Experiment budget exceeded")
     if report["technical_only_no_historical_news"] is not True or report["no_mt5_tick_parity"] is not True:
         raise ValueError("Required research limitations missing")
-    return {"schema_version":1,"candidate":report["candidate"],
+    category=plan.get("provider_category","legacy")
+    if category not in ("success","rate_limit","network","server","quota",
+        "auth","invalid_response","other","not_configured","not_attempted",
+        "existing_circuit_breaker","invalid_configuration","unknown","legacy"):
+        raise ValueError("Unrecognized model failure category")
+    return {"schema_version":1,
+       "provider_category":category,
+       "proposed_at_utc":plan.get("proposed_at_utc"),
+       "candidate":report["candidate"],
        "candidate_id":report["candidate_id"],"hypothesis":plan["hypothesis"],
        "diagnostic_reason":plan.get("diagnostic_reason"),
        "replay_memory_source_run_id":plan.get("replay_memory_source_run_id"),
