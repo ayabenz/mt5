@@ -16,6 +16,17 @@ class NovelResearchTests(unittest.TestCase):
         p,_=select_research_fallback([],("expression_v1","trend_retest"),used)
         self.assertEqual(p["entry"],"trend_retest")
 
+    def test_all_reviewed_fallbacks_execute_on_causal_bars(self):
+        from open_strategy import compile_program
+        from test_signal_causality import synthetic
+        frame=synthetic().iloc[:7200]
+        for strategy in reviewed_programs():
+            with self.subTest(candidate=candidate_id(strategy)):
+                signals=compile_program(frame,strategy)
+                self.assertGreater(len(signals),100)
+                self.assertTrue(set(signals["signal"].unique()).issubset({-1,0,1}))
+                self.assertFalse(signals.index.has_duplicates)
+
     def test_frozen_grammar_is_respected(self):
         p,_=select_research_fallback([],("trend_retest",),set())
         self.assertEqual(p["entry"],"trend_retest")
