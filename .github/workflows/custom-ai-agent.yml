@@ -62,9 +62,9 @@ jobs:
         id: config
         env:
           AI_ENABLED: ${{ vars.AI_ENABLED }}
-          QUOTUM_API_KEY: ${{ secrets.QUOTUM_API_KEY }}
-          QUOTUM_API_ENDPOINT: ${{ vars.QUOTUM_API_ENDPOINT }}
-          QUOTUM_API_MODEL: ${{ vars.QUOTUM_API_MODEL }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          NVIDIA_API_ENDPOINT: ${{ vars.NVIDIA_API_ENDPOINT }}
+          NVIDIA_API_MODEL: ${{ vars.NVIDIA_API_MODEL }}
         run: python research/ai_agent/config_check.py
       - name: Read persistent execution journal
         id: memory
@@ -79,9 +79,9 @@ jobs:
         continue-on-error: true
         if: steps.config.outputs.ready == 'true' && steps.freshness.outputs.changed == 'true'
         env:
-          QUOTUM_API_KEY: ${{ secrets.QUOTUM_API_KEY }}
-          QUOTUM_API_ENDPOINT: ${{ vars.QUOTUM_API_ENDPOINT }}
-          QUOTUM_API_MODEL: ${{ vars.QUOTUM_API_MODEL }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          NVIDIA_API_ENDPOINT: ${{ vars.NVIDIA_API_ENDPOINT }}
+          NVIDIA_API_MODEL: ${{ vars.NVIDIA_API_MODEL }}
         run: python research/ai_agent/agent.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -207,9 +207,9 @@ jobs:
       - name: Create bounded proposal without applying code
         id: generate
         env:
-          QUOTUM_API_KEY: ${{ secrets.QUOTUM_API_KEY }}
-          QUOTUM_API_ENDPOINT: ${{ vars.QUOTUM_API_ENDPOINT }}
-          QUOTUM_API_MODEL: ${{ vars.QUOTUM_API_MODEL }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          NVIDIA_API_ENDPOINT: ${{ vars.NVIDIA_API_ENDPOINT }}
+          NVIDIA_API_MODEL: ${{ vars.NVIDIA_API_MODEL }}
         run: python research/ai_agent/patch_proposal.py
       - uses: actions/upload-artifact@v4
         with:
@@ -243,7 +243,7 @@ jobs:
       - name: Stage exact allowlisted diff, run unprivileged regression tests
         env:
           GH_TOKEN: ''
-          QUOTUM_API_KEY: ''
+          NVIDIA_API_KEY: ''
           RCLONE_CONFIG_B64: ''
         run: |
           set -euo pipefail
