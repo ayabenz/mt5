@@ -276,12 +276,24 @@ def read_history(fetch, cache=None):
     tree=fetch(ROOT+"/git/trees/"+BRANCH+"?recursive=1")
     if tree.get("truncated"):
         raise ValueError("Incomplete campaign tree")
-    pattern=re.compile(r"(?:research/strategy_experiments_risk2_dailydd5|research/strategy_campaigns/generation_([0-9]+))/experiment_([0-9a-f]{20})\.json")
     entries=[]
     for item in tree.get("tree",[]):
-        m=pattern.fullmatch(item.get("path",""))
-        if item.get("type")=="blob" and m:
-            entries.append((int(m.group(1) or 1),m.group(2),item["path"],item["sha"]))
+        path=item.get("path","")
+        parent,_,name=path.rpartition("/")
+        if item.get("type")!="blob" or not name.startswith("experiment_") or not name.endswith(".json"):
+            continue
+        identity=name[11:-5]
+        if len(identity)!=20 or any(c not in "0123456789abcdef" for c in identity):
+            continue
+        if parent==EXPERIMENT_DIR:
+            gen=1
+        elif parent.startswith("research/strategy_campaigns/generation_"):
+            suffix=parent.rsplit("_",1)[-1]
+            if not suffix.isdigit():continue
+            gen=int(suffix)
+        else:
+            continue
+        entries.append((gen,identity,path,item["sha"]))
     if not entries:
         raise ValueError("No published Strategy Lab reports")
     old={x.get("_path"):x for x in (cache or []) if isinstance(x,dict)}
@@ -309,6 +321,19 @@ def read_history(fetch, cache=None):
               "hypothesis","execution_cost_stress","low_risk_diagnostic",
               "independent_training_years","research_evaluation","baseline")
         out={k:d[k] for k in keys if k in d}
+        if isinstance(out.get("diagnosis"),dict):
+            keep=("primary_observation","realized_r","trade_count","exit_reasons",
+                  "entry_bar_exit_count","gap_stop_count","hypotheses_not_proven_causes")
+            out["diagnosis"]={k:out["diagnosis"][k] for k in keep if k in out["diagnosis"]}
+        if isinstance(out.get("low_risk_diagnostic"),dict):
+            shadow=out["low_risk_diagnostic"]
+            result=shadow.get("result") or {}
+            out["low_risk_diagnostic"]={"shadow_only":shadow.get("shadow_only"),
+                "result":{k:result[k] for k in ("profit_factor","trades",
+                 "max_equity_drawdown_estimate","net_closed_pnl_idr","open_position_at_end") if k in result},
+                "diagnosis":{"realized_r":(shadow.get("diagnosis") or {}).get("realized_r",{})}}
+        out.pop("research_evaluation",None)
+        out.pop("baseline",None)
         out.update({"generation":gen,"_path":path,"_blob_sha":sha})
         return out
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -399,7 +424,7 @@ def main():
     snap["history"]=history
     snap["total_experiments"]=len(history)
     (out/"README.md").write_text(doc,encoding="utf-8")
-    (out/"snapshot.json").write_text(json.dumps(snap,indent=2,sort_keys=True,allow_nan=False)+"\n")
+    (out/"snapshot.json").write_text(json.dumps(snap,separators=(",",":"),sort_keys=True,allow_nan=False)+"\n")
     print("DASHBOARD_GENERATED",snap["count"],"/",snap["budget"],"latest_run",snap["latest_run_id"])
 
 if __name__=="__main__":
