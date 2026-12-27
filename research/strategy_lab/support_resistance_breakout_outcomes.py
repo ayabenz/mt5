@@ -129,11 +129,11 @@ def summarize(rows):
             for horizon in HORIZONS:
                 valid=[r["observations"][origin].get(str(horizon))
                     for r in subset if origin in r["observations"] and
-                    r["observations"][origin][str(horizon)] is not None]
+                    r["observations"][origin].get(str(horizon)) is not None]
                 item={"eligible":len(valid),
                     "excluded_incomplete":sum(
                         origin in r["observations"] and
-                        r["observations"][origin][str(horizon)] is None for r in subset),
+                        r["observations"][origin].get(str(horizon)) is None for r in subset),
                     "mfe_atr_median":(float(np.median([o["mfe_atr"] for o in valid]))
                         if valid else None),
                     "mae_atr_median":(float(np.median([o["mae_atr"] for o in valid]))
