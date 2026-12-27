@@ -98,7 +98,8 @@ def summarize(events):
             "sell_retest_confirmed":sum(
                 e["retest_confirmed"] and e["side"]=="SELL_below_support" for e in items)
         }
-    return result
+    return {period:{key:int(value) for key,value in counters.items()}
+            for period,counters in result.items()}
 
 def main():
     files=[Path("input")/f"{year}.parquet" for year in (2023,2024,2025)]
