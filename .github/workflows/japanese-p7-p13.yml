@@ -74,7 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           python research/g11_6/p9_matched_costs.py --artifact-directory p0 --out output
-          python research/g11_6/p11_p13_readiness.py --focused p0/summary.json --robustness p5/report.json --tick output/parity.json --output output/promotion_gate.json
+          python -m research.g11_6.p11_p13_readiness --focused p0/summary.json --robustness p5/report.json --tick output/parity.json --output output/promotion_gate.json
           python - <<'PY'
           import json
           gate=json.load(open("output/promotion_gate.json"))
