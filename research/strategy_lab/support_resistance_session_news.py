@@ -169,7 +169,7 @@ def main():
         "symbol":"XAUUSD","training_only":True,
         "validation_evaluated":False,"holdout_evaluated":False,
         "no_profit_or_trading_simulation":True,
-        "news_dataset_verified":calendar is not None,
+        "news_dataset_supplied_with_declared_coverage":calendar is not None,\n        "calendar_provenance_independently_verified":False,
         "news_filter_fail_closed":True,
         "news_status_note":"unknown is NOT news-safe. No news dataset => zero news-cleared events.",
         "news_calendar":calendar,
