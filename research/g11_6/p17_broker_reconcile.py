@@ -52,6 +52,8 @@ def reconcile(probe,config=None):
             account_currency=="IDR" and broker_worst<=baseline["risk_budget_idr"]),
         "broker_spec_matches_model_assumptions":equivalent,
         "commission_measured":probe.get("commission_measured") is True,
+        "broker_margin_verified":probe.get("margin_calculation_verified") is True,
+        "broker_margin_error_codes":[probe.get("margin_buy_error_code"),probe.get("margin_sell_error_code")],
         "fresh_broker_quote_verified":probe.get("quote_reference_kind")=="fresh_demo_quote",
         "historical_broker_contract_parity_verified":False,
         "mql_event_and_fill_parity_verified":False,
