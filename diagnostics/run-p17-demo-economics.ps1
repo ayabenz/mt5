@@ -4,15 +4,15 @@ if(-not $env:MT5_HOME){throw 'MT5_HOME missing'}
 if($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)){
   throw 'Demo credentials unavailable'
 }
-$home=$env:MT5_HOME
-$editor=Join-Path $home 'metaeditor64.exe'
-$terminal=Join-Path $home 'terminal64.exe'
+$terminalHome=$env:MT5_HOME
+$editor=Join-Path $terminalHome 'metaeditor64.exe'
+$terminal=Join-Path $terminalHome 'terminal64.exe'
 $src=Join-Path $env:GITHUB_WORKSPACE 'diagnostics/P17_Demo_Broker_Economics.mq5'
-$dest=Join-Path $home 'MQL5/Scripts/P17_Demo_Broker_Economics.mq5'
+$dest=Join-Path $terminalHome 'MQL5/Scripts/P17_Demo_Broker_Economics.mq5'
 $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
 $compileLog=Join-Path $env:RUNNER_TEMP 'p17-demo-compile.log'
 $cfg=Join-Path $env:RUNNER_TEMP 'p17-demo-config.ini'
-$csv=Join-Path $home 'MQL5/Files/p17-demo-broker-economics.csv'
+$csv=Join-Path $terminalHome 'MQL5/Files/p17-demo-broker-economics.csv'
 $output=Join-Path $env:GITHUB_WORKSPACE 'output/p17-demo-broker-economics.json'
 $proc=$null
 New-Item -ItemType Directory -Force -Path (Split-Path $dest -Parent),(Split-Path $output -Parent) | Out-Null
