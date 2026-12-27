@@ -40,3 +40,12 @@ USD news remains unavailable; all Python tests require the explicit
   `max-parallel: 2`.
 * `.github/workflows/japanese-p15-p20.yml` — 12 regression tests, one-day
   tick pilot and protected validation gates.
+
+## Updated empirical findings (training-only)
+
+- 28/28 monthly tick manifest records checked from isolated Drive; **115,816,857** total source ticks, with daily counts reconciling to raw manifest totals.
+- Three UTC weekdays with no recorded quotes require market-calendar review: 2023-04-07, 2024-03-29, and 2025-04-18. This is not evidence of missing ticks during an open market until the session calendar is checked.
+- March 2024 replay at assumed starting equity IDR 6 million: 0 executable trades for all four strategies, predominantly minimum-lot rejections.
+- Assumed 0.01 lot Renko $4 stop plus $0.05 adverse exit slippage and commissions requires IDR 74,160 stop budget vs IDR 60,000 maximum at 1%. **Never increase lots or risk** to bypass rejection. Actual broker specs and OrderCalcProfit remain unverified.
+- `p15_continuous_renko.py` is a research-only state machine; `p15_continuous_month.py` verifies full source gzip against monthly SHA256 while processing one adjacent training shard into the next checkpoint. One segment at a time is not an independent OOS evaluation.
+- Data quality checks and intermediate risk/strategy tests do not imply profitability. Validation and holdout remain locked.
