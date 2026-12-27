@@ -2,7 +2,7 @@ name: Support resistance isolated training
 on:
   push:
     branches: [research/support-resistance]
-    paths: ['research/strategy_lab/support_resistance.py', '.github/workflows/support-resistance.yml']
+    paths: ['research/strategy_lab/support_resistance*.py', 'research/strategy_lab/test_support_resistance_v2.py', 'research/dukascopy/backtest_v3.py', '.github/workflows/support-resistance.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,8 +31,9 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq rclone
       - name: Simulator tests
         run: |
-          python -m compileall -q research/strategy_lab/support_resistance.py
+          python -m compileall -q research/strategy_lab/support_resistance.py research/strategy_lab/support_resistance_v2.py
           python -m unittest discover -s research/dukascopy -p 'test_backtest_v3.py' -v
+          python -m unittest discover -s research/strategy_lab -p 'test_support_resistance_v2.py' -v
       - name: Fetch ONLY 2023-Apr 2025 training market shards
         env:
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
@@ -61,11 +62,11 @@ jobs:
               assert hashlib.sha256(p.read_bytes()).hexdigest()==m["parquet_sha256"]
           print("TRAINING_SOURCE_VERIFIED")
           PY
-      - name: Backtest fixed SR variants
-        run: python research/strategy_lab/support_resistance.py
+      - name: Backtest original baseline and SR-05 through SR-13
+        run: python research/strategy_lab/support_resistance_v2.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: support-resistance-training
-          path: sr-report.json
+          name: support-resistance-sr06-sr13-training
+          path: sr-v2-report.json
           if-no-files-found: warn
