@@ -56,6 +56,8 @@ void Save(string n,double v){if(!tester) GlobalVariableSet(key+n,v);}
 double Load(string n,double fallback){if(!tester && GlobalVariableCheck(key+n)) return GlobalVariableGet(key+n); return fallback;}
 int DateId(datetime t){MqlDateTime d; TimeToStruct(t,d); return d.year*10000+d.mon*100+d.day;}
 int OnInit(){
+ // P13 fail-closed. Orders prohibited until independent tick and MT5 parity passes.
+ if(EnableOrders){Print("RESEARCH_LOCK: no trading until P13 parity certification");return INIT_PARAMETERS_INCORRECT;}
  if(_Symbol!="XAUUSD_HISTDATA" || RiskPercent<=0 || RiskPercent>1.0 || SL_ATR<=0 || RewardRisk<=0 || ATRPeriod<2 || RenkoBrickPrice<=0 || DailyDDPercent<=0 || DailyDDPercent>3.0 || MaxDDPercent<=0 || MaxDDPercent>10.0 || MaxDDPercent<DailyDDPercent || SessionStartHour<0 || SessionStartHour>23 || SessionEndHour<0 || SessionEndHour>23 || NewsBeforeMinutes<0 || NewsAfterMinutes<0 || MaxSpreadPrice<=0 || BE_R<0 || BE_OffsetPrice<0 || TrailStartR<0 || TrailDistanceR<=0 || EstimatedRoundTurnCommissionPerLot<0 || DeviationPoints<0) return INIT_PARAMETERS_INCORRECT;
  tester=(bool)MQLInfoInteger(MQL_TESTER);
  if(tester && UseNews && !AllowTesterWithoutNews){Print("Calendar unavailable in tester. Explicitly set AllowTesterWithoutNews=true for technical-only backtest.");return INIT_PARAMETERS_INCORRECT;}
@@ -124,20 +126,43 @@ int CloudTrend(ENUM_TIMEFRAMES tf){
  if(bars[1].close<bot && bars[1].close<bars[27].low && MidRange(bars,1,9)<MidRange(bars,1,26))return -1;
  return 0;
 }
-int RenkoSignal(MqlRates &bars[],int count){
- double anchor=bars[count-1].close;int trend=0,reversal=0;
- for(int i=count-2;i>=1;i--){
-  double delta=bars[i].close-anchor;
-  int dir=delta>=RenkoBrickPrice?1:(delta<=-RenkoBrickPrice?-1:0);
-  if(dir==0)continue;
-  int bricks=(int)MathFloor(MathAbs(delta)/RenkoBrickPrice);
-  bool turning=trend!=0 && dir!=trend;
-  if(turning && bricks<2)continue;
-  anchor+=dir*bricks*RenkoBrickPrice;
-  if(turning && i==1)reversal=dir;
-  trend=dir;
+// P7/P13: streaming two-brick reversal using actual sequential Bid ticks.
+// Events are observable only when the current tick arrives.
+double renkoAuditAnchor=0.0;
+int renkoAuditDirection=0;
+long renkoAuditLastMs=0;
+datetime renkoAuditActiveBar=0;
+int renkoAuditBarSignal=0;
+int renkoAuditClosedSignal=0;
+void ProcessRenkoTick(const MqlTick &q){
+ datetime bar=iTime(_Symbol,PERIOD_M5,0);
+ if(bar<=0)return;
+ if(bar!=renkoAuditActiveBar){
+  if(renkoAuditActiveBar!=0)renkoAuditClosedSignal=renkoAuditBarSignal;
+  renkoAuditBarSignal=0;
+  renkoAuditActiveBar=bar;
  }
- return reversal;
+ if(renkoAuditLastMs!=0 && q.time_msc<renkoAuditLastMs){
+  Print("JAPANESE_TICK_ORDER_ERROR");return;
+ }
+ if(renkoAuditLastMs!=0 && q.time_msc-renkoAuditLastMs>((long)72*60*60*1000)){
+  renkoAuditAnchor=0.0;renkoAuditDirection=0;
+ }
+ renkoAuditLastMs=q.time_msc;
+ if(renkoAuditAnchor==0.0){renkoAuditAnchor=q.bid;return;}
+ double delta=q.bid-renkoAuditAnchor;
+ int d=delta>=RenkoBrickPrice?1:(delta<=-RenkoBrickPrice?-1:0);
+ if(d==0)return;
+ int n=(int)MathFloor(MathAbs(delta)/RenkoBrickPrice+1.e-10);
+ bool turning=renkoAuditDirection!=0 && d!=renkoAuditDirection;
+ if(turning && n<2)return;
+ renkoAuditAnchor+=d*n*RenkoBrickPrice;
+ if(turning){
+  renkoAuditBarSignal=d;
+  if(tester)Print("JAPANESE_RENKO_TICK_EVENT;ms=",(long)q.time_msc,
+                  ";side=",d,";bricks=",n,";bid=",DoubleToString(q.bid,_Digits));
+ }
+ renkoAuditDirection=d;
 }
 int Signal(double &atr){
  if(!Read(a,1,atr)||atr<=0)return 0;
@@ -149,7 +174,7 @@ int Signal(double &atr){
   double t2=MidRange(bars,2,9),k2=MidRange(bars,2,26);
   if(t1>k1 && t2<=k2)dir=1;
   else if(t1<k1 && t2>=k2)dir=-1;
- }else if(JapaneseMode==RENKO_2_REVERSAL){dir=RenkoSignal(bars,300);}
+ }else if(JapaneseMode==RENKO_2_REVERSAL){dir=renkoAuditClosedSignal;}
  if(dir!=0 && JapaneseMode==TK_CROSS && CloudTrend(PERIOD_M5)!=dir)return 0;
  if(dir!=0 && UseMTFConfirmation &&
     (CloudTrend(PERIOD_M15)!=dir || CloudTrend(PERIOD_H1)!=dir))return 0;
@@ -158,6 +183,17 @@ int Signal(double &atr){
 void OnTick(){
  MqlTick q;
  if(!SymbolInfoTick(_Symbol,q)||q.bid<=0||q.ask<q.bid){CountDiag(D_INVALID_QUOTE);return;}
+ // Signal audit only: no PositionModify, PositionClose, Buy or Sell reachable.
+ if(!EnableOrders){
+  datetime closed=iTime(_Symbol,PERIOD_M5,1);
+  if(closed>0 && closed!=lastBar){
+   lastBar=closed;
+   double audit_atr=0.0;
+   int audit_signal=Signal(audit_atr);
+   if(tester)Print("JAPANESE_SIGNAL_ONLY;closed_m5=",TimeToString(closed,TIME_DATE|TIME_MINUTES),";side=",audit_signal,";atr=",DoubleToString(audit_atr,6),";mode=",(int)JapaneseMode);
+  }
+  return;
+ }
  CheckDD();Manage(q);
  datetime bar=iTime(_Symbol,PERIOD_M5,0);
  if(bar<=0||bar==lastBar)return;

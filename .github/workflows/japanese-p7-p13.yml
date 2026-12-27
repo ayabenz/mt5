@@ -1,0 +1,96 @@
+name: Japanese P7-P13 isolated risk and tick audit
+on:
+  push:
+    branches: [research/japanese-p7-p13]
+    paths:
+      - 'research/g11_6/p7_tick_engine.py'
+      - 'research/g11_6/p8_p10_risk_gate.py'
+      - 'research/g11_6/p9_matched_costs.py'
+      - 'research/g11_6/p11_p13_readiness.py'
+      - 'research/g11_6/test_p7_p13.py'
+      - '.github/workflows/japanese-p7-p13.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: japanese-p7-p13-validation
+  cancel-in-progress: true
+jobs:
+  tick-and-risk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3'
+      - name: Unit tests for causality, minimum lot and promotion gate
+        run: python -m unittest research.g11_6.test_p7_p13 -v
+      - name: Fetch 2024-03-05 bid/ask training ticks only
+        run: |
+          set -euo pipefail
+          mkdir -p raw
+          npx --yes dukascopy-node@1.52.0 -i xauusd -from '2024-03-05' -to '2024-03-06' -t tick -f csv -v -dir raw -fn xauusd-ticks-2024-03-05 --cache --retries 4 --rate-limit-retries 6 --batch-size 5 --batch-pause 500 --request-interval 100
+          test -s raw/xauusd-ticks-2024-03-05.csv
+      - name: Compare tick engine and M5 proxy with exact chronological evidence
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          python research/g11_6/japanese_tick_parity.py --ticks raw/xauusd-ticks-2024-03-05.csv --brick 2 --output output/parity.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from research.g11_6.japanese_tick_parity import load_ticks
+          from research.g11_6.p7_tick_engine import compare_event_sets,tick_events,first_m5_open_after_event
+          ticks=load_ticks(Path("raw/xauusd-ticks-2024-03-05.csv"))
+          result=compare_event_sets(ticks,2.)
+          assert result["exact_ordered_event_match"] is True, result
+          ev=tick_events(ticks,2.)
+          timing=[first_m5_open_after_event(e,ticks) for e in ev]
+          assert all(t is None or t["first_eligible_tick"]>t["signal_time"] for t in timing)
+          Path("output/tick_engine.json").write_text(json.dumps({
+            **result,"tick_count":len(ticks),"timed_events":sum(x is not None for x in timing),
+            "broker_execution_parity":False,"orders_sent":0,"sample_only":True},indent=2)+"\n")
+          print("P7_REFERENCE_TICK_PARITY_PASS",result)
+          PY
+      - name: Retrieve immutable P0/P5 training artefacts for audit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p p0 p5
+          gh run download 51965763116 -R "$GITHUB_REPOSITORY" -n japanese-focused-reports -D p0
+          gh run download 51966100185 -R "$GITHUB_REPOSITORY" -n japanese-robustness-reports -D p5
+          find p0 p5 -maxdepth 2 -type f | head -n 10
+      - name: Audit matched costs and fail-closed P11-P13 readiness
+        run: |
+          set -euo pipefail
+          python research/g11_6/p9_matched_costs.py --artifact-directory p0 --out output
+          python -m research.g11_6.p11_p13_readiness --focused p0/summary.json --robustness p5/report.json --tick output/parity.json --output output/promotion_gate.json
+          python - <<'PY'
+          import json
+          gate=json.load(open("output/promotion_gate.json"))
+          assert gate["strategy_approved"] is False
+          assert gate["orders_permitted"] is False
+          assert gate["four_fold_abstention"] is True
+          assert not any(v["approved"] for v in gate["candidate_checks"])
+          print("P11_P13_FAIL_CLOSED_GATE_VERIFIED")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: japanese-p7-p13-audit
+          path: output/
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Remove raw tick data
+        if: always()
+        run: rm -rf raw p0 p5
