@@ -4,6 +4,7 @@ Not a multi-year backtest: account/capital state is reset each month.
 Reports MUST NOT be aggregated as a continuous-equity walk-forward.
 """
 import argparse,gzip,hashlib,json,tempfile
+from dataclasses import replace
 from pathlib import Path
 from research.g11_6.p14_tick_archive import inspect_csv,validate_month
 from research.g11_6.japanese_tick_parity import load_ticks
