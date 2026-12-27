@@ -71,6 +71,9 @@ def main():
     print("P14_COVERAGE",result["verified_months"],"/",result["expected_months"],
           "ticks",result["total_ticks"],
           "weekday_review",sum(len(x["unquoted_weekdays"]) for x in result["suspect_unquoted_weekdays"]))
+    for suspect in result["suspect_unquoted_weekdays"]:
+        print("P14_WEEKDAY_CALENDAR_REVIEW",suspect["month"],
+              ",".join(suspect["unquoted_weekdays"]))
     if not result["complete_manifest_set"]:
         raise SystemExit("P14 fail closed: month manifest missing")
 if __name__=="__main__":main()
