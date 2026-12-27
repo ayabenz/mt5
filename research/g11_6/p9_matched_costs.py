@@ -10,7 +10,9 @@ import pandas as pd
 
 def load_ledger(path):
     if path.stat().st_size==0:
-        return pd.DataFrame(columns=["entry","exit","direction","lot","pnl_idr","reason"])
+        return pd.DataFrame({"entry":pd.Series(dtype=str),"exit":pd.Series(dtype=str),
+            "direction":pd.Series(dtype="int64"),"lot":pd.Series(dtype="float64"),
+            "pnl_idr":pd.Series(dtype="float64"),"reason":pd.Series(dtype=str)})
     d=pd.read_csv(path)
     required={"entry","exit","direction","lot","pnl_idr","reason"}
     if not required.issubset(d.columns):
