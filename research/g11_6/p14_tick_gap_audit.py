@@ -13,7 +13,15 @@ def analyze(path,manifest_path):
     manifest=json.loads(Path(manifest_path).read_text())
     month=manifest.get("month")
     validate_month(month)
+    with gzip.open(path,"rt",encoding="utf-8") as check:
+        header=[x.strip() for x in check.readline().strip().split(",")]
+    volume_present=all(x in header for x in ("bidVolume","askVolume"))
+    if ("bidVolume" in header)!=("askVolume" in header):
+        raise ValueError("partial volume schema; cannot trust volume analysis")
+    needed=["timestamp","bidPrice","askPrice"]
+    if volume_present:needed.extend(["bidVolume","askVolume"])
     first=None;last=None;previous=None;count=0
+    volume_rows=0
     large=[];active_gap_count=0;all_gap_count=0
     digest=hashlib.sha256()
     with gzip.open(path,"rb") as raw:
@@ -24,7 +32,11 @@ def analyze(path,manifest_path):
                 digest.update(b)
                 return b
         reader=HashingReader(raw)
-        for chunk in pd.read_csv(reader,chunksize=200000,usecols=["timestamp","bidPrice","askPrice"]):
+        for chunk in pd.read_csv(reader,chunksize=200000,usecols=needed):
+            if volume_present:
+                if chunk[["bidVolume","askVolume"]].isna().any().any() or (chunk[["bidVolume","askVolume"]]<0).any().any():
+                    raise ValueError("invalid or negative bid/ask tick volume")
+                volume_rows+=len(chunk)
             ts=pd.to_datetime(chunk.timestamp,unit="ms",utc=True,errors="raise")
             if ts.empty:continue
             if not ts.is_monotonic_increasing:
@@ -59,7 +71,10 @@ def analyze(path,manifest_path):
         raise ValueError("tick boundaries differ from manifest")
     top=sorted(large,key=lambda x:-x["gap_seconds"])[:30]
     return {"month":month,"training_only":True,"raw_sha256_verified":True,
-            "ticks":count,"total_gaps_over_60s":all_gap_count,
+            "ticks":count,"source_volume_columns_present":volume_present,
+            "nonnegative_volume_rows_verified":volume_rows,
+            "source_volume_units_broker_equivalence_unverified":True,
+            "total_gaps_over_60s":all_gap_count,
             "weekday_business_hour_gaps_over_60s":active_gap_count,
             "largest_30_suspect_gaps":top,
             "broker_calendar_verified":False,
@@ -77,5 +92,6 @@ def main():
     a.output.write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
     print("P14_GAP_AUDIT",result["month"],result["ticks"],
           "active_hour_gaps",result["weekday_business_hour_gaps_over_60s"],
-          "verified_raw_sha256",result["raw_sha256_verified"])
+          "verified_raw_sha256",result["raw_sha256_verified"],
+          "volume_columns_present",result["source_volume_columns_present"])
 if __name__=="__main__":main()
