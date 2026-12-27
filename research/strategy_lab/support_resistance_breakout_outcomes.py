@@ -15,7 +15,7 @@ import pandas as pd
 
 from support_resistance import build
 from support_resistance_breakout import START, END
-from support_resistance_breakout_count import count_events
+from support_resistance_breakout_count import count_events, json_numpy_scalar
 
 HORIZONS=(15,30,60,120)
 TARGETS=(0.5,1.0,1.5,2.0)
@@ -190,7 +190,7 @@ def main():
         "source_hashes":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
         "summary":summarize(rows),"events":rows}
     path=Path("breakout-outcome-report.json")
-    path.write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
+    path.write_text(json.dumps(report,indent=2,allow_nan=False,default=json_numpy_scalar)+"\n")
     for group in ("all","retest","momentum","2023","2024","2025-JanApr"):
         print("BREAKOUT_OUTCOME",group,json.dumps(report["summary"][group]),flush=True)
     print("BREAKOUT_OUTCOME_COMPLETE",len(rows),flush=True)
