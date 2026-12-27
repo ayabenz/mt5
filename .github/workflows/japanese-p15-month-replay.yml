@@ -9,7 +9,10 @@ on:
         default: '2024-03'
   push:
     branches: [research/japanese-p14-p20]
-    paths: ['.github/workflows/japanese-p15-month-replay.yml']
+    paths:
+      - '.github/workflows/japanese-p15-month-replay.yml'
+      - 'research/g11_6/p15_month_replay.py'
+      - 'research/g11_6/p14_tick_gap_audit.py'
 permissions:
   contents: read
 concurrency:
