@@ -32,6 +32,6 @@ class BrokerTests(unittest.TestCase):
     def test_real_orders_and_bad_input_refused(self):
         data=fake();data["orders_sent"]=1
         with self.assertRaises(ValueError):reconcile(data)
-        data=fake();data["volume_and_risk"]["loss_buy_minlot"]=-1
+        data=fake();data["loss_per_minlot_verified"]=True;data["volume_and_risk"]["loss_buy_minlot"]=-1
         with self.assertRaises(ValueError):reconcile(data)
 if __name__=="__main__":unittest.main()
