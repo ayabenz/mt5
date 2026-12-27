@@ -232,9 +232,11 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
         entry=(bar.ask_open if direction==1 else bar.bid_open)+direction*slippage
         atr=float(row["atr14"])
         dist=sl_atr*atr
-        target=rr*dist
         if "sr_sl_price" in row.index and pd.notna(row["sr_sl_price"]):
             dist=(entry-float(row["sr_sl_price"]))*direction
+        # TP must be priced relative to the FINAL stop distance, not
+        # the preliminary 1.5*ATR stop replaced by zone boundaries.
+        target=rr*dist
         if "sr_tp_price" in row.index and pd.notna(row["sr_tp_price"]):
             target=(float(row["sr_tp_price"])-entry)*direction
         # Fail closed for malformed S/R exits and implausible reward distances.
