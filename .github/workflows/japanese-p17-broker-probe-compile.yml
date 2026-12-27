@@ -25,7 +25,7 @@ jobs:
           key: mt5-win-hosted-2026-v1
       - name: Install or reuse signed MetaEditor
         shell: pwsh
-        run: ./scripts/setup-mt5.ps1
+        run: ./scripts/setup-hfm-terminal.ps1
       - name: Fail closed on order operations and compile actual mq5
         shell: pwsh
         run: |
