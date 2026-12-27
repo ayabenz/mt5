@@ -1,73 +1,84 @@
 #property strict
 #property script_show_inputs
-// P17 read-only HFM DEMO economics probe. No orders and no account identifiers.
-// Model historical pricing/commissions separately; these are current demo symbol specs.
+// P17: read-only HFM demo symbol economics. NO orders, NO account balance disclosure.
+// Market is closed on weekends: a synthetic reference is allowed for
+// OrderCalcProfit slope diagnostics but NEVER treated as a live broker quote.
 string kSymbol="XAUUSD";
+void Status(const string label)
+{
+ int h=FileOpen("p17-demo-status.txt",FILE_WRITE|FILE_TXT|FILE_ANSI);
+ if(h!=INVALID_HANDLE){FileWriteString(h,label);FileClose(h);}
+ Print(label);
+}
 void OnStart()
 {
  string server=AccountInfoString(ACCOUNT_SERVER);
  if(StringFind(server,"Demo")<0 && StringFind(server,"demo")<0)
- {
-   Print("P17_REFUSED_NON_DEMO_ACCOUNT");TerminalClose(0);return;
- }
+ {Status("P17_REFUSED_NON_DEMO_ACCOUNT");TerminalClose(0);return;}
+ Status("P17_START");
  int f=FileOpen("p17-demo-broker-economics.csv",FILE_WRITE|FILE_CSV|FILE_ANSI,',');
  if(f==INVALID_HANDLE)
- { Print("P17_BROKER_PROBE_CSV_ERROR=",GetLastError());TerminalClose(0);return; }
- FileWrite(f,"symbol","account_currency","minlot","vol_step","vol_max","tick_size",
-   "tick_value_loss","contract_oz","profit_ccy","margin_ccy",
-   "bid","ask","spread","stop_level_points","stop_price_distance",
-   "loss_buy_minlot","loss_sell_minlot","margin_buy_minlot","margin_sell_minlot",
-   "equity","free_margin","risk_budget_1pct","required_equity_buy_1pct",
-   "required_equity_sell_1pct","minlot_risk_eligible_without_commission",
-   "orders_sent");
+ {Status("P17_BROKER_PROBE_CSV_ERROR");TerminalClose(0);return;}
+ FileWrite(f,"symbol","account_currency","minlot","vol_step","vol_max",
+   "tick_size","tick_value_loss","contract_oz","profit_ccy","margin_ccy",
+   "bid","ask","spread","quote_reference_kind","stop_level_points",
+   "stop_price_distance","loss_buy_minlot","loss_sell_minlot",
+   "margin_buy_minlot","margin_sell_minlot",
+   "required_equity_buy_1pct","required_equity_sell_1pct","orders_sent");
  if(!SymbolSelect(kSymbol,true))
- {FileClose(f);Print("P17_BROKER_SYMBOL_SELECT_ERROR");TerminalClose(0);return;}
- MqlTick q;ZeroMemory(q);
- if(!SymbolInfoTick(kSymbol,q) || q.bid<=0 || q.ask<q.bid)
- {FileClose(f);Print("P17_BROKER_MISSING_QUOTE");TerminalClose(0);return;}
+ {FileClose(f);Status("P17_BROKER_SYMBOL_SELECT_ERROR");TerminalClose(0);return;}
+ MqlTick quote;ZeroMemory(quote);
+ bool observed=SymbolInfoTick(kSymbol,quote) && quote.bid>0 && quote.ask>=quote.bid;
+ bool fresh=observed && quote.time>0 && TimeCurrent()-quote.time<600;
+ // Fixed diagnostic reference for weekends / stale or absent market quotes.
+ // It is NOT an executable weekend price or measured spread.
+ double bid=fresh?quote.bid:2000.0;
+ double ask=fresh?quote.ask:2000.30;
+ string quoteKind=fresh?"fresh_demo_quote":"synthetic_weekend_reference";
  double minlot=SymbolInfoDouble(kSymbol,SYMBOL_VOLUME_MIN);
  double step=SymbolInfoDouble(kSymbol,SYMBOL_VOLUME_STEP);
  double maxlot=SymbolInfoDouble(kSymbol,SYMBOL_VOLUME_MAX);
  double ticksize=SymbolInfoDouble(kSymbol,SYMBOL_TRADE_TICK_SIZE);
  double tickvalue=SymbolInfoDouble(kSymbol,SYMBOL_TRADE_TICK_VALUE_LOSS);
  double contract=SymbolInfoDouble(kSymbol,SYMBOL_TRADE_CONTRACT_SIZE);
- double equity=AccountInfoDouble(ACCOUNT_EQUITY);
- double free=AccountInfoDouble(ACCOUNT_MARGIN_FREE);
  int stops=(int)SymbolInfoInteger(kSymbol,SYMBOL_TRADE_STOPS_LEVEL);
- if(minlot<=0 || step<=0 || maxlot<minlot || ticksize<=0 || contract<=0 || equity<=0)
- {FileClose(f);Print("P17_BROKER_INVALID_VOLUME_OR_EQUITY");TerminalClose(0);return;}
- // Frozen Python hypothesis: $4.00 SL plus $0.05 adverse exit slippage.
- // The additional $0.05 is included in the stop endpoint for conservatism.
- double stop=4.05;
+ if(minlot<=0 || step<=0 || maxlot<minlot || ticksize<=0 || contract<=0)
+ {FileClose(f);Status("P17_BROKER_INVALID_VOLUME_SPEC");TerminalClose(0);return;}
+ double stop=4.05; // fixed $4 stop + adverse $0.05 exit slippage
  double lossBuy=0.0,lossSell=0.0,marginBuy=0.0,marginSell=0.0;
- bool ok=
-   OrderCalcProfit(ORDER_TYPE_BUY,kSymbol,minlot,q.ask,q.ask-stop,lossBuy) &&
-   OrderCalcProfit(ORDER_TYPE_SELL,kSymbol,minlot,q.bid,q.bid+stop,lossSell) &&
-   OrderCalcMargin(ORDER_TYPE_BUY,kSymbol,minlot,q.ask,marginBuy) &&
-   OrderCalcMargin(ORDER_TYPE_SELL,kSymbol,minlot,q.bid,marginSell);
- if(!ok || lossBuy>=0 || lossSell>=0 || marginBuy<0 || marginSell<0)
- {FileClose(f);Print("P17_ORDER_CALC_PROFIT_MARGIN_FAILED=",GetLastError());TerminalClose(0);return;}
- double risk=equity*.01;
- double buyReq=(-lossBuy)/.01;
- double sellReq=(-lossSell)/.01;
- // Commission and spread changes can only raise actual execution costs.
- // Thus this is a NECESSARY, not sufficient, eligibility check.
- bool eligible=((-lossBuy)<=risk && (-lossSell)<=risk &&
-               marginBuy<=free && marginSell<=free);
+ ResetLastError();
+ bool b=OrderCalcProfit(ORDER_TYPE_BUY,kSymbol,minlot,ask,ask-stop,lossBuy);
+ int bErr=GetLastError();
+ ResetLastError();
+ bool s=OrderCalcProfit(ORDER_TYPE_SELL,kSymbol,minlot,bid,bid+stop,lossSell);
+ int sErr=GetLastError();
+ ResetLastError();
+ bool m1=OrderCalcMargin(ORDER_TYPE_BUY,kSymbol,minlot,ask,marginBuy);
+ int m1Err=GetLastError();
+ ResetLastError();
+ bool m2=OrderCalcMargin(ORDER_TYPE_SELL,kSymbol,minlot,bid,marginSell);
+ int m2Err=GetLastError();
+ if(!b||!s||!m1||!m2||lossBuy>=0||lossSell>=0||marginBuy<0||marginSell<0)
+ {
+   FileClose(f);
+   Status(StringFormat("P17_ORDER_CALC_UNAVAILABLE;buy=%d;buyerr=%d;sell=%d;sellerr=%d;marginbuy=%d;merr=%d;marginsell=%d;merr2=%d",
+    (int)b,bErr,(int)s,sErr,(int)m1,m1Err,(int)m2,m2Err));
+   TerminalClose(0);return;
+ }
+ double buyReq=(-lossBuy)/0.01;
+ double sellReq=(-lossSell)/0.01;
  FileWrite(f,kSymbol,AccountInfoString(ACCOUNT_CURRENCY),
   DoubleToString(minlot,8),DoubleToString(step,8),DoubleToString(maxlot,8),
   DoubleToString(ticksize,8),DoubleToString(tickvalue,8),
   DoubleToString(contract,5),SymbolInfoString(kSymbol,SYMBOL_CURRENCY_PROFIT),
   SymbolInfoString(kSymbol,SYMBOL_CURRENCY_MARGIN),
-  DoubleToString(q.bid,5),DoubleToString(q.ask,5),
-  DoubleToString(q.ask-q.bid,5),stops,DoubleToString(stop,5),
-  DoubleToString(-lossBuy,2),DoubleToString(-lossSell,2),
+  DoubleToString(bid,5),DoubleToString(ask,5),DoubleToString(ask-bid,5),quoteKind,
+  stops,DoubleToString(stop,5),DoubleToString(-lossBuy,2),DoubleToString(-lossSell,2),
   DoubleToString(marginBuy,2),DoubleToString(marginSell,2),
-  DoubleToString(equity,2),DoubleToString(free,2),
-  DoubleToString(risk,2),DoubleToString(buyReq,2),
-  DoubleToString(sellReq,2),(int)eligible,0);
+  DoubleToString(buyReq,2),DoubleToString(sellReq,2),0);
  FileFlush(f);FileClose(f);
- PrintFormat("P17_BROKER_READONLY_DONE;minlot=%.4f;contract_oz=%.2f;buy_loss=%.2f;sell_loss=%.2f;risk_budget=%.2f;eligible_ignoring_commission=%d;orders_sent=0",
-  minlot,contract,-lossBuy,-lossSell,risk,(int)eligible);
+ Status("P17_BROKER_READONLY_SUCCESS");
+ PrintFormat("P17_DEMO_BROKER_OBSERVED;reference=%s;minlot=%.4f;contract=%.2f;buy_loss=%.2f;sell_loss=%.2f;orders_sent=0",
+   quoteKind,minlot,contract,-lossBuy,-lossSell);
  TerminalClose(0);
 }
