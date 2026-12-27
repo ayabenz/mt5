@@ -107,6 +107,38 @@ class StrategiesTests(unittest.TestCase):
             short=signals_by_strategy(t.iloc[:20],kind,1.)
             self.assertEqual(short,[x for x in all_events if pd.Timestamp(x["timestamp"])<=t.index[20]])
 
+class ContinuousMonthTests(unittest.TestCase):
+    def test_resumed_account_matches_uninterrupted_ticks(self):
+        from dataclasses import replace
+        config=replace(ExecutionConfig(technical_only_no_news=True),
+            starting_equity=10_000_000.,brick_price=1.,
+            session_start_utc=0,session_end_utc=24)
+        sample_ticks=sample()
+        records=[(int(ts.value//1_000_000),float(bid),float(ask))
+                 for ts,bid,ask in sample_ticks.itertuples(index=True,name=None)]
+        one=ContinuousRenko(config)
+        for item in records:one.tick(*item)
+        split=ContinuousRenko(config)
+        for item in records[:16]:split.tick(*item)
+        checkpoint=split.snapshot(["2024-03"],["a"*64])
+        resumed=ContinuousRenko.resume(config,checkpoint)
+        for item in records[16:]:resumed.tick(*item)
+        self.assertEqual(one.state,resumed.state)
+        self.assertGreater(one.state["signals"],0)
+        self.assertFalse(one.snapshot(["2024-03"],["a"*64])["approved"])
+    def test_checkpoint_refuses_validation_or_duplicated_month(self):
+        config=ExecutionConfig(technical_only_no_news=True)
+        engine=ContinuousRenko(config)
+        for months in (["2025-05"],["2026-02"],["2024-03","2024-03"]):
+            with self.assertRaises(ValueError):
+                engine.snapshot(months,["a"*64]*len(months))
+    def test_checkpoint_rejects_changed_broker_assumptions(self):
+        from dataclasses import replace
+        config=ExecutionConfig(technical_only_no_news=True)
+        checkpoint=ContinuousRenko(config).snapshot(["2024-03"],["a"*64])
+        with self.assertRaises(ValueError):
+            ContinuousRenko.resume(replace(config,contract_oz=50.),checkpoint)
+
 class GateTests(unittest.TestCase):
     def test_28_months_training_only(self):
         self.assertEqual(len(MONTHS),28)
