@@ -24,7 +24,8 @@ void OnStart()
    "bid","ask","spread","quote_reference_kind","stop_level_points",
    "stop_price_distance","loss_buy_minlot","loss_sell_minlot",
    "margin_buy_minlot","margin_sell_minlot",
-   "required_equity_buy_1pct","required_equity_sell_1pct","orders_sent");
+   "required_equity_buy_1pct","required_equity_sell_1pct",
+   "margin_buy_calc_ok","margin_sell_calc_ok","margin_buy_error","margin_sell_error","orders_sent");
  if(!SymbolSelect(kSymbol,true))
  {FileClose(f);Status("P17_BROKER_SYMBOL_SELECT_ERROR");TerminalClose(0);return;}
  MqlTick quote;ZeroMemory(quote);
@@ -58,7 +59,7 @@ void OnStart()
  ResetLastError();
  bool m2=OrderCalcMargin(ORDER_TYPE_SELL,kSymbol,minlot,bid,marginSell);
  int m2Err=GetLastError();
- if(!b||!s||!m1||!m2||lossBuy>=0||lossSell>=0||marginBuy<0||marginSell<0)
+ if(!b||!s||lossBuy>=0||lossSell>=0)
  {
    FileClose(f);
    Status(StringFormat("P17_ORDER_CALC_UNAVAILABLE;buy=%d;buyerr=%d;sell=%d;sellerr=%d;marginbuy=%d;merr=%d;marginsell=%d;merr2=%d",
@@ -75,9 +76,12 @@ void OnStart()
   DoubleToString(bid,5),DoubleToString(ask,5),DoubleToString(ask-bid,5),quoteKind,
   stops,DoubleToString(stop,5),DoubleToString(-lossBuy,2),DoubleToString(-lossSell,2),
   DoubleToString(marginBuy,2),DoubleToString(marginSell,2),
-  DoubleToString(buyReq,2),DoubleToString(sellReq,2),0);
+  DoubleToString(buyReq,2),DoubleToString(sellReq,2),
+  (int)m1,(int)m2,m1Err,m2Err,0);
  FileFlush(f);FileClose(f);
- Status("P17_BROKER_READONLY_SUCCESS");
+ if(!m1 || !m2)
+    Status(StringFormat("P17_MARGIN_NOT_VERIFIED;buy_error=%d;sell_error=%d",m1Err,m2Err));
+ else Status("P17_BROKER_READONLY_SUCCESS");
  PrintFormat("P17_DEMO_BROKER_OBSERVED;reference=%s;minlot=%.4f;contract=%.2f;buy_loss=%.2f;sell_loss=%.2f;orders_sent=0",
    quoteKind,minlot,contract,-lossBuy,-lossSell);
  TerminalClose(0);
