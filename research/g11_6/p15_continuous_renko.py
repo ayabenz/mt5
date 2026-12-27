@@ -12,6 +12,7 @@ from hashlib import sha256
 import json,math
 from pathlib import Path
 from research.g11_6.p15_p16_tick_backtest import ExecutionConfig
+from research.g11_6.p14_tick_archive import validate_month
 from research.g11_6.p8_p10_risk_gate import BrokerLotSpec,volume_from_risk
 
 def config_digest(config):
