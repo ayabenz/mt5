@@ -28,12 +28,15 @@ def reconcile(probe,config=None):
         if type(raw) not in (int,float) or not math.isfinite(raw):
             raise ValueError("invalid broker field "+key)
         vals[key]=float(raw)
-    if any(vals[k]<=0 for k in ("minlot","vol_step","vol_max","tick_size","contract_oz",
-        "loss_buy_minlot","loss_sell_minlot")):
-        raise ValueError("nonpositive broker specs or losses")
+    if any(vals[k]<=0 for k in ("minlot","vol_step","vol_max","tick_size","contract_oz")):
+        raise ValueError("nonpositive broker symbol specification")
+    valid_profit=(probe.get("loss_per_minlot_verified") is True and
+                  vals["loss_buy_minlot"]>0 and vals["loss_sell_minlot"]>0)
+    if probe.get("loss_per_minlot_verified") is True and not valid_profit:
+        raise ValueError("broker probe claimed positive losses but provided invalid evidence")
     baseline=budget_diagnostic(config)
     account_currency=probe.get("account_currency")
-    broker_worst=max(vals["loss_buy_minlot"],vals["loss_sell_minlot"])
+    broker_worst=max(vals["loss_buy_minlot"],vals["loss_sell_minlot"]) if valid_profit else None
     equivalent=(account_currency=="IDR" and
         math.isclose(vals["minlot"],config.volume_min,abs_tol=1e-8) and
         math.isclose(vals["vol_step"],config.volume_step,abs_tol=1e-8) and
@@ -49,7 +52,8 @@ def reconcile(probe,config=None):
         "python_estimated_minlot_loss_idr":baseline["minimum_lot_loss_idr"],
         "broker_ordercalcprofit_worst_minlot_loss_account_currency":broker_worst,
         "broker_ordercalcprofit_necessary_budget_test":(
-            account_currency=="IDR" and broker_worst<=baseline["risk_budget_idr"]),
+            valid_profit and account_currency=="IDR" and broker_worst<=baseline["risk_budget_idr"]),
+        "profit_loss_verified":valid_profit,
         "broker_spec_matches_model_assumptions":equivalent,
         "commission_measured":probe.get("commission_measured") is True,
         "broker_margin_verified":probe.get("margin_calculation_verified") is True,
