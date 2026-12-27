@@ -133,6 +133,9 @@ class ContinuousRenko:
                 s["pending"]={"time_ms":ms,"side":direction}
 
     def snapshot(self,months,sha256s):
+        if len(months)!=len(sha256s) or months!=sorted(set(months)):
+            raise ValueError("duplicate or out-of-order month checkpoint")
+        for month in months:validate_month(month)
         return {"schema":1,"config_sha256":self.digest,
             "months":months,"monthly_raw_sha256":sha256s,
             "state":self.state,
@@ -150,4 +153,8 @@ class ContinuousRenko:
             raise ValueError("ineligible checkpoint")
         if not isinstance(snapshot.get("months"),list) or len(snapshot.get("months"))!=len(snapshot.get("monthly_raw_sha256",[])):
             raise ValueError("checkpoint chain metadata inconsistent")
+        months=snapshot["months"]
+        if months!=sorted(set(months)):
+            raise ValueError("out-of-order checkpoint month chain")
+        for month in months:validate_month(month)
         return cls(config,snapshot["state"])
