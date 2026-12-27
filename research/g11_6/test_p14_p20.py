@@ -9,6 +9,7 @@ from research.g11_6.p17_mql_parity import compare as parity_compare
 from research.g11_6.p18_japanese_signals import closed_m5,signals_by_strategy,FROZEN_STRATEGIES
 from research.g11_6.p19_p20_validation import MONTHS,training_coverage,fold_boundaries,frozen_candidate,validate_requested_period
 from research.g11_6.p16_minlot_diagnostic import budget_diagnostic
+from research.g11_6.p15_continuous_renko import ContinuousRenko
 from research.g11_6.p14_coverage_audit import audit as audit_manifests
 
 def sample():
