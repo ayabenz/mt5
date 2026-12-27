@@ -54,6 +54,12 @@ def promotion_gate(primary, *, tick_parity, mql_parity,
         blockers.append("diagnostic_or_missing_mode")
     if primary.get("drawdown_limits_enforced") is not True:
         blockers.append("risk_limits_not_enforced")
+    # Simulator V3 uses daily_5pct, whereas project policy is max 3pct.
+    # Requiring explicit evidence avoids accidentally promoting a 5pct backtest.
+    if primary.get("daily_drawdown_limit_pct") != 3.0:
+        blockers.append("daily_3pct_unverified")
+    if type(primary.get("risk_per_trade_pct")) not in (int,float) or not 0 < primary["risk_per_trade_pct"] <= 1.0:
+        blockers.append("per_trade_1pct_unverified")
     pf=primary.get("profit_factor")
     if type(pf) not in (int,float) or not math.isfinite(pf) or pf<1.5:
         blockers.append("profit_factor_below_1_5")
