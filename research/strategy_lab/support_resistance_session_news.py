@@ -92,7 +92,7 @@ def news_status(instant, calendar):
     # Coverage of the *entire* blocked window must be complete.
     pre=pd.Timedelta(minutes=PRE_MINUTES)
     post=pd.Timedelta(minutes=POST_MINUTES)
-    if t-pre<calendar["start"] or t+post>=calendar["end"]:
+    if t-post<calendar["start"] or t+pre>=calendar["end"]:
         return "unknown"
     return "blocked" if any(
         event-pre<=t<=event+post for event in calendar["events"]) else "clear"
@@ -171,6 +171,7 @@ def main():
         "no_profit_or_trading_simulation":True,
         "news_dataset_supplied_with_declared_coverage":calendar is not None,
         "calendar_provenance_independently_verified":False,
+        "calendar_coverage_definition":"successful monthly upstream responses with strict schema validation; not independent provider completeness proof",
         "news_filter_fail_closed":True,
         "news_status_note":"unknown is NOT news-safe. No news dataset => zero news-cleared events.",
         "news_calendar":calendar,
