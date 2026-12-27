@@ -1,0 +1,113 @@
+name: S/R historical USD news calendar and sessions
+on:
+  push:
+    branches: [research/support-resistance]
+    paths: ['research/strategy_lab/import_tradingview_calendar.py', 'research/strategy_lab/test_import_tradingview_calendar.py', '.github/workflows/support-resistance-historical-news.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: hfm-demo-testing
+    env:
+      PYTHONPATH: research/strategy_lab:research/dukascopy
+    steps:
+      - name: Fetch exact source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > "$RUNNER_TEMP/sr-source.tar.gz"
+          tar -xzf "$RUNNER_TEMP/sr-source.tar.gz" --strip-components=1
+          test -s research/strategy_lab/support_resistance.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Dependencies
+        run: |
+          python -m pip install 'pandas>=2.2,<3' 'numpy>=1.26,<3' 'pyarrow>=17,<24'
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+      - name: Simulator tests
+        run: |
+          python -m compileall -q research/strategy_lab/support_resistance_session_news.py research/strategy_lab/import_tradingview_calendar.py
+          python -m unittest discover -s research/strategy_lab -p 'test_support_resistance_breakout_count.py' -v
+          python -m unittest discover -s research/strategy_lab -p 'test_support_resistance_first_passage.py' -v
+          python -m unittest discover -s research/strategy_lab -p 'test_support_resistance_session_news.py' -v
+          python -m unittest discover -s research/strategy_lab -p 'test_import_tradingview_calendar.py' -v
+      - name: Fetch ONLY 2023-Apr 2025 training market shards
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_B64:-}"
+          umask 077
+          conf="$RUNNER_TEMP/strategy-data.conf"
+          trap 'rm -f "$conf"; unset RCLONE_CONFIG_B64' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          mkdir -p input
+          for year in 2023 2024 2025; do
+            for ext in parquet manifest.json; do
+              rclone --config "$conf" copyto "hfm-drive:XAUUSD/M1/$year.$ext" "input/$year.$ext" \
+                --drive-root-folder-id '13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M' \
+                --retries 3 --log-level ERROR
+            done
+          done
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          for y in (2023,2024,2025):
+              p=Path(f"input/{y}.parquet")
+              m=json.loads(Path(f"input/{y}.manifest.json").read_text())
+              assert m["symbol"]=="XAUUSD" and m["source_has_bid_ask_volume"] is True
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==m["parquet_sha256"]
+          print("TRAINING_SOURCE_VERIFIED")
+          PY
+      - name: Download TradingView calendar with pinned release and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/Nosvemos/tradingview-calendar-go/releases/download/v0.2.0"
+          archive="tradingview-calendar-go_0.2.0_linux_amd64.tar.gz"
+          mkdir -p calendar-raw calendar-tool
+          curl --fail --location --retry 3 "$url/checksums.txt" -o "$RUNNER_TEMP/calendar-checksums.txt"
+          curl --fail --location --retry 3 "$url/$archive" -o "$RUNNER_TEMP/$archive"
+          (cd "$RUNNER_TEMP"; grep -F "$archive" calendar-checksums.txt | sha256sum -c -)
+          tar -xzf "$RUNNER_TEMP/$archive" -C calendar-tool
+          find calendar-tool -name tvcalendar -type f -exec chmod +x {} \;
+          binary="$(find calendar-tool -name tvcalendar -type f | head -1)"
+          test -n "$binary"
+          mkdir -p "$RUNNER_TEMP/calendar-bin"
+          cp "$binary" "$RUNNER_TEMP/calendar-bin/tvcalendar"
+          echo "$RUNNER_TEMP/calendar-bin" >> "$GITHUB_PATH"
+      - name: Fetch historical USD high-impact months and audit coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY' > "$RUNNER_TEMP/calendar-months.txt"
+          import sys
+          sys.path.insert(0,"research/strategy_lab")
+          from import_tradingview_calendar import month_ranges
+          from datetime import timedelta
+          for start,end in month_ranges():
+              print(start.isoformat(),(end-timedelta(days=1)).isoformat(),start.strftime("%Y-%m"))
+          PY
+          while read -r start end month; do
+            tvcalendar download --start "$start" --end "$end" --format json \
+              --currency USD --impact High --timezone UTC --concurrency 2 --rate-limit 3 \
+              --output "calendar-raw/$month.json"
+            test -s "calendar-raw/$month.json"
+          done < "$RUNNER_TEMP/calendar-months.txt"
+          python research/strategy_lab/import_tradingview_calendar.py \
+            --input-dir calendar-raw --output input/usd-news-calendar.json
+      - name: Evaluate session gate WITH provider history and censored coverage
+        run: python research/strategy_lab/support_resistance_session_news.py --news-json input/usd-news-calendar.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: support-resistance-provider-news
+          path: |
+            breakout-session-news-report.json
+            input/usd-news-calendar.json
+          if-no-files-found: warn
