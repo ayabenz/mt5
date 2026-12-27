@@ -1,0 +1,107 @@
+name: P14 Dukascopy training tick month archive
+on:
+  workflow_dispatch:
+    inputs:
+      month:
+        description: Training month YYYY-MM (2023-01 through 2025-04)
+        required: true
+        type: string
+        default: '2024-03'
+      upload_drive:
+        description: Upload verified CSV.GZ and manifest to isolated Drive training path
+        type: boolean
+        default: true
+  push:
+    branches: [research/japanese-p14-p20]
+    paths:
+      - '.github/workflows/japanese-p14-tick-archive.yml'
+      - 'research/g11_6/p14_tick_archive.py'
+permissions:
+  contents: read
+concurrency:
+  group: p14-training-${{ inputs.month || 'smoke' }}
+  cancel-in-progress: false
+jobs:
+  training-month:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment: hfm-demo-testing
+    env:
+      MONTH: ${{ github.event_name == 'workflow_dispatch' && inputs.month || '2024-03' }}
+      UPLOAD: ${{ github.event_name == 'push' || inputs.upload_drive }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install bounded-data audit prerequisites
+        run: |
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3'
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone
+      - name: Reject validation and holdout dates
+        run: |
+          python - <<'PY'
+          import os
+          from research.g11_6.p14_tick_archive import validate_month
+          start,end=validate_month(os.environ["MONTH"])
+          print("FROZEN_TRAINING_ONLY",start,end)
+          PY
+      - name: Download one monthly tick shard
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p raw output
+          START="$MONTH-01"
+          END="$(date -u -d "$START +1 month" +%F)"
+          npx --yes dukascopy-node@1.52.0 -i xauusd -from "$START" -to "$END" -t tick -f csv -v -dir raw -fn tick --cache --retries 4 --rate-limit-retries 6 --batch-size 4 --batch-pause 600 --request-interval 125
+          test -s raw/tick.csv
+          python -m research.g11_6.p14_tick_archive --month "$MONTH" --input raw/tick.csv --manifest output/manifest.json
+          python -m research.g11_6.p14_tick_archive --month "$MONTH" --input raw/tick.csv --manifest output/manifest.json --verify
+          gzip -n -c raw/tick.csv > output/ticks.csv.gz
+          sha256sum output/ticks.csv.gz > output/compressed.sha256
+      - name: Upload and verify immutable month in Google Drive (never overwrite)
+        if: env.UPLOAD == 'true'
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_B64:-}" || { echo 'RCLONE_CONFIG_B64 missing';exit 1; }
+          umask 077
+          conf="$RUNNER_TEMP/p14-rclone.conf"
+          trap 'rm -f "$conf"; unset RCLONE_CONFIG_B64' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          root='13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M'
+          remote="hfm-drive:XAUUSD/TICKS_TRAINING_V1/$MONTH"
+          if rclone --config "$conf" lsf "$remote/manifest.json" --drive-root-folder-id "$root" --files-only 2>/dev/null | grep -q manifest.json;then
+            echo "P14_EXISTING_SHARD_NO_OVERWRITE"
+            rclone --config "$conf" copyto "$remote/manifest.json" output/remote-manifest.json --drive-root-folder-id "$root" --log-level ERROR
+            cmp output/manifest.json output/remote-manifest.json || { echo 'EXISTING_MANIFEST_CONFLICT';exit 1; }
+            remote_hash="$(rclone --config "$conf" cat "$remote/ticks.csv.gz" --drive-root-folder-id "$root" --log-level ERROR | sha256sum | cut -d ' ' -f1)"
+            local_hash="$(sha256sum output/ticks.csv.gz | cut -d ' ' -f1)"
+            test "$remote_hash" = "$local_hash" || { echo 'EXISTING_SHARD_HASH_MISMATCH';exit 1; }
+          else
+            rclone --config "$conf" copyto output/ticks.csv.gz "$remote/ticks.csv.gz" --drive-root-folder-id "$root" --retries 3 --log-level ERROR
+            rclone --config "$conf" copyto output/manifest.json "$remote/manifest.json" --drive-root-folder-id "$root" --retries 3 --log-level ERROR
+            local_hash="$(sha256sum output/ticks.csv.gz | cut -d ' ' -f1)"
+            remote_hash="$(rclone --config "$conf" cat "$remote/ticks.csv.gz" --drive-root-folder-id "$root" --log-level ERROR | sha256sum | cut -d ' ' -f1)"
+            test "$local_hash" = "$remote_hash" || { echo 'DRIVE_READBACK_MISMATCH';exit 1; }
+          fi
+          echo "P14_DRIVE_SHA256_VERIFIED"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p14-training-tick-manifest-${{ env.MONTH }}
+          path: |
+            output/manifest.json
+            output/compressed.sha256
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Erase raw tick prices from runner
+        if: always()
+        run: rm -rf raw output/ticks.csv.gz

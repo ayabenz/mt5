@@ -1,0 +1,60 @@
+name: P17 read-only broker risk probe MetaEditor compile
+on:
+  push:
+    branches: [research/japanese-p14-p20]
+    paths:
+      - 'src/XAUUSD_Broker_Risk_Probe.mq5'
+      - '.github/workflows/japanese-p17-broker-probe-compile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: japanese-p17-broker-probe-compile
+  cancel-in-progress: true
+jobs:
+  compile-readonly:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: C:\Program Files\MetaTrader 5
+          key: mt5-win-hosted-2026-v1
+      - name: Install or reuse signed MetaEditor
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Fail closed on order operations and compile actual mq5
+        shell: pwsh
+        run: |
+          $source='src/XAUUSD_Broker_Risk_Probe.mq5'
+          $code=Get-Content $source -Raw
+          if($code -notmatch 'P17_BROKER_PROBE_RESEARCH_ONLY' -or $code -notmatch 'OrderCalcProfit' -or $code -notmatch 'OrderCalcMargin'){
+            throw 'Broker risk probe functionality or fail-safe label missing'
+          }
+          foreach($pattern in @('OrderSend\s*\(','PositionOpen\s*\(','trade\.Buy\s*\(','trade\.Sell\s*\(')){
+            if($code -match $pattern){throw 'Order action forbidden in broker probe'}
+          }
+          if(-not $env:MT5_HOME){throw 'MT5_HOME missing'}
+          $editor=Join-Path $env:MT5_HOME 'metaeditor64.exe'
+          $dest=Join-Path $env:MT5_HOME 'MQL5\Experts\XAUUSD_Broker_Risk_Probe.mq5'
+          $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
+          $log=Join-Path $env:RUNNER_TEMP 'p17-broker-probe-compile.log'
+          New-Item -ItemType Directory -Force -Path (Split-Path $dest -Parent)|Out-Null
+          Copy-Item $source $dest -Force
+          Remove-Item $ex5,$log -Force -ErrorAction SilentlyContinue
+          $p=Start-Process -FilePath $editor -ArgumentList ('/portable /compile:"'+$dest+'" /log:"'+$log+'"') -PassThru
+          if(-not $p.WaitForExit(180000)){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue;throw 'Compiler timeout'}
+          if(-not (Test-Path $log)){throw 'Missing MetaEditor log'}
+          $out=Get-Content $log -Raw
+          $out|Out-File -Encoding utf8 "$env:RUNNER_TEMP\p17-broker-compile-safe.log"
+          if($out -notmatch '(?i)\b0 errors?\b' -or -not (Test-Path $ex5)){throw 'Compile error or missing ex5'}
+          Write-Host 'P17_BROKER_PROBE_COMPILE_SUCCESS error_count=0'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p17-readonly-broker-probe-compile-log
+          path: ${{ runner.temp }}/p17-broker-compile-safe.log
+          if-no-files-found: warn

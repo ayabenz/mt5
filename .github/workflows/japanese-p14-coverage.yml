@@ -1,0 +1,88 @@
+name: P14 authenticated 28-month training tick manifest audit
+on:
+  push:
+    branches: [research/japanese-p14-p20]
+    paths:
+      - 'research/g11_6/p14_coverage_audit.py'
+      - '.github/workflows/japanese-p14-coverage.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: p14-manifest-coverage
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Install bounded summary dependencies and rclone
+        run: |
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3'
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+      - name: Retrieve only immutable training manifests and verify Drive month existence
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_B64:-}" || exit 1
+          umask 077
+          config="$RUNNER_TEMP/p14-coverage-rclone.conf"
+          trap 'rm -f "$config"; unset RCLONE_CONFIG_B64' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$config"
+          root='13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M'
+          mkdir -p manifests
+          for year in 2023 2024 2025; do
+            for mon in $(seq -w 1 12); do
+              month="$year-$mon"
+              if [[ "$month" > '2025-04' ]];then continue;fi
+              remote="hfm-drive:XAUUSD/TICKS_TRAINING_V1/$month"
+              rclone --config "$config" copyto "$remote/manifest.json" "manifests/$month.json" --drive-root-folder-id "$root" --retries 3 --log-level ERROR
+              rclone --config "$config" lsf "$remote/ticks.csv.gz" --drive-root-folder-id "$root" --files-only | grep -Fx "ticks.csv.gz"
+            done
+          done
+          test "$(find manifests -name '*.json' | wc -l)" -eq 28
+      - name: Cross-audit daily counts, date windows and provenance without market optimization
+        run: |
+          python -m research.g11_6.p14_coverage_audit --manifest-dir manifests --out report/coverage.json
+          python - <<'PY'
+          import json
+          r=json.load(open('report/coverage.json'))
+          assert r['complete_manifest_set'] is True
+          assert r['source_manifest_reconciled'] is True
+          assert r['full_tick_continuity_audited'] is False
+          assert r['ready_for_walk_forward'] is False
+          assert r['holdout_evaluated'] is False
+          print("P14_TRAINING_MONTH_MANIFEST_SET_VERIFIED")
+          PY
+      - name: Evaluate risk feasibility and abstaining P19/P20 gates
+        run: |
+          python -m research.g11_6.p16_minlot_diagnostic --output report/minlot.json
+          python - <<'PY'
+          import json
+          from research.g11_6.p19_p20_validation import write_status
+          coverage=json.load(open("report/coverage.json"))
+          risk=json.load(open("report/minlot.json"))
+          report=write_status("report/p19-p20-readiness.json",coverage)
+          assert report["training_only"]
+          assert report["strategy_approved"] is False
+          assert report["independent_validation_permitted"] is False
+          assert risk["min_lot_eligible_under_config"] is False
+          print("P19_P20_FAIL_CLOSED",coverage["verified_months"],risk["minimum_lot_loss_idr"])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p14-complete-training-manifest-audit
+          path: report/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Clean manifest files
+        if: always()
+        run: rm -rf manifests

@@ -1,0 +1,91 @@
+name: P15-P18 replay SHA256-verified training month ticks
+on:
+  workflow_dispatch:
+    inputs:
+      month:
+        description: Frozen training month YYYY-MM (2023-01 through 2025-04)
+        type: string
+        required: true
+        default: '2024-03'
+  push:
+    branches: [research/japanese-p14-p20]
+    paths:
+      - '.github/workflows/japanese-p15-month-replay.yml'
+      - 'research/g11_6/p15_month_replay.py'
+      - 'research/g11_6/p14_tick_gap_audit.py'
+permissions:
+  contents: read
+concurrency:
+  group: japanese-month-replay-${{ inputs.month || '2024-03' }}
+  cancel-in-progress: false
+jobs:
+  training-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    environment: hfm-demo-testing
+    env:
+      MONTH: ${{ github.event_name == 'workflow_dispatch' && inputs.month || '2024-03' }}
+    steps:
+      - uses: actions/checkout@v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Install research dependencies and isolated rclone
+        run: |
+          python -m pip install --disable-pip-version-check 'numpy>=1.26,<3' 'pandas>=2.2,<3'
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+      - name: Reject validation or holdout month
+        run: |
+          python - <<'PY'
+          import os
+          from research.g11_6.p14_tick_archive import validate_month
+          print("P15_FROZEN_TRAINING_MONTH",validate_month(os.environ["MONTH"]))
+          PY
+      - name: Restore archived bid/ask training ticks from Google Drive
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_B64:-}"
+          umask 077
+          conf="$RUNNER_TEMP/p15-rclone.conf"
+          trap 'rm -f "$conf"; unset RCLONE_CONFIG_B64' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          mkdir -p input output
+          root='13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M'
+          remote="hfm-drive:XAUUSD/TICKS_TRAINING_V1/$MONTH"
+          found=0
+          for attempt in $(seq 1 15); do
+            if rclone --config "$conf" cat "$remote/manifest.json" --drive-root-folder-id "$root" --retries 1 --log-level ERROR > input/manifest.json 2>/dev/null; then
+              found=1
+              break
+            fi
+            echo "P15_DEPENDENCY_NOT_READY;attempt=$attempt"
+            sleep 30
+          done
+          if [ "$found" -ne 1 ]; then echo "P14_MANIFEST_NOT_AVAILABLE";exit 1;fi
+          rclone --config "$conf" copyto "$remote/ticks.csv.gz" input/ticks.csv.gz --drive-root-folder-id "$root" --retries 3 --log-level ERROR
+          test -s input/ticks.csv.gz
+      - name: Audit authenticated tick gaps before research replay
+        run: |
+          python -m research.g11_6.p14_tick_gap_audit --archive input/ticks.csv.gz --manifest input/manifest.json --output output/tick-gap-audit.json
+      - name: Replay all four frozen strategies on month tick quotes
+        run: |
+          python -m research.g11_6.p15_month_replay --ticks-gzip input/ticks.csv.gz --manifest input/manifest.json --output output/month-study.json
+          python - <<'PY'
+          import json
+          x=json.load(open("output/month-study.json"))
+          assert x["training_only"] is True and x["strategy_approved"] is False
+          assert not x["broker_parity"] and len(x["results"])==4
+          print("P15_MONTH_REPLAY_RESEARCH_ONLY",x["training_month"],x["tick_count"])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p15-training-month-study-${{ env.MONTH }}
+          path: output/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Erase market tick prices from runner
+        if: always()
+        run: rm -rf input

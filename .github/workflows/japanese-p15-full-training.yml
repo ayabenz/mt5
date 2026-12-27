@@ -1,0 +1,89 @@
+name: P15 full training 28-month continuous tick Renko research
+on:
+  push:
+    branches: [research/japanese-p14-p20]
+    paths:
+      - '.github/workflows/japanese-p15-full-training.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: japanese-p15-full-continuous-training
+  cancel-in-progress: false
+jobs:
+  training-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install parser and historical source dependencies
+        run: |
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3'
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+      - name: Regression tests must pass before opening full training tick archive
+        run: python -m unittest research.g11_6.test_p14_p20 -v
+      - name: Restore each authenticated training shard and carry account state forward
+        shell: bash
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_B64:-}" || { echo 'Missing Drive read secret'; exit 1; }
+          umask 077
+          config="$RUNNER_TEMP/p15-full-training-rclone.conf"
+          trap 'rm -f "$config";unset RCLONE_CONFIG_B64;rm -rf input' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$config"
+          root='13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M'
+          mkdir -p input report
+          for year in 2023 2024 2025;do
+            for n in $(seq 1 12);do
+              month="$(printf '%04d-%02d' "$year" "$n")"
+              if [[ "$month" > '2025-04' ]];then continue;fi
+              remote="hfm-drive:XAUUSD/TICKS_TRAINING_V1/$month"
+              echo "P15_MONTH_BEGIN $month"
+              rclone --config "$config" copyto "$remote/manifest.json" input/manifest.json --drive-root-folder-id "$root" --retries 3 --log-level ERROR
+              rclone --config "$config" copyto "$remote/ticks.csv.gz" input/ticks.csv.gz --drive-root-folder-id "$root" --retries 3 --log-level ERROR
+              if test -s report/checkpoint.json;then
+                python -m research.g11_6.p15_continuous_month --archive input/ticks.csv.gz --manifest input/manifest.json --prior report/checkpoint.json --output report/next.json
+              else
+                python -m research.g11_6.p15_continuous_month --archive input/ticks.csv.gz --manifest input/manifest.json --output report/next.json
+              fi
+              mv report/next.json report/checkpoint.json
+              rm -f input/ticks.csv.gz input/manifest.json
+            done
+          done
+          python - <<'PY'
+          import json
+          from research.g11_6.p19_p20_validation import MONTHS
+          x=json.load(open("report/checkpoint.json"))
+          assert x["months"]==list(MONTHS),x["months"]
+          assert x["complete_training_window"] is True
+          assert x["continuous_simulation"] is True
+          assert x["approved"] is False
+          assert x["ready_for_walk_forward"] is False
+          assert not x["independent_validation"] and not x["holdout_evaluated"]
+          assert x["orders_sent"]==0
+          s=x["state"]
+          print("P15_FULL_TRAINING_RESEARCH_ONLY",json.dumps({
+            "months":len(x["months"]),"signals":s["signals"],
+            "trades":s["trades"],"minlot_rejected":s["minlot_reject"],
+            "closed_pnl_idr":round(s["closed_pnl_idr"],2),
+            "max_equity_drawdown":s["max_dd"],"total_dd_locked":s["total_locked"],
+            "approved":False},allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p15-28month-continuous-renko-training-checkpoint
+          path: report/checkpoint.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Delete ephemeral source data
+        if: always()
+        run: rm -rf input
