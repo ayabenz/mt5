@@ -14,7 +14,14 @@ jobs:
     env:
       PYTHONPATH: research/strategy_lab:research/dukascopy
     steps:
-      - uses: actions/checkout@v4
+      - name: Fetch exact source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > "$RUNNER_TEMP/sr-source.tar.gz"
+          tar -xzf "$RUNNER_TEMP/sr-source.tar.gz" --strip-components=1
+          test -s research/strategy_lab/support_resistance.py
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
