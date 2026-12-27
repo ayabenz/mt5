@@ -57,7 +57,7 @@ class ExecutionConfig:
             raise ValueError("high-impact USD news unverified: explicitly select technical-only research")
         return self
 
-def simulate_ticks(ticks, config, direction_filter=0):
+def simulate_ticks(ticks, config, direction_filter=0, external_events=None):
     config.validate()
     if direction_filter not in (0,1,-1):
         raise ValueError("direction filter must be 0, buy or sell")
@@ -75,6 +75,14 @@ def simulate_ticks(ticks, config, direction_filter=0):
     dd_max=0.;position=None;pending=None
     decisions=[];trades=[];rejections={"minlot":0,"spread":0,"session":0,"risk_lock":0,"position":0}
     renko=TickRenko(config.brick_price)
+    if external_events is not None:
+        # Entries for independent candle strategies require precomputed, closed-bar events.
+        event_times=[pd.Timestamp(x["timestamp"]) for x in external_events]
+        if any(x.tz is None for x in event_times) or event_times!=sorted(event_times):
+            raise ValueError("external events must have sorted aware timestamps")
+        if any(x["side"] not in (1,-1) for x in external_events):
+            raise ValueError("invalid external signal side")
+    event_cursor=0
     def mtm(pos,bid,ask):
         if pos is None:return cash
         close=bid if pos["side"]==1 else ask
@@ -133,7 +141,7 @@ def simulate_ticks(ticks, config, direction_filter=0):
                 entry=(ask if side==1 else bid)+side*config.entry_slippage_price
                 distance=config.stop_bricks*config.brick_price
                 stop=entry-side*distance
-                lot=volume_from_risk(cash,entry,stop,side,spec,config.risk_per_trade_pct)
+                lot=volume_from_risk(min(cash,equity),entry,stop-side*config.exit_slippage_price,side,spec,config.risk_per_trade_pct)
                 if lot<=0:
                     rejections["minlot"]+=1
                 else:
@@ -145,12 +153,22 @@ def simulate_ticks(ticks, config, direction_filter=0):
         elif pending is not None and ts>pending["timestamp"]:
             pending=None
             rejections["position"]+=1
-        event=renko.update(ts,bid,ask)
-        if event is not None and (direction_filter==0 or event.side==direction_filter):
-            decisions.append({"time":ts.isoformat(),"side":event.side,"bricks":event.bricks})
-            # Do not queue entries once an account or daily lock exists.
+        event=renko.update(ts,bid,ask) if external_events is None else None
+        fresh=[]
+        if external_events is None:
+            if event is not None:fresh.append((event.timestamp,event.side,event.bricks))
+        else:
+            while event_cursor<len(external_events) and event_times[event_cursor]<=ts:
+                x=external_events[event_cursor]
+                # Never backfill events from before the first observed tick.
+                if event_times[event_cursor]==ts:
+                    fresh.append((event_times[event_cursor],x["side"],0))
+                event_cursor+=1
+        for event_ts,event_side,bricks in fresh:
+            if direction_filter not in (0,event_side):continue
+            decisions.append({"time":event_ts.isoformat(),"side":event_side,"bricks":bricks})
             if not(day_lock or total_lock) and position is None:
-                pending={"timestamp":ts,"side":event.side}
+                pending={"timestamp":event_ts,"side":event_side}
     unreal=mtm(position,float(ticks.iloc[-1].bid),float(ticks.iloc[-1].ask))-cash if position else 0.
     gains=sum(max(t["pnl_idr"],0) for t in trades)
     losses=-sum(min(t["pnl_idr"],0) for t in trades)
