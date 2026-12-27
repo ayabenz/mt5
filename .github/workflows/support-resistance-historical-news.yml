@@ -2,7 +2,7 @@ name: S/R historical USD news calendar and sessions
 on:
   push:
     branches: [research/support-resistance]
-    paths: ['research/strategy_lab/import_tradingview_calendar.py', 'research/strategy_lab/test_import_tradingview_calendar.py', '.github/workflows/support-resistance-historical-news.yml']
+    paths: ['research/strategy_lab/import_tradingview_calendar.py', 'research/strategy_lab/test_import_tradingview_calendar.py', 'research/strategy_lab/support_resistance_session_news.py', '.github/workflows/support-resistance-historical-news.yml']
   workflow_dispatch:
 permissions:
   contents: read
