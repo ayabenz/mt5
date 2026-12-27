@@ -33,10 +33,19 @@ def replay(gz_path,manifest_path):
             events=signals_by_strategy(ticks,name,config.brick_price)
             r=simulate_ticks(ticks,config,external_events=events if name!="renko_tick" else None)
             r.pop("trade_ledger");r.pop("event_ledger")
-            results.append({"name":name,"signal_count":len(events),"model":r})
+            # Separate sensitivity diagnostic only. Higher hypothetical equity
+            # tests whether minimum-lot censoring conceals signal quality;
+            # it does not recommend depositing money or changing risk limits.
+            alt=simulate_ticks(ticks,replace(config,starting_equity=10_000_000.),
+                external_events=events if name!="renko_tick" else None)
+            alt.pop("trade_ledger");alt.pop("event_ledger")
+            results.append({"name":name,"signal_count":len(events),"model":r,
+                "hypothetical_equity_10m_diagnostic":alt,
+                "hypothetical_diagnostic_excluded_from_selection":True})
     return {"schema":1,"training_month":month,"training_only":True,
             "data_sha256":manifest["raw_sha256"],"tick_count":manifest["ticks"],
             "monthly_isolated_capital":True,
+            "hypothetical_equity_sensitivity_not_recommendation":True,
             "not_continuous_walk_forward":True,"broker_parity":False,
             "historical_usd_news_included":False,"strategy_approved":False,
             "results":results}
@@ -56,4 +65,10 @@ def main():
               "trades",m["trades"],"PF",m["profit_factor"],
               "DD",m["max_equity_drawdown_estimate"],
               "minlot_rejections",m["rejected"]["minlot"],flush=True)
+        d=result["hypothetical_equity_10m_diagnostic"]
+        print("P15_HYPOTHETICAL_EQUITY_DIAGNOSTIC",
+              out["training_month"],result["name"],
+              "trades",d["trades"],"PF",d["profit_factor"],
+              "DD",d["max_equity_drawdown_estimate"],
+              "minlot_rejections",d["rejected"]["minlot"],flush=True)
 if __name__=="__main__":main()
