@@ -37,15 +37,15 @@ def make_signals(m):
     for side,d in (("s",1),("r",-1)):
         level=m["h"+side+"level"]
         width=.25*m.hatr
-        opposite=m["hrlevel" if d==1 else "hslevel"]
-        opposite=opposite.combine_first(m["mrlevel" if d==1 else "mslevel"])
+        h_opposite=m["hrlevel" if d==1 else "hslevel"]
+        opposite=h_opposite.combine_first(m["mrlevel" if d==1 else "mslevel"])
         close=m.bid_close
         low=m.bid_low
         high=m.bid_high
         body=(close-m.bid_open).abs()
         bottom=m.bid_low if d==1 else m.bid_high
         bounce=((bottom-level).abs()<=width)&((close-level)*d>width)&((close-m.bid_open)*d>0)
-        room=((opposite-close)*d>=2.25*m.atr14)|opposite.isna()
+        room=((h_opposite-close)*d>=2.25*m.atr14)|h_opposite.isna()
         confluence=(m["f"+side+"level"]-level).abs()<=width+.25*m.fatr
         confirm=(m["m"+side+"level"]-level).abs()<=width+.25*m.matr
         momentum=m.rsi14.between(52,70) if d==1 else m.rsi14.between(30,48)
