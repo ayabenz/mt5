@@ -38,8 +38,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p report
-          result="$(gh run view "$PRIOR_RUN" -R "$GITHUB_REPOSITORY" --json status,conclusion,headSha --jq '[.status,.conclusion,.headSha]|@tsv')"
-          read -r state conclusion sha <<< "$result"
+          result="$(gh run view "$PRIOR_RUN" -R "$GITHUB_REPOSITORY" --json status,conclusion --jq '[.status, (.conclusion // "pending")]|@tsv')"
+          read -r state conclusion <<< "$result"
           echo "P19_SOURCE_STATE status=$state conclusion=$conclusion"
           if [[ "$state" == 'completed' && "$conclusion" == 'success' ]];then
             echo "available=true" >> "$GITHUB_OUTPUT"
