@@ -1,0 +1,73 @@
+name: P19 training-only fold abstention from verified continuous tick checkpoint
+on:
+  push:
+    branches: [research/japanese-p14-p20]
+    paths:
+      - 'research/g11_6/p19_training_fold_audit.py'
+      - 'research/g11_6/test_p19_training_fold_audit.py'
+      - '.github/workflows/japanese-p19-fold-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: japanese-p19-training-fold-audit
+  cancel-in-progress: true
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PRIOR_RUN: '52067534143'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install smallest audit dependency set
+        run: python -m pip install --disable-pip-version-check 'pandas>=2.2,<3'
+      - name: P19 fail-closed test suite
+        run: python -m unittest research.g11_6.test_p19_training_fold_audit -v
+      - name: Check frozen full-training run without opening validation data
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p report
+          result="$(gh run view "$PRIOR_RUN" -R "$GITHUB_REPOSITORY" --json status,conclusion,headSha --jq '[.status,.conclusion,.headSha]|@tsv')"
+          read -r state conclusion sha <<< "$result"
+          echo "P19_SOURCE_STATE status=$state conclusion=$conclusion"
+          if [[ "$state" == 'completed' && "$conclusion" == 'success' ]];then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            gh run download "$PRIOR_RUN" -R "$GITHUB_REPOSITORY" -n p15-28month-continuous-renko-training-checkpoint -D input
+            test -s input/checkpoint.json
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            printf '{"schema":1,"status":"ABSTAIN_SOURCE_NOT_COMPLETE","independent_validation":false,"holdout_evaluated":false,"orders_sent":0,"strategy_approved":false}\n' > report/status.json
+            echo "P19_ABSTAIN_AWAITING_CONTINUOUS_TRAINING"
+          fi
+      - name: Retrospective fold evaluation, NEVER call it independent walk-forward
+        if: steps.source.outputs.available == 'true'
+        run: |
+          python -m research.g11_6.p19_training_fold_audit --checkpoint input/checkpoint.json --output report/folds.json
+          python - <<'PY'
+          import json
+          r=json.load(open('report/folds.json'))
+          assert r["folds_abstained"] == 4 and not r["strategy_approved"]
+          assert not r["holdout_evaluated"] and not r["independent_validation"]
+          print("P19_FOLD_ABSTENTION_VERIFIED")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p19-training-only-fold-audit
+          path: report/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Remove checkpoint and source
+        if: always()
+        run: rm -rf input
