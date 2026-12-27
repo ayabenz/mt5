@@ -94,12 +94,13 @@ ShutdownTerminal=1
   }
   $result=[ordered]@{
     schema=1
-    source='HFM Demo4 live symbol specification read-only'
+    source='HFM Demo4 terminal symbol specification read-only'
     tested_at_utc=[datetime]::UtcNow.ToString('o')
     symbol='XAUUSD'
+    broker_session_connected=($row.demo_account_connected -eq '1')
     account_currency=$row.account_currency
     quote_reference_kind=$row.quote_reference_kind
-    loss_per_minlot_verified=($row.losses_verified_positive -eq '1')
+    loss_per_minlot_verified=($row.demo_account_connected -eq '1' -and $row.losses_verified_positive -eq '1')
     profit_buy_calc_ok=($row.profit_buy_calc_ok -eq '1')
     profit_sell_calc_ok=($row.profit_sell_calc_ok -eq '1')
     profit_buy_error_code=[int]$row.profit_buy_error
@@ -113,7 +114,7 @@ ShutdownTerminal=1
     volume_and_risk=$numeric
     stop_level_points=[int]$row.stop_level_points
     project_equity_scenario_idr=6000000
-    eligible_at_project_6m_without_commission=($row.losses_verified_positive -eq '1' -and $row.account_currency -eq 'IDR' -and
+    eligible_at_project_6m_without_commission=($row.demo_account_connected -eq '1' -and $row.losses_verified_positive -eq '1' -and $row.account_currency -eq 'IDR' -and
       $numeric.loss_buy_minlot -le 60000 -and $numeric.loss_sell_minlot -le 60000)
     demo_balance_and_free_margin_redacted=$true
     commission_measured=$false
@@ -126,7 +127,7 @@ ShutdownTerminal=1
     trading_approved=$false
   }
   $result|ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $output -Encoding UTF8
-  Write-Host "P17_ACTUAL_DEMO_BROKER_SPEC_DONE minlot=$($numeric.minlot) contract=$($numeric.contract_oz) loss_buy=$($numeric.loss_buy_minlot) loss_sell=$($numeric.loss_sell_minlot) account_currency=$($row.account_currency) approved=false"
+  Write-Host "P17_ACTUAL_DEMO_BROKER_SPEC_DONE minlot=$($numeric.minlot) contract=$($numeric.contract_oz) loss_buy=$($numeric.loss_buy_minlot) loss_sell=$($numeric.loss_sell_minlot) account_currency=$($row.account_currency) session_connected=$($row.demo_account_connected) approved=false"
 } finally {
   if($proc -and -not $proc.HasExited){Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue}
   Remove-Item -LiteralPath $cfg -Force -ErrorAction SilentlyContinue
