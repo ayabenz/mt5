@@ -34,7 +34,10 @@ def audit(generation,records):
         and r["candidate_result"]["max_equity_drawdown_estimate"]<=.1
         and r["candidate_result"].get("net_closed_pnl_idr",0)>0
         and r["candidate_result"].get("halted_by_total_dd") is False]
-    best=max(valid,key=lambda r:r["candidate_result"].get("profit_factor") or -1)
+    # Planner reads sequence order; publisher reads filename order. Resolve PF
+    # ties by the earliest experiment, independent of input traversal order.
+    best=max(valid,key=lambda r:(r["candidate_result"].get("profit_factor") or -1,
+                                 -r["experiment_sequence"]))
     return {"generation":generation,"count":BUDGET,"training_only":True,
             "validation_evaluated":False,"holdout_evaluated":False,
             "strategy_approved":False,"risk_policy":REQUIRED_RISK,
