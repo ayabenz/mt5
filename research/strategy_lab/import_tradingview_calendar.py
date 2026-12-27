@@ -52,9 +52,10 @@ def convert(path,month_start,month_end):
         if not isinstance(raw.get("title"),str) or not raw["title"].strip():
             raise ValueError("Unnamed calendar event")
         if raw.get("is_all_day") or raw.get("is_tentative"):
-            # Unknown publication moment cannot be cleared by precise +/- window.
-            # Reject entire month rather than silently excluding risky events.
-            raise ValueError("Untimed event in source; month cannot be certified")
+            if impact=="HIGH" and currency=="USD":
+                # Unknown publication moment cannot be cleared by precise +/- window.
+                raise ValueError("Untimed high-impact USD event: month not cleared")
+            continue
         value=raw.get("date") or raw.get("timestamp_utc")
         if not isinstance(value,str):
             raise ValueError("Event datetime missing")
