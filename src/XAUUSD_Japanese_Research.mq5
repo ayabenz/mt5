@@ -126,20 +126,43 @@ int CloudTrend(ENUM_TIMEFRAMES tf){
  if(bars[1].close<bot && bars[1].close<bars[27].low && MidRange(bars,1,9)<MidRange(bars,1,26))return -1;
  return 0;
 }
-int RenkoSignal(MqlRates &bars[],int count){
- double anchor=bars[count-1].close;int trend=0,reversal=0;
- for(int i=count-2;i>=1;i--){
-  double delta=bars[i].close-anchor;
-  int dir=delta>=RenkoBrickPrice?1:(delta<=-RenkoBrickPrice?-1:0);
-  if(dir==0)continue;
-  int bricks=(int)MathFloor(MathAbs(delta)/RenkoBrickPrice);
-  bool turning=trend!=0 && dir!=trend;
-  if(turning && bricks<2)continue;
-  anchor+=dir*bricks*RenkoBrickPrice;
-  if(turning && i==1)reversal=dir;
-  trend=dir;
+// P7/P13: streaming two-brick reversal using actual sequential Bid ticks.
+// Events are observable only when the current tick arrives.
+double renkoAuditAnchor=0.0;
+int renkoAuditDirection=0;
+long renkoAuditLastMs=0;
+datetime renkoAuditActiveBar=0;
+int renkoAuditBarSignal=0;
+int renkoAuditClosedSignal=0;
+void ProcessRenkoTick(const MqlTick &q){
+ datetime bar=iTime(_Symbol,PERIOD_M5,0);
+ if(bar<=0)return;
+ if(bar!=renkoAuditActiveBar){
+  if(renkoAuditActiveBar!=0)renkoAuditClosedSignal=renkoAuditBarSignal;
+  renkoAuditBarSignal=0;
+  renkoAuditActiveBar=bar;
  }
- return reversal;
+ if(renkoAuditLastMs!=0 && q.time_msc<renkoAuditLastMs){
+  Print("JAPANESE_TICK_ORDER_ERROR");return;
+ }
+ if(renkoAuditLastMs!=0 && q.time_msc-renkoAuditLastMs>72LL*60*60*1000){
+  renkoAuditAnchor=0.0;renkoAuditDirection=0;
+ }
+ renkoAuditLastMs=q.time_msc;
+ if(renkoAuditAnchor==0.0){renkoAuditAnchor=q.bid;return;}
+ double delta=q.bid-renkoAuditAnchor;
+ int d=delta>=RenkoBrickPrice?1:(delta<=-RenkoBrickPrice?-1:0);
+ if(d==0)return;
+ int n=(int)MathFloor(MathAbs(delta)/RenkoBrickPrice+1.e-10);
+ bool turning=renkoAuditDirection!=0 && d!=renkoAuditDirection;
+ if(turning && n<2)return;
+ renkoAuditAnchor+=d*n*RenkoBrickPrice;
+ if(turning){
+  renkoAuditBarSignal=d;
+  if(tester)Print("JAPANESE_RENKO_TICK_EVENT;ms=",(long)q.time_msc,
+                  ";side=",d,";bricks=",n,";bid=",DoubleToString(q.bid,_Digits));
+ }
+ renkoAuditDirection=d;
 }
 int Signal(double &atr){
  if(!Read(a,1,atr)||atr<=0)return 0;
@@ -151,7 +174,7 @@ int Signal(double &atr){
   double t2=MidRange(bars,2,9),k2=MidRange(bars,2,26);
   if(t1>k1 && t2<=k2)dir=1;
   else if(t1<k1 && t2>=k2)dir=-1;
- }else if(JapaneseMode==RENKO_2_REVERSAL){dir=RenkoSignal(bars,300);}
+ }else if(JapaneseMode==RENKO_2_REVERSAL){dir=renkoAuditClosedSignal;}
  if(dir!=0 && JapaneseMode==TK_CROSS && CloudTrend(PERIOD_M5)!=dir)return 0;
  if(dir!=0 && UseMTFConfirmation &&
     (CloudTrend(PERIOD_M15)!=dir || CloudTrend(PERIOD_H1)!=dir))return 0;
