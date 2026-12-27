@@ -161,8 +161,11 @@ def simulate_ticks(ticks, config, direction_filter=0, external_events=None):
             while event_cursor<len(external_events) and event_times[event_cursor]<=ts:
                 x=external_events[event_cursor]
                 # Never backfill events from before the first observed tick.
-                if event_times[event_cursor]==ts:
-                    fresh.append((event_times[event_cursor],x["side"],0))
+                if event_times[event_cursor]>=ticks.index[0]:
+                    # Event became known at a completed M5 boundary. If the
+                    # exact boundary lacks a tick, queue it on first later tick;
+                    # the next actual tick is the earliest allowed fill.
+                    fresh.append((ts,x["side"],0))
                 event_cursor+=1
         for event_ts,event_side,bricks in fresh:
             if direction_filter not in (0,event_side):continue
