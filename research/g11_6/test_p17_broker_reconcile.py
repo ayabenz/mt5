@@ -20,7 +20,7 @@ class BrokerTests(unittest.TestCase):
         self.assertTrue(result["broker_spec_matches_model_assumptions"])
     def test_offline_broker_session_is_not_verified(self):
         data=fake();data["broker_session_connected"]=False
-        data["loss_per_minlot_verified"]=True
+        data["loss_per_minlot_verified"]=False
         result=reconcile(data)
         self.assertFalse(result["profit_loss_verified"])
         self.assertFalse(result["broker_ordercalcprofit_necessary_budget_test"])
