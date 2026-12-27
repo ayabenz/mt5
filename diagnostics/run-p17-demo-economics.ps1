@@ -13,10 +13,11 @@ $ex5=[IO.Path]::ChangeExtension($dest,'.ex5')
 $compileLog=Join-Path $env:RUNNER_TEMP 'p17-demo-compile.log'
 $cfg=Join-Path $env:RUNNER_TEMP 'p17-demo-config.ini'
 $csv=Join-Path $terminalHome 'MQL5/Files/p17-demo-broker-economics.csv'
+$statusFile=Join-Path $terminalHome 'MQL5/Files/p17-demo-status.txt'
 $output=Join-Path $env:GITHUB_WORKSPACE 'output/p17-demo-broker-economics.json'
 $proc=$null
 New-Item -ItemType Directory -Force -Path (Split-Path $dest -Parent),(Split-Path $output -Parent) | Out-Null
-Remove-Item -LiteralPath $ex5,$compileLog,$cfg,$csv -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $ex5,$compileLog,$cfg,$csv,$statusFile -Force -ErrorAction SilentlyContinue
 try {
   $code=Get-Content $src -Raw
   if($code -notmatch 'OrderCalcProfit' -or $code -notmatch 'OrderCalcMargin' -or
@@ -63,9 +64,15 @@ ShutdownTerminal=1
     if($proc.HasExited){break}
     Start-Sleep -Seconds 4
   }
-  if(-not (Test-Path $csv)){throw 'HFM demo did not create economics file'}
+  if(-not (Test-Path $csv)){
+    if(Test-Path $statusFile){Write-Host ('P17_SCRIPT_STATUS '+(Get-Content $statusFile -Raw))}
+    throw 'HFM demo did not create economics file'
+  }
   $rows=@(Import-Csv -LiteralPath $csv)
-  if($rows.Count -ne 1){throw 'Expected one broker quote row'}
+  if($rows.Count -ne 1){
+    if(Test-Path $statusFile){Write-Host ('P17_SCRIPT_STATUS '+(Get-Content $statusFile -Raw))}
+    throw 'Expected one broker quote row'
+  }
   $row=$rows[0]
   if($row.symbol -ne 'XAUUSD' -or $row.orders_sent -ne '0'){throw 'Unexpected symbol or trade operation'}
   if(-not $proc.WaitForExit(45000)){throw 'MT5 did not exit after read-only probe'}
@@ -92,6 +99,8 @@ ShutdownTerminal=1
     tested_at_utc=[datetime]::UtcNow.ToString('o')
     symbol='XAUUSD'
     account_currency=$row.account_currency
+    quote_reference_kind=$row.quote_reference_kind
+    historical_or_live_execution_parity=$false
     profit_ccy=$row.profit_ccy
     margin_ccy=$row.margin_ccy
     volume_and_risk=$numeric
