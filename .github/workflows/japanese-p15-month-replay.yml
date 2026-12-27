@@ -63,6 +63,9 @@ jobs:
           if [ "$found" -ne 1 ]; then echo "P14_MANIFEST_NOT_AVAILABLE";exit 1;fi
           rclone --config "$conf" copyto "$remote/ticks.csv.gz" input/ticks.csv.gz --drive-root-folder-id "$root" --retries 3 --log-level ERROR
           test -s input/ticks.csv.gz
+      - name: Audit authenticated tick gaps before research replay
+        run: |
+          python -m research.g11_6.p14_tick_gap_audit --archive input/ticks.csv.gz --manifest input/manifest.json --output output/tick-gap-audit.json
       - name: Replay all four frozen strategies on month tick quotes
         run: |
           python -m research.g11_6.p15_month_replay --ticks-gzip input/ticks.csv.gz --manifest input/manifest.json --output output/month-study.json
