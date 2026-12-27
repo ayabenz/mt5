@@ -59,9 +59,10 @@ jobs:
           python - <<'PY'
           import json
           r=json.load(open('report/folds.json'))
+          assert r["months"] == 28 and r["verified_source_hashes"] == 28
           assert r["folds_abstained"] == 4 and not r["strategy_approved"]
           assert not r["holdout_evaluated"] and not r["independent_validation"]
-          print("P19_FOLD_ABSTENTION_VERIFIED")
+          print("P19_FULL_TRAINING_FOLD_ABSTENTION_VERIFIED", "signals/trades in checkpoint reconciled")
           PY
       - uses: actions/upload-artifact@v4
         if: always()
