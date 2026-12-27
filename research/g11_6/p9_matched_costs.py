@@ -9,6 +9,8 @@ from pathlib import Path
 import pandas as pd
 
 def load_ledger(path):
+    if path.stat().st_size==0:
+        return pd.DataFrame(columns=["entry","exit","direction","lot","pnl_idr","reason"])
     d=pd.read_csv(path)
     required={"entry","exit","direction","lot","pnl_idr","reason"}
     if not required.issubset(d.columns):
