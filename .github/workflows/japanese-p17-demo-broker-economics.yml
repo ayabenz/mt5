@@ -1,0 +1,47 @@
+name: P17 actual HFM demo minimum-lot and OrderCalcProfit research
+on:
+  push:
+    branches: [research/japanese-p14-p20]
+    paths:
+      - 'diagnostics/P17_Demo_Broker_Economics.mq5'
+      - 'diagnostics/run-p17-demo-economics.ps1'
+      - '.github/workflows/japanese-p17-demo-broker-economics.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: japanese-p17-readonly-demo-economics
+  cancel-in-progress: true
+jobs:
+  read-only-demo:
+    runs-on: windows-latest
+    timeout-minutes: 26
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate runner PowerShell
+        shell: pwsh
+        run: |
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path 'diagnostics/run-p17-demo-economics.ps1'),
+            [ref]$tokens,[ref]$errors) | Out-Null
+          if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw 'P17 PowerShell parsing failed'}
+      - name: Install signed HFM-branded terminal, read-only demo
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Query current broker symbol specification and OrderCalcProfit
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-p17-demo-economics.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: japanese-p17-actual-demo-broker-economics
+          path: output/p17-demo-broker-economics.json
+          if-no-files-found: warn
+          retention-days: 30
