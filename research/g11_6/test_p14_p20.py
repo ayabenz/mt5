@@ -108,6 +108,28 @@ class StrategiesTests(unittest.TestCase):
             short=signals_by_strategy(t.iloc[:20],kind,1.)
             self.assertEqual(short,[x for x in all_events if pd.Timestamp(x["timestamp"])<=t.index[20]])
 
+class MonthlyReplayRegressionTests(unittest.TestCase):
+    def test_all_four_hypothetical_diagnostics_are_research_only(self):
+        import gzip,json
+        with tempfile.TemporaryDirectory() as d:
+            csv=Path(d)/"ticks.csv";gz=Path(d)/"ticks.csv.gz"
+            source=sample()
+            with csv.open("w") as out:
+                out.write("timestamp,bidPrice,askPrice\\n")
+                for timestamp,bid,ask in source.itertuples(index=True,name=None):
+                    out.write(f"{timestamp.value//1_000_000},{bid},{ask}\\n")
+            m=inspect_csv(csv,"2024-03")
+            manifest=Path(d)/"manifest.json"
+            manifest.write_text(json.dumps(m))
+            with csv.open("rb") as src,gzip.open(gz,"wb") as dst:
+                dst.write(src.read())
+            result=replay_month(gz,manifest)
+            self.assertEqual(len(result["results"]),4)
+            self.assertFalse(result["strategy_approved"])
+            self.assertTrue(result["hypothetical_equity_sensitivity_not_recommendation"])
+            self.assertTrue(all(x["hypothetical_diagnostic_excluded_from_selection"]
+                for x in result["results"]))
+
 class ContinuousMonthTests(unittest.TestCase):
     def test_resumed_account_matches_uninterrupted_ticks(self):
         from dataclasses import replace
