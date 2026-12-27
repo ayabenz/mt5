@@ -13,7 +13,7 @@ def reconcile(probe,config=None):
     config.validate()
     if probe.get("orders_sent")!=0 or probe.get("trading_approved") is not False:
         raise ValueError("broker probe must be demonstrably nontrading")
-    if probe.get("source")!="HFM Demo4 live symbol specification read-only":
+    if probe.get("source")!="HFM Demo4 terminal symbol specification read-only":
         raise ValueError("unsupported risk probe source")
     if probe.get("symbol")!="XAUUSD":
         raise ValueError("symbol mismatch")
@@ -30,7 +30,8 @@ def reconcile(probe,config=None):
         vals[key]=float(raw)
     if any(vals[k]<=0 for k in ("minlot","vol_step","vol_max","tick_size","contract_oz")):
         raise ValueError("nonpositive broker symbol specification")
-    valid_profit=(probe.get("loss_per_minlot_verified") is True and
+    valid_profit=(probe.get("broker_session_connected") is True and
+                  probe.get("loss_per_minlot_verified") is True and
                   vals["loss_buy_minlot"]>0 and vals["loss_sell_minlot"]>0)
     if probe.get("loss_per_minlot_verified") is True and not valid_profit:
         raise ValueError("broker probe claimed positive losses but provided invalid evidence")
@@ -46,6 +47,7 @@ def reconcile(probe,config=None):
     # Commission is not measured; even equivalent broker specs cannot prove
     # historical slippage or order execution parity.
     return {"schema":1,"symbol":"XAUUSD","broker_currency":account_currency,
+        "broker_session_connected":probe.get("broker_session_connected") is True,
         "reference_kind":probe.get("quote_reference_kind"),
         "project_start_equity_idr":config.starting_equity,
         "project_risk_budget_1pct_idr":baseline["risk_budget_idr"],
