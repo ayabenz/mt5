@@ -34,8 +34,7 @@ def reconcile(primary,stress):
     same_exit=matched.exit_primary.eq(matched.exit_stress)
     same_lot=(matched.lot_primary-matched.lot_stress).abs().le(1e-9)
     strictly_matched=matched.loc[same_exit&same_lot].copy()
-    if len(strictly_matched):
-        strictly_matched["stress_minus_primary_pnl_idr"]=(
+    strictly_matched["stress_minus_primary_pnl_idr"]=(
             strictly_matched.pnl_idr_stress-strictly_matched.pnl_idr_primary)
     return {"primary_trades":len(primary),"stress_trades":len(stress),
         "matched_entries":len(matched),
