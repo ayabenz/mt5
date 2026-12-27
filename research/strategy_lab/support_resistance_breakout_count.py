@@ -131,7 +131,7 @@ def main():
         "events":events
     }
     Path("breakout-count-report.json").write_text(
-        json.dumps(report,indent=2,allow_nan=False)+"\n")
+        json.dumps(report,indent=2,allow_nan=False,default=json_numpy_scalar)+"\n")
     print("BREAKOUT_COUNTS",json.dumps(report["counts"],sort_keys=True),flush=True)
 
 if __name__=="__main__":
