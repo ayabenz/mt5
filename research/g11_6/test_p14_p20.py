@@ -115,9 +115,9 @@ class MonthlyReplayRegressionTests(unittest.TestCase):
             csv=Path(d)/"ticks.csv";gz=Path(d)/"ticks.csv.gz"
             source=sample()
             with csv.open("w") as out:
-                out.write("timestamp,bidPrice,askPrice\\n")
+                out.write("timestamp,bidPrice,askPrice\n")
                 for timestamp,bid,ask in source.itertuples(index=True,name=None):
-                    out.write(f"{timestamp.value//1_000_000},{bid},{ask}\\n")
+                    out.write(f"{timestamp.value//1_000_000},{bid},{ask}\n")
             m=inspect_csv(csv,"2024-03")
             manifest=Path(d)/"manifest.json"
             manifest.write_text(json.dumps(m))
