@@ -19,7 +19,7 @@ void OnStart()
  int f=FileOpen("p17-demo-broker-economics.csv",FILE_WRITE|FILE_CSV|FILE_ANSI,',');
  if(f==INVALID_HANDLE)
  {Status("P17_BROKER_PROBE_CSV_ERROR");TerminalClose(0);return;}
- FileWrite(f,"symbol","account_currency","minlot","vol_step","vol_max",
+ FileWrite(f,"symbol","account_currency","demo_account_connected","minlot","vol_step","vol_max",
    "tick_size","tick_value_loss","contract_oz","profit_ccy","margin_ccy",
    "bid","ask","spread","quote_reference_kind","stop_level_points",
    "stop_price_distance","loss_buy_minlot","loss_sell_minlot",
@@ -64,9 +64,11 @@ void OnStart()
  bool verified=b && s && lossBuy<0 && lossSell<0;
  // A closed-market currency conversion can return zero despite a successful
  // OrderCalcProfit call. Preserve raw evidence but NEVER promote it as valid.
+ bool connected=(bool)TerminalInfoInteger(TERMINAL_CONNECTED) &&
+   AccountInfoInteger(ACCOUNT_LOGIN)>0 && StringLen(AccountInfoString(ACCOUNT_CURRENCY))>0;
  double buyReq=verified?(-lossBuy)/0.01:0.0;
  double sellReq=verified?(-lossSell)/0.01:0.0;
- FileWrite(f,kSymbol,AccountInfoString(ACCOUNT_CURRENCY),
+ FileWrite(f,kSymbol,AccountInfoString(ACCOUNT_CURRENCY),(int)connected,
   DoubleToString(minlot,8),DoubleToString(step,8),DoubleToString(maxlot,8),
   DoubleToString(ticksize,8),DoubleToString(tickvalue,8),
   DoubleToString(contract,5),SymbolInfoString(kSymbol,SYMBOL_CURRENCY_PROFIT),
@@ -78,7 +80,7 @@ void OnStart()
   (int)m1,(int)m2,m1Err,m2Err,
   (int)b,(int)s,bErr,sErr,(int)verified,0);
  FileFlush(f);FileClose(f);
- if(!verified || !m1 || !m2)
+ if(!connected || !verified || !m1 || !m2)
     Status(StringFormat("P17_BROKER_PARTIAL_ONLY;profit_verified=%d;loss_buy=%.4f;loss_sell=%.4f;margin_buy_ok=%d;margin_sell_ok=%d;buyerr=%d;sellerr=%d;merr=%d;merr2=%d",
        (int)verified,lossBuy,lossSell,(int)m1,(int)m2,bErr,sErr,m1Err,m2Err));
  else Status("P17_BROKER_READONLY_SUCCESS");
