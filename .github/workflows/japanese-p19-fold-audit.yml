@@ -5,6 +5,8 @@ on:
     paths:
       - 'research/g11_6/p19_training_fold_audit.py'
       - 'research/g11_6/test_p19_training_fold_audit.py'
+      - 'research/g11_6/p17_broker_reconcile.py'
+      - 'research/g11_6/test_p17_broker_reconcile.py'
       - '.github/workflows/japanese-p19-fold-audit.yml'
   workflow_dispatch:
 permissions:
@@ -29,7 +31,7 @@ jobs:
       - name: Install smallest audit dependency set
         run: python -m pip install --disable-pip-version-check 'pandas>=2.2,<3'
       - name: P19 fail-closed test suite
-        run: python -m unittest research.g11_6.test_p19_training_fold_audit -v
+        run: python -m unittest research.g11_6.test_p19_training_fold_audit research.g11_6.test_p17_broker_reconcile -v
       - name: Check frozen full-training run without opening validation data
         id: source
         env:
