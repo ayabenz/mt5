@@ -71,8 +71,7 @@ ShutdownTerminal=1
   if(-not $proc.WaitForExit(45000)){throw 'MT5 did not exit after read-only probe'}
   $keys=@('minlot','vol_step','vol_max','tick_size','tick_value_loss',
     'contract_oz','bid','ask','spread','stop_price_distance','loss_buy_minlot',
-    'loss_sell_minlot','margin_buy_minlot','margin_sell_minlot','equity',
-    'free_margin','risk_budget_1pct','required_equity_buy_1pct',
+    'loss_sell_minlot','margin_buy_minlot','margin_sell_minlot','required_equity_buy_1pct',
     'required_equity_sell_1pct')
   $numeric=[ordered]@{}
   foreach($key in $keys){
@@ -97,7 +96,10 @@ ShutdownTerminal=1
     margin_ccy=$row.margin_ccy
     volume_and_risk=$numeric
     stop_level_points=[int]$row.stop_level_points
-    eligible_without_commission=($row.minlot_risk_eligible_without_commission -eq '1')
+    project_equity_scenario_idr=6000000
+    eligible_at_project_6m_without_commission=($row.account_currency -eq 'IDR' -and
+      $numeric.loss_buy_minlot -le 60000 -and $numeric.loss_sell_minlot -le 60000)
+    demo_balance_and_free_margin_redacted=$true
     commission_measured=$false
     source_tick_vs_broker_quote_parity=$false
     actual_order_fills_verified=$false
