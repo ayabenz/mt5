@@ -1,0 +1,74 @@
+name: P15 continuous tick Renko two-month checkpoint proof
+on:
+  push:
+    branches: [research/japanese-p14-p20]
+    paths:
+      - '.github/workflows/japanese-p15-continuous.yml'
+      - 'research/g11_6/p15_continuous_renko.py'
+      - 'research/g11_6/p15_continuous_month.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: p15-continuous-tick
+  cancel-in-progress: true
+jobs:
+  research-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Install research dependencies and rclone
+        run: |
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'numpy>=1.26,<3'
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone
+      - name: Verify state serialization and failure guards
+        run: python -m unittest research.g11_6.test_p14_p20 -v
+      - name: Replay January and February 2023 without resetting account state
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_B64:-}"
+          umask 077
+          conf="$RUNNER_TEMP/p15-continuous-rclone.conf"
+          trap 'rm -f "$conf"; unset RCLONE_CONFIG_B64;rm -rf input' EXIT
+          printf '%s' "$RCLONE_CONFIG_B64" | base64 -d > "$conf"
+          root='13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M'
+          mkdir -p input report
+          for month in 2023-01 2023-02; do
+            remote="hfm-drive:XAUUSD/TICKS_TRAINING_V1/$month"
+            rclone --config "$conf" copyto "$remote/ticks.csv.gz" input/ticks.csv.gz --drive-root-folder-id "$root" --retries 3 --log-level ERROR
+            rclone --config "$conf" copyto "$remote/manifest.json" input/manifest.json --drive-root-folder-id "$root" --retries 3 --log-level ERROR
+            if [ -e report/checkpoint.json ];then
+              python -m research.g11_6.p15_continuous_month --archive input/ticks.csv.gz --manifest input/manifest.json --prior report/checkpoint.json --output report/next.json
+            else
+              python -m research.g11_6.p15_continuous_month --archive input/ticks.csv.gz --manifest input/manifest.json --output report/next.json
+            fi
+            mv report/next.json report/checkpoint.json
+            rm -rf input
+            mkdir -p input
+          done
+          python - <<'PY'
+          import json
+          r=json.load(open("report/checkpoint.json"))
+          assert r["months"]==["2023-01","2023-02"]
+          assert r["continuous_simulation"] is True
+          assert r["complete_training_window"] is False
+          assert r["approved"] is False
+          assert r["orders_sent"]==0 and r["holdout_evaluated"] is False
+          print("P15_ACCOUNT_STATE_PERSISTS_ACROSS_MONTHS",r["state"]["signals"],r["state"]["trades"],r["state"]["minlot_reject"])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p15-continuous-training-2023jan-feb
+          path: report/checkpoint.json
+          if-no-files-found: warn
+          retention-days: 30
