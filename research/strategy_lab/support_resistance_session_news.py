@@ -147,6 +147,11 @@ def summarize(rows):
         raise AssertionError("News status partition mismatch")
     return out
 
+def json_safe(value):
+    if isinstance(value,pd.Timestamp):
+        return value.isoformat()
+    return json_numpy_scalar(value)
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--news-json",default=None)
@@ -183,7 +188,7 @@ def main():
         "source_sha256":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
         "summary":metrics,"events":rows}
     Path("breakout-session-news-report.json").write_text(
-        json.dumps(report,default=json_numpy_scalar,allow_nan=False,indent=2)+"\n")
+        json.dumps(report,default=json_safe,allow_nan=False,indent=2)+"\n")
     for name,item in metrics.items():
         print("SESSION_NEWS_RESULT",name,json.dumps(item),flush=True)
     print("SESSION_NEWS_COMPLETE",len(rows),flush=True)
