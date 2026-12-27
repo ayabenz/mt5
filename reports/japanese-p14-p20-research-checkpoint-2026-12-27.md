@@ -21,3 +21,13 @@
 - P20 independent validation May 2025–Jan 2026 remains closed pending frozen candidate and verified training-only walk-forward. Feb–Nov 2026 holdout must not be used.
 
 **No proven profitable strategy. No deployment approval.**
+
+## Verified completion update — 27 Dec 2026
+
+- [Full 28-month continuous tick run #52067534143](https://github.com/ayabenz/mt5/actions/runs/52067534143) **SUCCESS**: all 28 archived training months, 115,816,857 tick records previously reconciled against manifests; **10,791 Renko reversals; 0 executed trades; 5,352 minimum-lot rejections; 0 closed P&L; 0 observed equity drawdown**. PF **undefined** because no fills. DD=0 is not an edge, only lack of positions. Account and Renko state persisted across month boundaries. The numerical broker economics remain assumptions.
+- [P19 verified fold-audit #52076196713](https://github.com/ayabenz/mt5/actions/runs/52076196713) **SUCCESS**: 8 audit/regression tests, 28 SHA256 month references, 4/4 retrospective training folds **ABSTAIN**; no independent candidate selection and no true walk-forward certification.
+- [P20 full-training promotion decision #52076280339](https://github.com/ayabenz/mt5/actions/runs/52076280339) **SUCCESS** as a **NO-GO risk gate**: 4 unit tests, explicit blockers: no executed trades, minlot risk, PF undefined, actual broker OrderCalcProfit unavailable, MQL5 tick-event parity missing, historical high-impact USD news missing, independent training selection missing. No validation, holdout, or orders.
+- [P17 demo probe #52068687093](https://github.com/ayabenz/mt5/actions/runs/52068687093): GitHub workflow SUCCESS does **not** imply broker certification. Metadata minlot 0.01 and contract size 100, but demo connection not established, account currency empty, adverse OrderCalcProfit loss 0, OrderCalcMargin unavailable. **Broker parity still false.**
+- [P15 isolated hypothetical capital sensitivity #52056266470](https://github.com/ayabenz/mt5/actions/runs/52056266470): March 2024 with **hypothetical** IDR10m and <=1% risk: Renko PF0.961, Ichimoku TK PF1.142, Heikin-Ashi PF0.957, engulfing PF0.880; these values are NOT deployment results or parameter-selection evidence.
+
+**Decision:** Training replay infrastructure works; tested strategies have not demonstrated sufficient executable opportunity and P20 must remain fail-closed. Wait for independently verified demo broker contract economics, real historical news treatment, Python–MT5 tick event parity, and frozen training-only walk-forward before any new strategy selection or May2025–Jan2026 validation. Untouched holdout Feb–Nov2026 remains sealed.
