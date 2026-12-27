@@ -1,0 +1,65 @@
+name: P20 fail-closed promotion evidence audit (training only)
+on:
+  push:
+    branches: [research/japanese-p14-p20]
+    paths:
+      - 'research/g11_6/p20_promotion_audit.py'
+      - 'research/g11_6/test_p20_promotion_audit.py'
+      - '.github/workflows/japanese-p20-no-go-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: japanese-p20-no-go-training-only
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install minimal audit dependencies
+        run: python -m pip install --disable-pip-version-check 'pandas>=2.2,<3'
+      - name: Verify P20 does not permit accidental independent testing
+        run: python -m unittest research.g11_6.test_p20_promotion_audit -v
+      - name: Fetch pinned full-training and P19 audit artifacts, never market data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p input/continuous input/folds output
+          gh run download 52067534143 -R "$GITHUB_REPOSITORY" -n p15-28month-continuous-renko-training-checkpoint -D input/continuous
+          gh run download 52076196713 -R "$GITHUB_REPOSITORY" -n p19-training-only-fold-audit -D input/folds
+          test -s input/continuous/checkpoint.json
+          test -s input/folds/folds.json
+      - name: Produce auditable NO-GO decision
+        run: |
+          set -euo pipefail
+          python -m research.g11_6.p20_promotion_audit --checkpoint input/continuous/checkpoint.json --folds input/folds/folds.json --output output/decision.json
+          python - <<'PY'
+          import json
+          r=json.load(open('output/decision.json'))
+          assert r['source_months']==28 and r['source_tick_hashes']==28
+          assert r['executed_trades']==0 and r['minimum_lot_rejected']==5352
+          assert r['folds_abstained']==4 and not r['promote']
+          assert not r['independent_validation_permitted']
+          assert not r['untouched_holdout_permitted']
+          assert not r['broker_orders_permitted']
+          print('P20_FAIL_CLOSED_CERTIFIED_TRAINING_NO_GO')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: japanese-p20-training-only-no-go-decision
+          path: output/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Clean checkpoints from runner
+        if: always()
+        run: rm -rf input
