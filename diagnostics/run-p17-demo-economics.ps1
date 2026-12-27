@@ -89,9 +89,8 @@ ShutdownTerminal=1
     }
     $numeric[$key]=$value
   }
-  if($numeric.minlot -le 0 -or $numeric.contract_oz -le 0 -or
-     $numeric.loss_buy_minlot -le 0 -or $numeric.loss_sell_minlot -le 0){
-    throw 'Invalid actual broker minimum-lot economics'
+  if($numeric.minlot -le 0 -or $numeric.contract_oz -le 0){
+    throw 'Invalid demo broker volume or contract specification'
   }
   $result=[ordered]@{
     schema=1
@@ -100,6 +99,11 @@ ShutdownTerminal=1
     symbol='XAUUSD'
     account_currency=$row.account_currency
     quote_reference_kind=$row.quote_reference_kind
+    loss_per_minlot_verified=($row.losses_verified_positive -eq '1')
+    profit_buy_calc_ok=($row.profit_buy_calc_ok -eq '1')
+    profit_sell_calc_ok=($row.profit_sell_calc_ok -eq '1')
+    profit_buy_error_code=[int]$row.profit_buy_error
+    profit_sell_error_code=[int]$row.profit_sell_error
     margin_calculation_verified=($row.margin_buy_calc_ok -eq "1" -and $row.margin_sell_calc_ok -eq "1")
     margin_buy_error_code=[int]$row.margin_buy_error
     margin_sell_error_code=[int]$row.margin_sell_error
@@ -109,7 +113,7 @@ ShutdownTerminal=1
     volume_and_risk=$numeric
     stop_level_points=[int]$row.stop_level_points
     project_equity_scenario_idr=6000000
-    eligible_at_project_6m_without_commission=($row.account_currency -eq 'IDR' -and
+    eligible_at_project_6m_without_commission=($row.losses_verified_positive -eq '1' -and $row.account_currency -eq 'IDR' -and
       $numeric.loss_buy_minlot -le 60000 -and $numeric.loss_sell_minlot -le 60000)
     demo_balance_and_free_margin_redacted=$true
     commission_measured=$false
