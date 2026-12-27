@@ -145,7 +145,7 @@ void ProcessRenkoTick(const MqlTick &q){
  if(renkoAuditLastMs!=0 && q.time_msc<renkoAuditLastMs){
   Print("JAPANESE_TICK_ORDER_ERROR");return;
  }
- if(renkoAuditLastMs!=0 && q.time_msc-renkoAuditLastMs>72LL*60*60*1000){
+ if(renkoAuditLastMs!=0 && q.time_msc-renkoAuditLastMs>((long)72*60*60*1000)){
   renkoAuditAnchor=0.0;renkoAuditDirection=0;
  }
  renkoAuditLastMs=q.time_msc;
