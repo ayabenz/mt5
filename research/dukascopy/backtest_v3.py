@@ -103,7 +103,7 @@ def signals(df):
 
 def simulate(df, decision, commission, slippage, cash=6_000_000.,
              fx=18_000., risk=.02, include_trades=False, exit_policy=None,
-             diagnostic_only=False):
+             diagnostic_only=False, daily_dd_limit=.05):
     """Simulate entry at first quote (M1 open) after completed M5 signal.
 
     In the entry minute, check STOP before TP (conservative path when OHLC
@@ -111,6 +111,8 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
     Equity gate uses adverse M1 extremes, not only closing marks. These
     approximations cannot replace tick-level broker execution.
     """
+    if not (0 < daily_dd_limit <= .05):
+        raise ValueError("Invalid daily drawdown limit")
     if type(diagnostic_only) is not bool:
         raise ValueError("diagnostic_only must be boolean")
     if diagnostic_only and risk != .001:
@@ -201,10 +203,10 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
         adverse_equity=cash+unrealized(bar,pos,adverse=True)
         peak=max(peak,cash)
         dd_max=max(dd_max,(peak-min(cash,adverse_equity))/peak)
-        if adverse_equity<=day_start*.95 or cash<=day_start*.95:
+        if adverse_equity<=day_start*(1-daily_dd_limit) or cash<=day_start*(1-daily_dd_limit):
             if (not day_blocked and
                 (not diagnostic_only or diagnostic_daily_recorded!=ts.date())):
-                risk_events.append({"time":ts.isoformat(),"type":"daily_5pct"})
+                risk_events.append({"time":ts.isoformat(),"type":"daily_limit"})
                 if diagnostic_only:diagnostic_daily_recorded=ts.date()
             if not diagnostic_only:
                 day_blocked=True
@@ -227,11 +229,20 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
         if spread<0 or spread>.50:
             rejected["spread"]+=1
             continue
-        dist=sl_atr*float(row["atr14"])
-        if not math.isfinite(dist) or dist<=0:
+        entry=(bar.ask_open if direction==1 else bar.bid_open)+direction*slippage
+        atr=float(row["atr14"])
+        dist=sl_atr*atr
+        target=rr*dist
+        if "sr_sl_price" in row.index and pd.notna(row["sr_sl_price"]):
+            dist=(entry-float(row["sr_sl_price"]))*direction
+        if "sr_tp_price" in row.index and pd.notna(row["sr_tp_price"]):
+            target=(float(row["sr_tp_price"])-entry)*direction
+        # Fail closed for malformed S/R exits and implausible reward distances.
+        if (not all(map(math.isfinite,(dist,target,atr))) or atr<=0 or
+            dist < .25*atr or dist>4*atr or target < 1.5*dist or
+            target>12*atr):
             rejected["invalid_signal"]+=1
             continue
-        entry=(bar.ask_open if direction==1 else bar.bid_open)+direction*slippage
         per_lot_loss=(dist+slippage)*100*fx+2*commission*fx
         budget=max(0.,min(cash,adverse_equity))*risk
         # Shadow fractional lots avoid minimum-lot censoring at 0.1% risk;
@@ -243,7 +254,7 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
             continue
         pos=dict(risk_budget_idr=lot*per_lot_loss,entry_atr14=float(row["atr14"]),
                  entry=entry,sl=entry-direction*dist,
-                 tp=entry+direction*rr*dist,lot=min(lot,100),
+                 tp=entry+direction*target,lot=min(lot,100),
                  dir=direction,time=ts,
                  source_features={k:float(row[k]) for k in
                     ("rel_volume","body_strength","trend_sep_atr") if k in row.index})
@@ -272,14 +283,14 @@ def simulate(df, decision, commission, slippage, cash=6_000_000.,
             pos=None
             peak=max(peak,cash)
             dd_max=max(dd_max,(peak-cash)/peak)
-            if not diagnostic_only and cash<=day_start*.95:
+            if not diagnostic_only and cash<=day_start*(1-daily_dd_limit):
                 day_blocked=True
             if not diagnostic_only and (cash<=initial*.90 or dd_max>=.10):
                 halted=True
         else:
             adverse_equity=cash+unrealized(bar,pos,adverse=True)
             dd_max=max(dd_max,(peak-adverse_equity)/peak)
-            if not diagnostic_only and adverse_equity<=day_start*.95:
+            if not diagnostic_only and adverse_equity<=day_start*(1-daily_dd_limit):
                 day_blocked=True
             if not diagnostic_only and (adverse_equity<=initial*.90 or dd_max>=.10):
                 halted=True
