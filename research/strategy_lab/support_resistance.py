@@ -38,7 +38,7 @@ def zones(bars, minutes, prefix):
             rows.append(row)
     return pd.DataFrame(rows).sort_values("available")
 
-def build(frame):
+def build(frame, return_context=False):
     m=indicator_bars(closed_bars(frame,"5min",5))
     m["decision"]=m.index+pd.Timedelta(minutes=5)
     for freq,n,p in [("15min",15,"m"),("1h",60,"h"),("4h",240,"f")]:
@@ -80,7 +80,7 @@ def build(frame):
         x=m.set_index("decision")[["atr14","segment"]].copy()
         x["signal"]=np.select([a&~b,b&~a],[1,-1],default=0)
         out[f"SR-{i+1:02d}"]=x
-    return out
+    return (out,m) if return_context else out
 
 def main():
     frame=pd.concat([pd.read_parquet(Path("input")/f"{y}.parquet") for y in (2023,2024,2025)]).sort_index()
