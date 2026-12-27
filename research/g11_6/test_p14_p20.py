@@ -8,6 +8,8 @@ from research.g11_6.p15_p16_tick_backtest import ExecutionConfig,simulate_ticks
 from research.g11_6.p17_mql_parity import compare as parity_compare
 from research.g11_6.p18_japanese_signals import closed_m5,signals_by_strategy,FROZEN_STRATEGIES
 from research.g11_6.p19_p20_validation import MONTHS,training_coverage,fold_boundaries,frozen_candidate,validate_requested_period
+from research.g11_6.p16_minlot_diagnostic import budget_diagnostic
+from research.g11_6.p14_coverage_audit import audit as audit_manifests
 
 def sample():
     ts=pd.date_range("2024-03-05 08:00:00",periods=30,freq="min",tz="UTC")
@@ -61,6 +63,22 @@ class EngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):simulate_ticks(sample().iloc[::-1],self.config())
         bad=sample();bad.loc[bad.index[0],"ask"]=0
         with self.assertRaises(ValueError):simulate_ticks(bad,self.config())
+
+class MinimumLotExplanationTests(unittest.TestCase):
+    def test_base_equity_below_realistic_min_lot_risk_budget(self):
+        config=ExecutionConfig(technical_only_no_news=True)
+        d=budget_diagnostic(config)
+        self.assertFalse(d["min_lot_eligible_under_config"])
+        self.assertEqual(d["risk_budget_idr"],60000)
+        self.assertGreater(d["minimum_lot_loss_idr"],d["risk_budget_idr"])
+        self.assertFalse(d["recommend_deposit_or_raise_risk"])
+    def test_higher_equity_does_not_change_risk_percentage(self):
+        from dataclasses import replace
+        config=replace(ExecutionConfig(technical_only_no_news=True),
+                       starting_equity=10_000_000)
+        d=budget_diagnostic(config)
+        self.assertTrue(d["min_lot_eligible_under_config"])
+        self.assertEqual(d["risk_pct"],1.0)
 
 class ParityTests(unittest.TestCase):
     def test_missing_metaeditor_log_fails(self):
