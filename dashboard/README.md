@@ -4,7 +4,7 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Propose one bounded strategy hypothesis**
+**Sedang berjalan: train — Risk and strategy tests**
 
 - Run terakhir: [#52169686371](https://github.com/ayabenz/mt5/actions/runs/52169686371) — `in\_progress` / `belum selesai`.
 - Waktu mulai run: `2026-12-27T20:51:15Z` (UTC).
