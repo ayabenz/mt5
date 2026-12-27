@@ -10,6 +10,7 @@ on:
       - 'research/g11_6/p18_tick_pilot.py'
       - 'research/g11_6/p19_p20_validation.py'
       - 'research/g11_6/test_p14_p20.py'
+      - 'research/g11_6/p16_minlot_diagnostic.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +32,16 @@ jobs:
         run: python -m pip install --disable-pip-version-check 'numpy>=1.26,<3' 'pandas>=2.2,<3'
       - name: Test all safety and chronological boundaries
         run: python -m unittest research.g11_6.test_p14_p20 -v
+      - name: Explain minimum-lot risk budget without relaxing policy
+        run: |
+          python -m research.g11_6.p16_minlot_diagnostic --output report/minlot-diagnostic.json
+          python - <<'PY'
+          import json
+          d=json.load(open("report/minlot-diagnostic.json"))
+          assert d["min_lot_eligible_under_config"] is False
+          assert d["risk_pct"]<=1.0 and d["recommend_deposit_or_raise_risk"] is False
+          print("P16_MINIMUM_LOT_RISK_GATE_CONFIRMED")
+          PY
       - name: Download one historical training day of actual quotes
         run: |
           set -euo pipefail
