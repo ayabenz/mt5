@@ -19,7 +19,8 @@ class FirstPassageContracts(unittest.TestCase):
         result=first_passage(f,a,1.5,1.)
         self.assertEqual(result["outcome"],"favorable_first")
         self.assertEqual(result["minutes_to_first_favorable"],3)
-        self.assertEqual(first_passage(f,a,2.,1.)["outcome"],"adverse_first")
+        self.assertEqual(first_passage(f,a,2.,1.)["outcome"],"ambiguous_same_m1")
+        self.assertEqual(first_passage(f,a,2.,.3)["outcome"],"adverse_first")
         self.assertEqual(first_passage(f,a,3.,2.)["outcome"],"neither")
     def test_same_bar_hits_are_ambiguous(self):
         f=np.array([.1,1.6])
