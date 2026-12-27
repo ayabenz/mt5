@@ -25,7 +25,9 @@ void OnStart()
    "stop_price_distance","loss_buy_minlot","loss_sell_minlot",
    "margin_buy_minlot","margin_sell_minlot",
    "required_equity_buy_1pct","required_equity_sell_1pct",
-   "margin_buy_calc_ok","margin_sell_calc_ok","margin_buy_error","margin_sell_error","orders_sent");
+   "margin_buy_calc_ok","margin_sell_calc_ok","margin_buy_error","margin_sell_error",
+   "profit_buy_calc_ok","profit_sell_calc_ok","profit_buy_error","profit_sell_error",
+   "losses_verified_positive","orders_sent");
  if(!SymbolSelect(kSymbol,true))
  {FileClose(f);Status("P17_BROKER_SYMBOL_SELECT_ERROR");TerminalClose(0);return;}
  MqlTick quote;ZeroMemory(quote);
@@ -59,15 +61,11 @@ void OnStart()
  ResetLastError();
  bool m2=OrderCalcMargin(ORDER_TYPE_SELL,kSymbol,minlot,bid,marginSell);
  int m2Err=GetLastError();
- if(!b||!s||lossBuy>=0||lossSell>=0)
- {
-   FileClose(f);
-   Status(StringFormat("P17_ORDER_CALC_UNAVAILABLE;buy=%d;buyerr=%d;sell=%d;sellerr=%d;marginbuy=%d;merr=%d;marginsell=%d;merr2=%d",
-    (int)b,bErr,(int)s,sErr,(int)m1,m1Err,(int)m2,m2Err));
-   TerminalClose(0);return;
- }
- double buyReq=(-lossBuy)/0.01;
- double sellReq=(-lossSell)/0.01;
+ bool verified=b && s && lossBuy<0 && lossSell<0;
+ // A closed-market currency conversion can return zero despite a successful
+ // OrderCalcProfit call. Preserve raw evidence but NEVER promote it as valid.
+ double buyReq=verified?(-lossBuy)/0.01:0.0;
+ double sellReq=verified?(-lossSell)/0.01:0.0;
  FileWrite(f,kSymbol,AccountInfoString(ACCOUNT_CURRENCY),
   DoubleToString(minlot,8),DoubleToString(step,8),DoubleToString(maxlot,8),
   DoubleToString(ticksize,8),DoubleToString(tickvalue,8),
@@ -77,10 +75,12 @@ void OnStart()
   stops,DoubleToString(stop,5),DoubleToString(-lossBuy,2),DoubleToString(-lossSell,2),
   DoubleToString(marginBuy,2),DoubleToString(marginSell,2),
   DoubleToString(buyReq,2),DoubleToString(sellReq,2),
-  (int)m1,(int)m2,m1Err,m2Err,0);
+  (int)m1,(int)m2,m1Err,m2Err,
+  (int)b,(int)s,bErr,sErr,(int)verified,0);
  FileFlush(f);FileClose(f);
- if(!m1 || !m2)
-    Status(StringFormat("P17_MARGIN_NOT_VERIFIED;buy_error=%d;sell_error=%d",m1Err,m2Err));
+ if(!verified || !m1 || !m2)
+    Status(StringFormat("P17_BROKER_PARTIAL_ONLY;profit_verified=%d;loss_buy=%.4f;loss_sell=%.4f;margin_buy_ok=%d;margin_sell_ok=%d;buyerr=%d;sellerr=%d;merr=%d;merr2=%d",
+       (int)verified,lossBuy,lossSell,(int)m1,(int)m2,bErr,sErr,m1Err,m2Err));
  else Status("P17_BROKER_READONLY_SUCCESS");
  PrintFormat("P17_DEMO_BROKER_OBSERVED;reference=%s;minlot=%.4f;contract=%.2f;buy_loss=%.2f;sell_loss=%.2f;orders_sent=0",
    quoteKind,minlot,contract,-lossBuy,-lossSell);
