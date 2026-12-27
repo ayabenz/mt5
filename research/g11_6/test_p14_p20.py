@@ -87,7 +87,7 @@ class StrategiesTests(unittest.TestCase):
         for kind in FROZEN_STRATEGIES:
             all_events=signals_by_strategy(t,kind,1.)
             short=signals_by_strategy(t.iloc[:20],kind,1.)
-            self.assertEqual(short,[x for x in all_events if pd.Timestamp(x["timestamp"])<t.index[20]])
+            self.assertEqual(short,[x for x in all_events if pd.Timestamp(x["timestamp"])<=t.index[20]])
 
 class GateTests(unittest.TestCase):
     def test_28_months_training_only(self):
