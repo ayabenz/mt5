@@ -4,7 +4,7 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Install fixed research dependencies**
+**Sedang berjalan: train — Dependencies**
 
 - Run terakhir: [#52137343143](https://github.com/ayabenz/mt5/actions/runs/52137343143) — `in\_progress` / `belum selesai`.
 - Waktu mulai run: `2026-12-27T16:25:27Z` (UTC).
