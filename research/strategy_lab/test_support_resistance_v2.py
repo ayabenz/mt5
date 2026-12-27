@@ -23,6 +23,26 @@ class SRVariantContracts(unittest.TestCase):
         self.assertEqual(result["trades"],1)
         self.assertEqual(result["trade_ledger"][0]["reason"],"stop")
         self.assertEqual(result["risk_per_trade_pct"],1.)
+    def test_zone_stop_reprices_fixed_rr_target(self):
+        # Entry at 100.30, zone SL=99.00 -> 1.30 risk and 1.95 reward.
+        # The old bug used an ATR-based TP at 102.55 independently
+        # of the actual stop. A valid 1.5R TP should be 102.25.
+        frame=bar_frame([(100,100.1,99.9),(100,102.3,99.9)])
+        entry=pd.DataFrame({"signal":[1],"atr14":[1.],"segment":[0],
+                            "sr_sl_price":[99.]},index=[frame.index[0]])
+        result=simulate(frame,entry,0,0,risk=.01,include_trades=True,
+                        daily_dd_limit=.03)
+        self.assertEqual(result["rejected"]["invalid_signal"],0)
+        self.assertEqual(result["trades"],1)
+        self.assertEqual(result["trade_ledger"][0]["reason"],"take")
+        self.assertAlmostEqual(result["trade_ledger"][0]["realized_r_multiple"],1.5,places=4)
+    def test_zone_stop_invalid_if_target_exceeds_guard(self):
+        frame=bar_frame([(100,100.1,99.9)])
+        entry=pd.DataFrame({"signal":[1],"atr14":[1.],"segment":[0],
+                            "sr_sl_price":[95.]},index=[frame.index[0]])
+        result=simulate(frame,entry,0,0,risk=.01,daily_dd_limit=.03)
+        self.assertEqual(result["rejected"]["invalid_signal"],1)
+
     def test_bad_zone_target_rejected(self):
         frame=bar_frame([(100,100.1,99.9)])
         entry=pd.DataFrame({"signal":[1],"atr14":[1.],"segment":[0],
