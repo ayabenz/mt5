@@ -101,6 +101,12 @@ def summarize(events):
     return {period:{key:int(value) for key,value in counters.items()}
             for period,counters in result.items()}
 
+def json_numpy_scalar(value):
+    """Normalize NumPy scalars without silently stringifying unknown objects."""
+    if isinstance(value,np.generic):
+        return value.item()
+    raise TypeError(f"Unsupported report type: {type(value).__name__}")
+
 def main():
     files=[Path("input")/f"{year}.parquet" for year in (2023,2024,2025)]
     market=pd.concat([pd.read_parquet(p) for p in files]).sort_index()
