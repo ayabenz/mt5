@@ -15,7 +15,7 @@ permissions:
   actions: read
 concurrency:
   group: japanese-p7-p13-validation
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   tick-and-risk:
     runs-on: ubuntu-latest
