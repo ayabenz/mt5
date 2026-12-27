@@ -28,7 +28,7 @@ jobs:
     environment: hfm-demo-testing
     env:
       MONTH: ${{ github.event_name == 'workflow_dispatch' && inputs.month || '2024-03' }}
-      UPLOAD: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_drive || false }}
+      UPLOAD: ${{ github.event_name == 'push' || inputs.upload_drive }}
     steps:
       - uses: actions/checkout@v6
         with:
