@@ -127,7 +127,7 @@ def summarize(rows):
         for origin in ("breakout","retest"):
             horizons={}
             for horizon in HORIZONS:
-                valid=[r["observations"][origin][str(horizon)]
+                valid=[r["observations"][origin].get(str(horizon))
                     for r in subset if origin in r["observations"] and
                     r["observations"][origin][str(horizon)] is not None]
                 item={"eligible":len(valid),
