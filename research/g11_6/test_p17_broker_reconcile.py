@@ -2,7 +2,7 @@ import unittest
 from research.g11_6.p17_broker_reconcile import reconcile
 
 def fake():
-    return {"source":"HFM Demo4 live symbol specification read-only",
+    return {"source":"HFM Demo4 terminal symbol specification read-only","broker_session_connected":True,
       "symbol":"XAUUSD","orders_sent":0,"trading_approved":False,
       "account_currency":"IDR","quote_reference_kind":"synthetic_weekend_reference",
       "commission_measured":False,
@@ -18,6 +18,12 @@ class BrokerTests(unittest.TestCase):
         self.assertFalse(result["broker_ordercalcprofit_necessary_budget_test"])
         self.assertFalse(result["fresh_broker_quote_verified"])
         self.assertTrue(result["broker_spec_matches_model_assumptions"])
+    def test_offline_broker_session_is_not_verified(self):
+        data=fake();data["broker_session_connected"]=False
+        data["loss_per_minlot_verified"]=True
+        result=reconcile(data)
+        self.assertFalse(result["profit_loss_verified"])
+        self.assertFalse(result["broker_ordercalcprofit_necessary_budget_test"])
     def test_wrong_account_currency_not_converted(self):
         data=fake();data["account_currency"]="USD"
         result=reconcile(data)
