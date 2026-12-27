@@ -6,6 +6,7 @@ on:
       - '.github/workflows/japanese-p15-continuous.yml'
       - 'research/g11_6/p15_continuous_renko.py'
       - 'research/g11_6/p15_continuous_month.py'
+      - 'research/g11_6/test_p14_p20.py'
   workflow_dispatch:
 permissions:
   contents: read
