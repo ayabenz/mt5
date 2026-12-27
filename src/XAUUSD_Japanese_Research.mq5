@@ -56,6 +56,8 @@ void Save(string n,double v){if(!tester) GlobalVariableSet(key+n,v);}
 double Load(string n,double fallback){if(!tester && GlobalVariableCheck(key+n)) return GlobalVariableGet(key+n); return fallback;}
 int DateId(datetime t){MqlDateTime d; TimeToStruct(t,d); return d.year*10000+d.mon*100+d.day;}
 int OnInit(){
+ // P13 fail-closed. Orders prohibited until independent tick and MT5 parity passes.
+ if(EnableOrders){Print("RESEARCH_LOCK: no trading until P13 parity certification");return INIT_PARAMETERS_INCORRECT;}
  if(_Symbol!="XAUUSD_HISTDATA" || RiskPercent<=0 || RiskPercent>1.0 || SL_ATR<=0 || RewardRisk<=0 || ATRPeriod<2 || RenkoBrickPrice<=0 || DailyDDPercent<=0 || DailyDDPercent>3.0 || MaxDDPercent<=0 || MaxDDPercent>10.0 || MaxDDPercent<DailyDDPercent || SessionStartHour<0 || SessionStartHour>23 || SessionEndHour<0 || SessionEndHour>23 || NewsBeforeMinutes<0 || NewsAfterMinutes<0 || MaxSpreadPrice<=0 || BE_R<0 || BE_OffsetPrice<0 || TrailStartR<0 || TrailDistanceR<=0 || EstimatedRoundTurnCommissionPerLot<0 || DeviationPoints<0) return INIT_PARAMETERS_INCORRECT;
  tester=(bool)MQLInfoInteger(MQL_TESTER);
  if(tester && UseNews && !AllowTesterWithoutNews){Print("Calendar unavailable in tester. Explicitly set AllowTesterWithoutNews=true for technical-only backtest.");return INIT_PARAMETERS_INCORRECT;}
@@ -158,6 +160,17 @@ int Signal(double &atr){
 void OnTick(){
  MqlTick q;
  if(!SymbolInfoTick(_Symbol,q)||q.bid<=0||q.ask<q.bid){CountDiag(D_INVALID_QUOTE);return;}
+ // Signal audit only: no PositionModify, PositionClose, Buy or Sell reachable.
+ if(!EnableOrders){
+  datetime closed=iTime(_Symbol,PERIOD_M5,1);
+  if(closed>0 && closed!=lastBar){
+   lastBar=closed;
+   double audit_atr=0.0;
+   int audit_signal=Signal(audit_atr);
+   if(tester)Print("JAPANESE_SIGNAL_ONLY;closed_m5=",TimeToString(closed,TIME_DATE|TIME_MINUTES),";side=",audit_signal,";atr=",DoubleToString(audit_atr,6),";mode=",(int)JapaneseMode);
+  }
+  return;
+ }
  CheckDD();Manage(q);
  datetime bar=iTime(_Symbol,PERIOD_M5,0);
  if(bar<=0||bar==lastBar)return;
