@@ -61,6 +61,21 @@ jobs:
           assert r['holdout_evaluated'] is False
           print("P14_TRAINING_MONTH_MANIFEST_SET_VERIFIED")
           PY
+      - name: Evaluate risk feasibility and abstaining P19/P20 gates
+        run: |
+          python -m research.g11_6.p16_minlot_diagnostic --output report/minlot.json
+          python - <<'PY'
+          import json
+          from research.g11_6.p19_p20_validation import write_status
+          coverage=json.load(open("report/coverage.json"))
+          risk=json.load(open("report/minlot.json"))
+          report=write_status("report/p19-p20-readiness.json",coverage)
+          assert report["training_only"]
+          assert report["strategy_approved"] is False
+          assert report["independent_validation_permitted"] is False
+          assert risk["min_lot_eligible_under_config"] is False
+          print("P19_P20_FAIL_CLOSED",coverage["verified_months"],risk["minimum_lot_loss_idr"])
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
