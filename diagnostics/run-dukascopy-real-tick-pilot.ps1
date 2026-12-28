@@ -11,6 +11,7 @@ $csv=Join-Path $base 'pilot-mt5-ticks.csv'
 if($meta.day_utc -ne '2024-03-05' -or $meta.synthetic_tick_generation -ne $false -or
    $meta.observed_quote_provenance -ne $true -or $meta.tick_count -lt 1000 -or
    !(Test-Path $csv)){throw 'P0 provenance not established'}
+if((Get-FileHash $csv -Algorithm SHA256).Hash.ToLowerInvariant() -cne $meta.mt5_csv_sha256){throw 'MT5 import CSV checksum differs from P0 source provenance'}
 $files=Join-Path $home 'MQL5/Files'
 $work=Join-Path $env:RUNNER_TEMP 'pilot-real-tick'
 New-Item -ItemType Directory -Force $files,$work,(Join-Path $env:GITHUB_WORKSPACE 'output')|Out-Null
