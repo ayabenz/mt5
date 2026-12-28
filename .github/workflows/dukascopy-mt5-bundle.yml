@@ -1,0 +1,97 @@
+name: Dukascopy MT5 six-year reusable annual snapshot bundle
+on:
+  push:
+    branches: ['feature/dukascopy-mt5-cache']
+    paths:
+      - '.github/workflows/dukascopy-mt5-bundle.yml'
+      - 'scripts/verify-dukascopy-mt5-bundle.ps1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dukascopy-sixyear-native-bundle
+  cancel-in-progress: false
+jobs:
+  verified-cache-bundle:
+    runs-on: windows-latest
+    timeout-minutes: 80
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate PowerShell syntax without downloading datasets
+        shell: pwsh
+        run: |
+          $tokens=$null;$errors=$null
+          [Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/verify-dukascopy-mt5-bundle.ps1'),[ref]$tokens,[ref]$errors)|Out-Null
+          if(@($errors).Count -gt 0){throw 'PowerShell bundle script syntax invalid'}
+      - name: Install HFM MT5 in nontrading mode
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: dukascopy-rclone-v1.76.1-windows-portable
+      - name: Verify rclone or install safe portable copy
+        shell: pwsh
+        run: |
+          $r=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(!(Test-Path $r)){
+            choco install rclone --version=1.76.1 -y --no-progress
+            if($LASTEXITCODE -ne 0){throw 'rclone install failed'}
+            $binary=Get-ChildItem (Join-Path $env:ProgramData 'chocolatey/lib/rclone.portable/tools') -Filter rclone.exe -Recurse -File|Select-Object -First 1
+            if(!$binary){throw 'Portable rclone missing'}
+            New-Item -ItemType Directory -Force (Split-Path $r -Parent)|Out-Null
+            Copy-Item $binary.FullName $r -Force
+          }
+          & $r version
+          if($LASTEXITCODE -ne 0){throw 'Invalid rclone binary'}
+      - name: Fingerprint all six original source manifests
+        id: sources
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          if(!$env:RCLONE_CONFIG_B64){throw 'Missing Drive configuration'}
+          $cfg=Join-Path $env:RUNNER_TEMP 'duka-fingerprint.conf'
+          try{
+            [IO.File]::WriteAllBytes($cfg,[Convert]::FromBase64String($env:RCLONE_CONFIG_B64))
+            $pieces=@()
+            foreach($y in 2021..2026){
+              $path=Join-Path $env:RUNNER_TEMP "$y.manifest.json"
+              & '.tools/rclone/rclone.exe' --config $cfg copyto "hfm-drive:XAUUSD/M1/$y.manifest.json" $path --drive-root-folder-id '13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M' --log-level ERROR
+              if($LASTEXITCODE -ne 0){throw 'Source manifest missing'}
+              $m=Get-Content $path -Raw|ConvertFrom-Json
+              if($m.symbol -ne 'XAUUSD' -or $m.timeframe -ne 'M1' -or $m.parquet_sha256 -notmatch '^[a-f0-9]{64}$'){throw 'Source manifest invalid'}
+              $pieces+=("{0}:{1}:{2}" -f $y,$m.parquet_sha256,$m.rows)
+            }
+            $fingerprint=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($pieces -join '|')))).ToLowerInvariant()
+            "fingerprint=$fingerprint" >> $env:GITHUB_OUTPUT
+            Write-Host 'DUKA_BUNDLE_SOURCE_FINGERPRINT_VERIFIED=true'
+          }finally{Remove-Item $cfg -Force -ErrorAction SilentlyContinue}
+      - name: Restore immutable six-year cache bundle
+        uses: actions/cache/restore@v4
+        id: bundle
+        with:
+          path: .dukascopy-bundle-cache/
+          key: dukascopy-mt5-yearbundle-v1-${{ steps.sources.outputs.fingerprint }}
+      - name: Verify six cached annual archives through actual MT5 CopyRates
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/verify-dukascopy-mt5-bundle.ps1
+      - name: Save verified six-year native bundle
+        if: success() && steps.bundle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .dukascopy-bundle-cache/
+          key: dukascopy-mt5-yearbundle-v1-${{ steps.sources.outputs.fingerprint }}
+      - name: Export provenance manifest (no account data)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-2021-2026-native-cache-bundle-${{ github.run_id }}
+          path: output/dukascopy-mt5-bundle.json
+          retention-days: 14
+          if-no-files-found: ignore
