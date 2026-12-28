@@ -106,6 +106,42 @@ UseCloud=0
 Visual=0
 "@
   Set-Content $configTester -Value $testerCfg -Encoding Unicode
+  # Control EA uses the identical restored custom symbol, model, period and dates.
+  # It never submits trades; the comparison isolates tester/history from opaque EA restrictions.
+  $controlSrc=Join-Path $env:GITHUB_WORKSPACE 'diagnostics\HistData_Control_EA.mq5'
+  $controlDst=Join-Path $homePath 'MQL5\Experts\HistData_Control_EA.mq5'
+  $controlLog=Join-Path $env:RUNNER_TEMP 'histdata-control-compile.log'
+  Copy-Item $controlSrc $controlDst -Force
+  $controlCompiler=Start-Process -FilePath $editor -ArgumentList ('/portable /compile:"'+$controlDst+'" /log:"'+$controlLog+'"') -PassThru
+  if(-not $controlCompiler.WaitForExit(150000)){throw 'Control EA compile timed out'}
+  if(-not (Test-Path ([IO.Path]::ChangeExtension($controlDst,'.ex5'))) -or
+     -not (Test-Path $controlLog) -or (Get-Content $controlLog -Raw) -notmatch '(?i)\b0 errors?\b'){
+    throw 'Control EA failed to compile'
+  }
+  $controlIni=Join-Path $env:RUNNER_TEMP 'histdata-control.ini'
+  $controlHtml=Join-Path $homePath 'histdata-control.htm'
+  $controlConfig=$testerCfg.Replace('Expert=Rampok_Broker.ex5','Expert=HistData_Control_EA.ex5').Replace('Report=histdata-smoke.htm','Report=histdata-control.htm')
+  Set-Content $controlIni -Value $controlConfig -Encoding Unicode
+  $controlProcess=Start-Process -FilePath $terminal -ArgumentList ('/portable /config:"'+$controlIni+'"') -PassThru
+  if(-not $controlProcess.WaitForExit(180000)){
+    Stop-Process -Id $controlProcess.Id -Force -ErrorAction SilentlyContinue
+    throw 'Control EA tester timed out'
+  }
+  if(-not (Test-Path $controlHtml) -or (Get-Item $controlHtml).Length -lt 1000){
+    throw 'Control EA MT5 tester produced no report'
+  }
+  $controlMetrics=Join-Path $env:GITHUB_WORKSPACE 'output\histdata-control-metrics.json'
+  & (Join-Path $env:GITHUB_WORKSPACE 'scripts/parse-tester-report.ps1') -ReportPath $controlHtml -Stage 'histdata-control' -Symbol 'XAUUSD_HISTDATA' -OutPath $controlMetrics
+  $ctrl=Get-Content $controlMetrics -Raw|ConvertFrom-Json
+  $controlBars=0L
+  $controlTicks=0L
+  [long]::TryParse(([string]$ctrl.metrics.bars -replace '[, ]',''),[ref]$controlBars)|Out-Null
+  [long]::TryParse(([string]$ctrl.metrics.ticks -replace '[, ]',''),[ref]$controlTicks)|Out-Null
+  Write-Host "HISTDATA_CONTROL_TEST bars=$controlBars ticks=$controlTicks"
+  Remove-Item $controlHtml,$controlIni -Force -ErrorAction SilentlyContinue
+  if($controlBars -le 0 -or $controlTicks -le 0){
+    throw 'Control EA also processed zero bars/ticks: tester/history configuration problem'
+  }
   $testerProcess=Start-Process -FilePath $terminal -ArgumentList ('/portable /config:"'+$configTester+'"') -PassThru
   $timeout=(Get-Date).AddMinutes(14)
   while(-not $testerProcess.HasExited){
