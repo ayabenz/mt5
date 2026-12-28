@@ -9,6 +9,7 @@ on:
       - 'scripts/parse-dukascopy-deals.py'
       - 'scripts/aggregate-dukascopy-backtests.py'
       - 'diagnostics/Dukascopy_Control_EA.mq5'
+      - 'diagnostics/Dukascopy_SpecProbe.mq5'
   workflow_dispatch:
 permissions:
   contents: read
