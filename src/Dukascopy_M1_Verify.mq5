@@ -29,23 +29,47 @@ void OnStart()
    }
    if(!exists || !custom || !SymbolSelect(symbol,true))
    { WriteResult("FAILED,custom_symbol_registration");return; }
-   datetime start=StringToTime(IntegerToString(year)+".01.01 00:00:00");
-   datetime end=StringToTime(IntegerToString(year)+".12.31 23:59:59");
-   MqlRates bars[];
-   ResetLastError();
-   int n=CopyRates(symbol,PERIOD_M1,start,end,bars);
-   int error=GetLastError();
-   if(n!=expected)
+   long total=0;
+   datetime firstBar=0,lastBar=0;
+   for(int month=1;month<=12;month++)
    {
-      PrintFormat("DUKASCOPY_VERIFY row count mismatch actual=%d expected=%I64d error=%d",n,expected,error);
+      datetime start=StringToTime(StringFormat("%04d.%02d.01 00:00:00",year,month));
+      datetime end=(month==12)
+         ?StringToTime(StringFormat("%04d.01.01 00:00:00",year+1))-1
+         :StringToTime(StringFormat("%04d.%02d.01 00:00:00",year,month+1))-1;
+      MqlRates bars[];
+      ResetLastError();
+      int n=CopyRates(symbol,PERIOD_M1,start,end,bars);
+      if(n<0)
+      {
+         PrintFormat("DUKASCOPY_VERIFY monthly series not ready month=%d error=%d",month,GetLastError());
+         WriteResult("FAILED,monthly_history_unavailable");
+         TerminalClose(0);
+         return;
+      }
+      if(n>0)
+      {
+         if(bars[0].time<start || bars[n-1].time>end ||
+            (lastBar>0 && bars[0].time<=lastBar))
+         {
+            WriteResult("FAILED,month_chronology");
+            TerminalClose(0);
+            return;
+         }
+         if(firstBar==0) firstBar=bars[0].time;
+         lastBar=bars[n-1].time;
+         total+=n;
+      }
+   }
+   if(total!=expected)
+   {
+      PrintFormat("DUKASCOPY_VERIFY yearly mismatch actual=%I64d expected=%I64d",total,expected);
       WriteResult("FAILED,bar_count_mismatch");
       TerminalClose(0);
       return;
    }
-   if(n<1 || bars[0].time<start || bars[n-1].time>end)
-   { WriteResult("FAILED,bar_boundaries");TerminalClose(0);return; }
-   WriteResult("SUCCESS,"+IntegerToString(year)+","+IntegerToString(n)+","+
-               IntegerToString((long)bars[0].time)+","+IntegerToString((long)bars[n-1].time));
-   PrintFormat("DUKASCOPY_M1_VERIFIED year=%d bars=%d",year,n);
+   WriteResult("SUCCESS,"+IntegerToString(year)+","+IntegerToString(total)+","+
+               IntegerToString((long)firstBar)+","+IntegerToString((long)lastBar));
+   PrintFormat("DUKASCOPY_M1_VERIFIED year=%d bars=%d",year,(int)total);
    TerminalClose(0);
 }
