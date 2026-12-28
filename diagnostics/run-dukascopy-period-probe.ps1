@@ -65,5 +65,31 @@ foreach($month in @(3,10)){
   Remove-Item $report,$config -Force -ErrorAction SilentlyContinue
  }
 }
+
+# Controlled infrastructure-only change: USD account denomination removes USD/IDR
+# conversion-history requirements. The control EA never sends trading orders.
+foreach($month in @(3,10)){
+ $start="$Year."+('{0:D2}' -f $month)+'.03'
+ $end="$Year."+('{0:D2}' -f $month)+'.09'
+ $name="duka-probe-$Year-$month-usd"
+ $report=Join-Path $homePath "$name.htm"
+ $config=Join-Path $env:RUNNER_TEMP "$name.ini"
+ $lines=@('[Common]',"Login=$env:HFM_DEMO_LOGIN","Password=$env:HFM_DEMO_PASSWORD",'Server=HFMarketsGlobal-Demo4','KeepPrivate=0','[Charts]','MaxBars=2000000','[Experts]','Enabled=1','AllowLiveTrading=0','AllowDllImport=0','[Tester]','Expert=Dukascopy_Control_EA.ex5','Symbol=XAUUSD_DUKASCOPY_M1','Period=M5','Model=1','Optimization=0',"FromDate=$start","ToDate=$end",'Deposit=1000','Currency=USD','Leverage=1000',"Report=$name.htm",'ReplaceReport=1','ShutdownTerminal=1','UseLocal=1','UseRemote=0','UseCloud=0','Visual=0')
+ Set-Content $config -Value $lines -Encoding Unicode
+ Remove-Item $report -Force -ErrorAction SilentlyContinue
+ $proc=Start-Process -FilePath (Join-Path $homePath 'terminal64.exe') -ArgumentList ('/portable /config:"'+$config+'"') -PassThru
+ try{if(!$proc.WaitForExit(180000)){throw 'USD diagnostic control timeout'}}
+ finally{if(!$proc.HasExited){Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue}}
+ $metrics=Join-Path $env:GITHUB_WORKSPACE "output/$name.json"
+ if((Test-Path $report) -and (Get-Item $report).Length -ge 1000){
+  & ./scripts/parse-tester-report.ps1 -ReportPath $report -Stage 'diagnostic-usd' -Symbol 'XAUUSD_DUKASCOPY_M1' -OutPath $metrics
+  $data=Get-Content $metrics -Raw|ConvertFrom-Json
+  $bars=$data.metrics.bars
+  $ticks=$data.metrics.ticks
+ }else{$bars='missing';$ticks='missing'}
+ Write-Host "DUKA_CURRENCY_PROBE year=$Year month=$month model=1 currency=USD bars=$bars ticks=$ticks"
+ $stats+=([ordered]@{year=$Year;month=$month;model=1;currency='USD';bars=$bars;ticks=$ticks})
+ Remove-Item $report,$config -Force -ErrorAction SilentlyContinue
+}
 $out=Join-Path $env:GITHUB_WORKSPACE "output/duka-probe-$Year-summary.json"
 $stats|ConvertTo-Json -Depth 5|Set-Content $out -Encoding UTF8
