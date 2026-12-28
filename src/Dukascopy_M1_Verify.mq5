@@ -72,7 +72,7 @@ void OnStart()
    if(total!=expected)
    {
       PrintFormat("DUKASCOPY_VERIFY yearly mismatch actual=%I64d expected=%I64d",total,expected);
-      WriteResult("FAILED,bar_count_mismatch");
+      WriteResult("FAILED,bar_count_mismatch_"+IntegerToString(total)+"_maxbars_"+IntegerToString(TerminalInfoInteger(TERMINAL_MAXBARS)));
       TerminalClose(0);
       return;
    }
