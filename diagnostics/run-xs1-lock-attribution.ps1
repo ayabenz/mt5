@@ -1,11 +1,11 @@
 param([Parameter(Mandatory=$true)][ValidateSet(2023,2024,2025,2026)][int]$Year)
 $ErrorActionPreference='Stop'
-$home=$env:MT5_HOME
+$mt5Home=$env:MT5_HOME
 if($env:GITHUB_ACTIONS -ne 'true' -or $env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or !$env:HFM_DEMO_PASSWORD){throw 'Demo-only MT5 required'}
 $src=Join-Path $env:GITHUB_WORKSPACE 'src/XAUUSD_Scalper_RiskLockAudit.mq5'
-$dst=Join-Path $home 'MQL5/Experts/XAUUSD_Scalper_RiskLockAudit.mq5'
+$dst=Join-Path $mt5Home 'MQL5/Experts/XAUUSD_Scalper_RiskLockAudit.mq5'
 $log=Join-Path $env:RUNNER_TEMP "risk-audit-$Year-compile.log"
-$set=Join-Path $home 'MQL5/Profiles/Tester/dukascopy-baseline.set'
+$set=Join-Path $mt5Home 'MQL5/Profiles/Tester/dukascopy-baseline.set'
 $raw=Get-Content (Join-Path $env:GITHUB_WORKSPACE 'configs/technical.set') -Raw
 foreach($req in @('(?m)^RiskPercent=1\.0\s*$','(?m)^DailyDDPercent=3\.0\s*$','(?m)^MaxDDPercent=10\.0\s*$','(?m)^AllowTesterWithoutNews=true\s*$')){
  if($raw -notmatch $req){throw 'Original fixed-risk set not preserved'}
@@ -15,11 +15,11 @@ Copy-Item $src $dst -Force
 Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'configs/technical.set') $set -Force
 $ex5=[IO.Path]::ChangeExtension($dst,'.ex5')
 Remove-Item $ex5 -Force -ErrorAction SilentlyContinue
-$c=Start-Process -FilePath (Join-Path $home 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dst+'" /log:"'+$log+'"') -PassThru
+$c=Start-Process -FilePath (Join-Path $mt5Home 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dst+'" /log:"'+$log+'"') -PassThru
 if(!$c.WaitForExit(150000)){throw 'Risk audit compiler timeout'}
 if(!(Test-Path $ex5) -or !(Test-Path $log) -or (Get-Content $log -Raw) -notmatch '(?i)\b0 errors?\b'){throw 'Risk audit EA not compiled'}
 $reportName="xs1-risk-audit-$Year.htm"
-$report=Join-Path $home $reportName
+$report=Join-Path $mt5Home $reportName
 $config=Join-Path $env:RUNNER_TEMP "xs1-risk-audit-$Year.ini"
 $end=if($Year -eq 2026){'2026.12.28'}else{"$Year.12.31"}
 $ini=@"
@@ -56,7 +56,7 @@ Visual=0
 "@
 Set-Content $config -Value $ini -Encoding Unicode
 Remove-Item $report -Force -ErrorAction SilentlyContinue
-$p=Start-Process -FilePath (Join-Path $home 'terminal64.exe') -ArgumentList ('/portable /config:"'+$config+'"') -PassThru
+$p=Start-Process -FilePath (Join-Path $mt5Home 'terminal64.exe') -ArgumentList ('/portable /config:"'+$config+'"') -PassThru
 try{if(!$p.WaitForExit(1200000)){throw 'Risk lock annual tester timeout'}}
 finally{if(!$p.HasExited){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue}}
 if(!(Test-Path $report) -or (Get-Item $report).Length -lt 1000){throw 'Annual tester report unavailable'}
@@ -69,7 +69,7 @@ $expected=@{2023=24;2024=27;2025=8;2026=8}[$Year]
 if($ntrades -ne $expected){throw "Risk instrument modified execution: observed $ntrades expected $expected"}
 # Read allowlisted summary/events from local terminal/agent journals; raw logs never published.
 $files=@()
-foreach($root in @((Join-Path $home 'Tester'),(Join-Path $home 'logs'))){
+foreach($root in @((Join-Path $mt5Home 'Tester'),(Join-Path $mt5Home 'logs'))){
  if(Test-Path $root){
   $files+=@(Get-ChildItem $root -File -Recurse -Filter '*.log' -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 30)
