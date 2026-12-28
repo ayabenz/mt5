@@ -14,7 +14,7 @@ $signalFile=Join-Path $out "spread-signals-$Year.csv"
 $summaryFile=Join-Path $out "spread-scenarios-$Year.json"
 New-Item -ItemType Directory -Force $work,$out,$baseSet,(Split-Path $dest -Parent)|Out-Null
 if(!(Test-Path (Join-Path $out "year-$Year-cache.json"))){throw "Annual restored Dukascopy cache not verified"}
-if($setTemplate -notmatch '(?m)^MaxSpreadPrice=0\.30\s*$' -or
+if($setTemplate -notmatch '(?m)^MaxSpreadPrice=0\.30[ \t]*$' -or
    $setTemplate -notmatch '(?m)^RiskPercent=1\.0\s*$' -or
    $setTemplate -notmatch '(?m)^RewardRisk=2\.0\s*$' -or
    $setTemplate -notmatch '(?m)^DailyDDPercent=3\.0\s*$' -or
@@ -37,7 +37,7 @@ foreach($limit in @(0.30,0.40,0.50,0.70)){
  $settingsPath=Join-Path $baseSet "$name.set"
  $setContent=[regex]::Replace($setTemplate,'(?m)^MaxSpreadPrice=0\.30\s*$',"MaxSpreadPrice=$threshold")
  if($setContent -ceq $setTemplate -and $limit -ne 0.30){throw 'Experiment limit not substituted'}
- Set-Content -LiteralPath $settingsPath -Value $setContent -Encoding Default
+ Set-Content -LiteralPath $settingsPath -Value $setContent -Encoding ascii
  $reportName="$name.htm"
  $report=Join-Path $homePath $reportName
  $ini=Join-Path $work "$name.ini"
