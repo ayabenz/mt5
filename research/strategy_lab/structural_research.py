@@ -119,6 +119,59 @@ def reviewed_programs():
         yield validate({"entry":"expression_v1","indicators":indicators,
             "buy_rule":buy,"sell_rule":sell,"exit":exit})
 
+
+def expanded_programs():
+    """Finite, reviewed structural hypotheses; no outcome-driven parameter fitting.
+
+    Each family has independent signal logic, multiple causal time horizons,
+    and a small predeclared exit grid. All candidates use the existing validator.
+    """
+    exits=((1.0,1.5),(1.5,2.0),(2.0,1.5),(2.0,2.5))
+    for frame in ("M5","M15"):
+        for period in (10,14,20,30,40,60):
+            for regime in (20,35,50,80):
+                families=[
+                    # Break of prior market structure with higher-timeframe trend.
+                    ([_ind("up","structure_break_up",frame,period),
+                      _ind("down","structure_break_down",frame,period),
+                      _ind("trend","ema","H1",regime)],
+                     _group(_cmp("gt","up",0.5),_cmp("gt","close","trend")),
+                     _group(_cmp("gt","down",0.5),_cmp("lt","close","trend"))),
+                    # Momentum recovery inside a prevailing trend.
+                    ([_ind("mom","rsi",frame,period),
+                      _ind("trend","ema","H1",regime)],
+                     _group(_cmp("cross_up","mom",50),_cmp("gt","close","trend")),
+                     _group(_cmp("cross_down","mom",50),_cmp("lt","close","trend"))),
+                    # Trend continuation confirmed by price efficiency.
+                    ([_ind("fast","ema",frame,period),
+                      _ind("slow","ema",frame,period*2),
+                      _ind("eff","efficiency_ratio","H1",regime)],
+                     _group(_cmp("cross_up","fast","slow"),_cmp("gt","eff",0.35)),
+                     _group(_cmp("cross_down","fast","slow"),_cmp("gt","eff",0.35))),
+                    # Range re-entry only in a choppy regime.
+                    ([_ind("z","zscore",frame,period),
+                      _ind("chop","choppiness","H1",regime)],
+                     _group(_cmp("cross_up","z",-1.5),_cmp("gt","chop",55)),
+                     _group(_cmp("cross_down","z",1.5),_cmp("gt","chop",55))),
+                    # Prior channel breakout with relative volume confirmation.
+                    ([_ind("hi","donchian_high",frame,period,"high"),
+                      _ind("lo","donchian_low",frame,period,"low"),
+                      _ind("vr","volume_ratio",frame,regime,"volume")],
+                     _group(_cmp("cross_up","close","hi"),_cmp("gt","vr",1.25)),
+                     _group(_cmp("cross_down","close","lo"),_cmp("gt","vr",1.25))),
+                    # Liquidity sweep reversal in a non-trending regime.
+                    ([_ind("up","sweep_bull_reversal",frame,period),
+                      _ind("down","sweep_bear_reversal",frame,period),
+                      _ind("eff","efficiency_ratio","H1",regime)],
+                     _group(_cmp("gt","up",0.5),_cmp("lt","eff",0.35)),
+                     _group(_cmp("gt","down",0.5),_cmp("lt","eff",0.35))),
+                ]
+                for indicators,buy,sell in families:
+                    for sl,rr in exits:
+                        yield validate({"entry":"expression_v1","indicators":indicators,
+                            "buy_rule":buy,"sell_rule":sell,
+                            "exit":{"sl_atr":sl,"reward_risk":rr}})
+
 def select_champion(history):
     """Rank observed training shadow results for investigation, not promotion.
 
@@ -165,5 +218,11 @@ def select_research_fallback(history,allowed,used_global=None,diagnostic_memory=
     random.Random(seed).shuffle(options)
     failures=set((diagnostic_memory or {}).get("by_family",{}))
     options.sort(key=lambda x:x["entry"] in failures)
-    if not options:raise ValueError("No approved unused hypotheses")
-    return options[0],"Reviewed bounded legacy fallback; not a proven profitable signal"
+    if options:
+        return options[0],"Reviewed bounded legacy fallback; not a proven profitable signal"
+    if "expression_v1" in allowed:
+        expanded=[p for p in expanded_programs() if candidate_id(p) not in used]
+        if expanded:
+            random.Random(seed).shuffle(expanded)
+            return expanded[0],"Expanded reviewed causal structural family; fixed training-only exit grid"
+    raise ValueError("No approved unused hypotheses; reviewed grammar exhausted")
