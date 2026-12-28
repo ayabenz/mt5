@@ -1,20 +1,20 @@
 param()
 $ErrorActionPreference='Stop'
-$home=$env:MT5_HOME
+$mt5Home=$env:MT5_HOME
 if($env:GITHUB_ACTIONS -ne 'true' -or $env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or !$env:HFM_DEMO_PASSWORD){throw 'Demo-only context required'}
 $proof=Get-Content (Join-Path $env:GITHUB_WORKSPACE 'output/p1-tick-import.json') -Raw|ConvertFrom-Json
 if($proof.status -ne 'verified_native_custom_symbol_tick_readback'){throw 'P1 readback not verified'}
 $source=Join-Path $env:GITHUB_WORKSPACE 'diagnostics/Dukascopy_Control_EA.mq5'
-$dest=Join-Path $home 'MQL5/Experts/Dukascopy_Control_EA.mq5'
+$dest=Join-Path $mt5Home 'MQL5/Experts/Dukascopy_Control_EA.mq5'
 $log=Join-Path $env:RUNNER_TEMP 'pilot-control-compile.log'
 Copy-Item $source $dest -Force
 Remove-Item ([IO.Path]::ChangeExtension($dest,'.ex5')) -Force -ErrorAction SilentlyContinue
-$c=Start-Process -FilePath (Join-Path $home 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dest+'" /log:"'+$log+'"') -PassThru
+$c=Start-Process -FilePath (Join-Path $mt5Home 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dest+'" /log:"'+$log+'"') -PassThru
 if(!$c.WaitForExit(120000) -or (Get-Content $log -Raw) -notmatch '(?i)\b0 errors?\b'){throw 'Control EA failed to compile'}
 $results=@()
 foreach($model in @(4,1)){
  $reportName="duka-pilot-control-model-$model.htm"
- $report=Join-Path $home $reportName
+ $report=Join-Path $mt5Home $reportName
  $ini=Join-Path $env:RUNNER_TEMP "pilot-tester-$model.ini"
  $contents=@"
 [Common]
@@ -49,7 +49,7 @@ Visual=0
 "@
  Set-Content $ini -Value $contents -Encoding Unicode
  Remove-Item $report -Force -ErrorAction SilentlyContinue
- $p=Start-Process -FilePath (Join-Path $home 'terminal64.exe') -ArgumentList ('/portable /config:"'+$ini+'"') -PassThru
+ $p=Start-Process -FilePath (Join-Path $mt5Home 'terminal64.exe') -ArgumentList ('/portable /config:"'+$ini+'"') -PassThru
  try{if(!$p.WaitForExit(300000)){throw "MT5 tester model $model timed out"}}
  finally{if(!$p.HasExited){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue}}
  if(!(Test-Path $report) -or (Get-Item $report).Length -lt 1000){throw "No tester report model $model"}
