@@ -64,7 +64,8 @@ def main():
         with np.load(f,allow_pickle=False) as data:
             arrays={key:data[key].copy() for key in (
                  "historical_open","historical_close","historical_session",
-                 "signal_hist_open","signal_hist_close","signal_mt5_quote","signal_session")}
+                 "signal_hist_open","signal_hist_close","signal_mt5_quote","signal_session",
+                 "signal_pass_030","signal_pass_040","signal_pass_050","signal_pass_070")}
         if len(arrays["historical_close"])!=info["m1_observations"] or len(arrays["signal_mt5_quote"])!=info["mt5_signal_events"]:
             raise ValueError(f"Corrupted per-year spread-only observations: {year}")
         sources.append((year,info,arrays))
@@ -76,12 +77,17 @@ def main():
             return np.concatenate([
                 ar[key] if which is None else ar[key][ar[category]==which]
                 for _,_,ar in sources])
+        native_pass={f"{t:.2f}":int(join(key,"signal_session").sum())
+                     for t,key in zip(LIMITS,("signal_pass_030","signal_pass_040","signal_pass_050","signal_pass_070"))}
+        if any(native_pass[f"{a:.2f}"]>native_pass[f"{b:.2f}"] for a,b in zip(LIMITS,LIMITS[1:])):
+            raise ValueError("MT5 native spread pass rates cannot decrease for larger thresholds")
         combined[name]={
           "observed_duka_all_m1":{
              "ask_minus_bid_open":stat(join("historical_open","historical_session")),
              "ask_minus_bid_close":stat(join("historical_close","historical_session"))},
           "raw_ea_signals":{
              "simulated_mt5_quote":stat(join("signal_mt5_quote","signal_session")),
+             "mt5_native_strict_pass_counts":native_pass,
              "matched_dukascopy_open":stat(join("signal_hist_open","signal_session")),
              "matched_dukascopy_close":stat(join("signal_hist_close","signal_session"))}}
     allSim=combined["All sessions"]["raw_ea_signals"]["simulated_mt5_quote"]
@@ -111,8 +117,8 @@ def main():
                 "tester_bars":int(r["processed_bars"])})
         scenario_summary.append({
             "max_spread_usd":limit,
-            "raw_candidate_pass_at_mt5_quote":allSim["pass_counts"][f"{limit:.2f}"],
-            "raw_candidate_pass_pct":round(100*allSim["pass_counts"][f"{limit:.2f}"]/allSim["n"],2),
+            "raw_candidate_pass_at_mt5_quote":combined["All sessions"]["raw_ea_signals"]["mt5_native_strict_pass_counts"][f"{limit:.2f}"],
+            "raw_candidate_pass_pct":round(100*combined["All sessions"]["raw_ea_signals"]["mt5_native_strict_pass_counts"][f"{limit:.2f}"]/allSim["n"],2),
             "executed_trades_four_independent_years":count,
             "sum_independent_year_net_profit_usd":round(net,2),
             "gross_aggregation_pf":round(pf,4) if pf is not None else None,
