@@ -8,6 +8,7 @@ on:
       - 'scripts/backtest-dukascopy-mt5-year.ps1'
       - 'scripts/parse-dukascopy-deals.py'
       - 'scripts/aggregate-dukascopy-backtests.py'
+      - 'diagnostics/Dukascopy_Control_EA.mq5'
   workflow_dispatch:
 permissions:
   contents: read
@@ -82,6 +83,7 @@ jobs:
             output/year-${{ matrix.year }}-metrics.json
             output/year-${{ matrix.year }}-deals.json
             output/year-${{ matrix.year }}-status.json
+            output/year-${{ matrix.year }}-control.json
           retention-days: 14
           if-no-files-found: ignore
   aggregate:
