@@ -1,0 +1,91 @@
+name: Dukascopy P2 P3 Execution Cost and Risk Lock Audit
+on:
+  push:
+    branches: [feature/dukascopy-mt5-cache]
+    paths:
+      - '.github/workflows/dukascopy-cost-lock-audit.yml'
+      - 'research/dukascopy/p2_execution_cost_stress.py'
+      - 'src/XAUUSD_Scalper_RiskLockAudit.mq5'
+      - 'diagnostics/run-xs1-lock-attribution.ps1'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: dukascopy-cost-lock-independent-audit
+  cancel-in-progress: false
+jobs:
+  p2:
+    name: P2 incremental commission and slippage stress, no broker assumptions
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download four original sanitized USD annual reports (not optimized scenarios)
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 52273203231
+          github-token: ${{ github.token }}
+          pattern: dukascopy-usd-year-*-52273203231
+          merge-multiple: true
+          path: annual
+      - name: Reconcile deal-based base PnL before incremental fee stress
+        run: |
+          python3 -m py_compile research/dukascopy/p2_execution_cost_stress.py
+          python3 research/dukascopy/p2_execution_cost_stress.py --input annual --output output/p2-cost-stress.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p2-execution-cost-audit-${{ github.run_id }}
+          path: output/p2-cost-stress.json
+          if-no-files-found: ignore
+          retention-days: 30
+  p3:
+    name: P3 annual daily-vs-total lock instrumentation
+    runs-on: windows-latest
+    timeout-minutes: 55
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        year: [2023,2024,2025,2026]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Lint risk-lock audit PowerShell syntax
+        shell: pwsh
+        run: |
+          $t=$null;$e=$null
+          [Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'diagnostics/run-xs1-lock-attribution.ps1'),[ref]$t,[ref]$e)|Out-Null
+          if(@($e).Count){throw 'Risk lock runner PowerShell parser errors'}
+      - name: Install isolated HFM MT5 demo
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - uses: actions/cache/restore@v4
+        with:
+          path: .tools/rclone
+          key: dukascopy-rclone-v1.76.1-windows-portable
+      - uses: actions/cache/restore@v4
+        with:
+          path: .dukascopy-bundle-cache/
+          key: dukascopy-mt5-yearbundle-v1-4ce5c18248bf5d93d9824651ebcdaaeb7154d0c8c64dbd80f4779c270f84e8a2
+      - name: Restore and verify annual immutable Dukascopy M1 historical cache
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/restore-dukascopy-backtest-year.ps1 -Year ${{ matrix.year }}
+      - name: Replay identical EA with read-only daily and total lock transitions
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-xs1-lock-attribution.ps1 -Year ${{ matrix.year }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p3-lock-${{ matrix.year }}-${{ github.run_id }}
+          path: output/risk-lock-${{ matrix.year }}.json
+          if-no-files-found: ignore
+          retention-days: 30
