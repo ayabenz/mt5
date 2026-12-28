@@ -15,7 +15,7 @@ void OnStart()
     trade=SymbolInfoInteger(s,SYMBOL_TRADE_MODE);
     mode=SymbolInfoInteger(s,SYMBOL_TRADE_CALC_MODE);
  }
- FileWriteString(f,IntegerToString((long)custom)+","+IntegerToString(start)+","+IntegerToString(expiry)+","+IntegerToString(trade)+","+IntegerToString(mode));
+ FileWriteString(f,IntegerToString(custom?1:0)+","+IntegerToString(start)+","+IntegerToString(expiry)+","+IntegerToString(trade)+","+IntegerToString(mode));
  FileClose(f);
  TerminalClose(0);
 }
