@@ -60,25 +60,25 @@ jobs:
         id: combinedcache
         with:
           path: .dukascopy-merged-cache/
-          key: dukascopy-sixyear-mt5-m1-v1-\${{ hashFiles('scripts/prepare-dukascopy-mt5-m1.py','src/Dukascopy_M1_Importer.mq5') }}
+          key: dukascopy-sixyear-mt5-m1-v1-${{ hashFiles('scripts/prepare-dukascopy-mt5-m1.py','src/Dukascopy_M1_Importer.mq5') }}
       - name: Build or restore merged MT5 history and validate 2021-2026
         shell: pwsh
         env:
-          RCLONE_CONFIG_B64: \${{ secrets.RCLONE_CONFIG_B64 }}
-          HFM_DEMO_LOGIN: \${{ secrets.HFM_DEMO_LOGIN }}
-          HFM_DEMO_PASSWORD: \${{ secrets.HFM_DEMO_PASSWORD }}
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
         run: ./scripts/build-dukascopy-mt5-merged.ps1
       - name: Save verified combined native cache
         if: success() && steps.combinedcache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .dukascopy-merged-cache/
-          key: dukascopy-sixyear-mt5-m1-v1-\${{ hashFiles('scripts/prepare-dukascopy-mt5-m1.py','src/Dukascopy_M1_Importer.mq5') }}
+          key: dukascopy-sixyear-mt5-m1-v1-${{ hashFiles('scripts/prepare-dukascopy-mt5-m1.py','src/Dukascopy_M1_Importer.mq5') }}
       - name: Publish verified summary without broker details
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dukascopy-mt5-merged-sixyear-\${{ github.run_id }}
+          name: dukascopy-mt5-merged-sixyear-${{ github.run_id }}
           path: output/dukascopy-merged.json
           retention-days: 14
           if-no-files-found: ignore
