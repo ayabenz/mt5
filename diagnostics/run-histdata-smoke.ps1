@@ -142,6 +142,67 @@ Visual=0
   if($controlBars -le 0 -or $controlTicks -le 0){
     throw 'Control EA also processed zero bars/ticks: tester/history configuration problem'
   }
+  # Native HFM broker symbol A/B comparison: same EA and March 2025 window,
+  # no custom symbol conversion, no real trading or raw account report uploads.
+  $brokerResults=Join-Path $env:GITHUB_WORKSPACE 'output\\rampok-native-comparison.json'
+  $nativeResults=[ordered]@{
+    symbol='XAUUSD'
+    timeframe='M5'
+    model_requested=4
+    date_from='2025.03.03'
+    date_to='2025.03.09'
+    control=[ordered]@{report_present=$false;bars=0;ticks=0;trades=0}
+    rampok=[ordered]@{report_present=$false;bars=0;ticks=0;trades=0}
+    verdict='not_tested'
+    tick_provenance_confirmed=$false
+  }
+  foreach($variant in @('control','rampok')){
+    $iniNative=Join-Path $env:RUNNER_TEMP "rampok-native-$variant.ini"
+    $htmlNative=Join-Path $homePath "rampok-native-$variant.htm"
+    $expertName=if($variant -eq 'control'){'HistData_Control_EA.ex5'}else{'Rampok_Broker.ex5'}
+    $baseCfg=$testerCfg.Replace('Symbol=XAUUSD_HISTDATA','Symbol=XAUUSD')
+    $baseCfg=$baseCfg.Replace('Expert=Rampok_Broker.ex5',"Expert=$expertName")
+    $baseCfg=$baseCfg.Replace('Report=histdata-smoke.htm',"Report=rampok-native-$variant.htm")
+    Remove-Item $htmlNative -Force -ErrorAction SilentlyContinue
+    Set-Content -LiteralPath $iniNative -Value $baseCfg -Encoding Unicode
+    $nativeProcess=$null
+    try{
+      $nativeProcess=Start-Process -FilePath $terminal -ArgumentList ('/portable /config:"'+$iniNative+'"') -PassThru
+      if(-not $nativeProcess.WaitForExit(180000)){
+        Stop-Process -Id $nativeProcess.Id -Force -ErrorAction SilentlyContinue
+        Write-Host "RAMPOK_NATIVE_TEST variant=$variant timeout=true"
+        continue
+      }
+      $validReport=(Test-Path $htmlNative -PathType Leaf) -and ((Get-Item $htmlNative).Length -ge 1000)
+      $nativeResults[$variant].report_present=$validReport
+      if($validReport){
+        $metricsPath=Join-Path $env:GITHUB_WORKSPACE "output\\rampok-native-$variant-metrics.json"
+        & (Join-Path $env:GITHUB_WORKSPACE 'scripts/parse-tester-report.ps1') -ReportPath $htmlNative -Stage "native-$variant" -Symbol 'XAUUSD' -OutPath $metricsPath
+        $met=Get-Content -LiteralPath $metricsPath -Raw|ConvertFrom-Json
+        foreach($metricName in @('bars','ticks','total_trades')){
+          $number=0L
+          [long]::TryParse(([string]$met.metrics.$metricName -replace '[, ]',''),[ref]$number)|Out-Null
+          $key=if($metricName -eq 'total_trades'){'trades'}else{$metricName}
+          $nativeResults[$variant][$key]=$number
+        }
+      }
+      Write-Host "RAMPOK_NATIVE_TEST variant=$variant report=$validReport bars=$($nativeResults[$variant].bars) ticks=$($nativeResults[$variant].ticks) trades=$($nativeResults[$variant].trades)"
+    } finally {
+      if($nativeProcess -and -not $nativeProcess.HasExited){Stop-Process -Id $nativeProcess.Id -Force -ErrorAction SilentlyContinue}
+      Remove-Item $iniNative,$htmlNative -Force -ErrorAction SilentlyContinue
+    }
+  }
+  if($nativeResults.control.bars -gt 0 -and $nativeResults.control.ticks -gt 0){
+    if($nativeResults.rampok.bars -gt 0 -and $nativeResults.rampok.ticks -gt 0){
+      $nativeResults.verdict='both_processed_data'
+    } else {
+      $nativeResults.verdict='broker_data_works_but_rampok_does_not_process'
+    }
+  } else {
+    $nativeResults.verdict='broker_native_history_not_proven'
+  }
+  $nativeResults|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $brokerResults -Encoding UTF8
+  Write-Host "RAMPOK_NATIVE_VERDICT $($nativeResults.verdict)"
   $testerProcess=Start-Process -FilePath $terminal -ArgumentList ('/portable /config:"'+$configTester+'"') -PassThru
   $timeout=(Get-Date).AddMinutes(14)
   while(-not $testerProcess.HasExited){
