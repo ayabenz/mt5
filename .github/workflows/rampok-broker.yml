@@ -30,10 +30,10 @@ jobs:
             Write-Host 'Restoring missing rclone via Chocolatey on Windows runner'
             choco install rclone --version=1.76.1 -y --no-progress
             if($LASTEXITCODE -ne 0){throw 'rclone install failed'}
-            $installed=Join-Path $env:ProgramData 'chocolatey/bin/rclone.exe'
-            if(!(Test-Path $installed)){throw 'rclone not installed'}
+            $installed=Get-ChildItem (Join-Path $env:ProgramData 'chocolatey/lib/rclone.portable/tools') -Filter rclone.exe -Recurse -File | Select-Object -First 1
+            if(!$installed){throw 'rclone portable executable missing'}
             New-Item -ItemType Directory -Force (Split-Path $rclone -Parent)|Out-Null
-            Copy-Item $installed $rclone -Force
+            Copy-Item $installed.FullName $rclone -Force
           }
           & $rclone version
           if($LASTEXITCODE -ne 0){throw 'rclone unusable'}
