@@ -1,0 +1,93 @@
+name: Rampok Broker isolated MT5 smoke
+on:
+  push:
+    branches: ['test/rampok-broker']
+    paths: ['.github/workflows/rampok-broker.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install signed HFM MT5
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - uses: actions/cache/restore@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Fetch verified private EA binary
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $rclone=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(!(Test-Path $rclone)){throw 'rclone cache unavailable'}
+          if(!$env:RCLONE_CONFIG_B64){throw 'Drive credentials unavailable'}
+          $cfg=Join-Path $env:RUNNER_TEMP 'rampok-rclone.conf'
+          $target=Join-Path $env:MT5_HOME 'MQL5/Experts/Rampok_Broker.ex5'
+          New-Item -ItemType Directory -Force (Split-Path $target -Parent)|Out-Null
+          try {
+            [IO.File]::WriteAllBytes($cfg,[Convert]::FromBase64String($env:RCLONE_CONFIG_B64))
+            & $rclone --config $cfg copyto 'hfm-drive:Rampok_Broker-2d875233.ex5' $target --drive-root-folder-id '1dAp29SoL7yv3_2SbssqbMsiBbOe-Ws9c' --log-level ERROR
+            if($LASTEXITCODE -ne 0){throw 'EA download failed'}
+            if((Get-FileHash $target -Algorithm SHA256).Hash -ne '2d875233dbdc937d7e55e0186ece55ed899bc14b8abce893319d10f0ac61178f'){throw 'EA checksum mismatch'}
+            Write-Host 'EA checksum verified'
+          } finally { Remove-Item $cfg -Force -ErrorAction SilentlyContinue }
+      - name: Run isolated tester without broker credentials
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $homePath=$env:MT5_HOME
+          $ini=Join-Path $env:RUNNER_TEMP 'rampok.ini'
+          $report=Join-Path $homePath 'rampok.htm'
+          $output=Join-Path $env:GITHUB_WORKSPACE 'rampok-output'
+          New-Item -ItemType Directory -Force $output|Out-Null
+          $config=@"
+          [Experts]
+          Enabled=1
+          AllowLiveTrading=0
+          AllowDllImport=0
+          [Tester]
+          Expert=Rampok_Broker.ex5
+          Symbol=XAUUSD
+          Period=M5
+          Model=4
+          Optimization=0
+          FromDate=2025.03.03
+          ToDate=2025.03.10
+          Deposit=10000
+          Currency=USD
+          Leverage=100
+          Report=rampok.htm
+          ReplaceReport=1
+          ShutdownTerminal=1
+          UseLocal=1
+          UseRemote=0
+          UseCloud=0
+          Visual=0
+          "@
+          Set-Content -LiteralPath $ini -Value $config -Encoding Unicode
+          $p=$null
+          try {
+            $p=Start-Process -FilePath (Join-Path $homePath 'terminal64.exe') -ArgumentList ('/portable /config:"'+$ini+'"') -PassThru
+            if(!$p.WaitForExit(900000)){throw 'Tester timeout'}
+            if(!(Test-Path $report)){throw 'No tester report; broker history or EA initialization may be unavailable'}
+            & ./scripts/parse-tester-report.ps1 -ReportPath $report -Stage 'rampok-smoke' -Symbol XAUUSD -OutPath (Join-Path $output 'metrics.json')
+            $m=Get-Content (Join-Path $output 'metrics.json') -Raw|ConvertFrom-Json
+            if($m.parsed_metrics_count -lt 3){throw 'Insufficient report metrics'}
+          } finally {
+            if($p -and !$p.HasExited){Stop-Process -Id $p.Id -Force}
+            Remove-Item $ini,$report -Force -ErrorAction SilentlyContinue
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rampok-smoke-metrics
+          path: rampok-output/
+          if-no-files-found: ignore
+          retention-days: 7
