@@ -159,9 +159,15 @@ Visual=0
     }
   }
   $testerLogs=@()
-  foreach($folder in @((Join-Path $homePath 'logs'),(Join-Path $homePath 'Tester\logs'))){
+  foreach($folder in @((Join-Path $homePath 'logs'),(Join-Path $homePath 'Tester\logs'),(Join-Path $homePath 'MQL5\Logs'))){
     if(Test-Path $folder){$testerLogs+=@(Get-ChildItem $folder -File -ErrorAction SilentlyContinue |
-          Where-Object {$_.Extension -in @('.log','.txt')}|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 2)}
+          Where-Object {$_.Extension -in @('.log','.txt')}|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 3)}
+  }
+  $agentDirectories=@(Get-ChildItem (Join-Path $homePath 'Tester') -Directory -ErrorAction SilentlyContinue | Where-Object {$_.Name -like 'Agent*'} | Select-Object -First 8)
+  foreach($agent in $agentDirectories){
+    $folder=Join-Path $agent.FullName 'logs'
+    if(Test-Path $folder){$testerLogs+=@(Get-ChildItem $folder -File -ErrorAction SilentlyContinue |
+          Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 2)}
   }
   $categories=[ordered]@{
     missing_history=0
@@ -171,6 +177,13 @@ Visual=0
     insufficient_margin_or_currency=0
     invalid_test_date=0
     tester_start_or_exit=0
+    ea_license_or_market_restriction=0
+    ea_symbol_or_timeframe_restriction=0
+    ea_testing_prohibited=0
+    ea_uninitialization=0
+    ea_dependency_or_dll_failure=0
+    ea_runtime_exception=0
+    agent_test_aborted=0
   }
   $patterns=[ordered]@{
     missing_history='(?i)no history|history.*(missing|unavailable|not found|not synchronized)|ticks.*not found'
@@ -180,6 +193,13 @@ Visual=0
     insufficient_margin_or_currency='(?i)conversion rate|insufficient funds|not enough money|currency.*(not found|unavailable)'
     invalid_test_date='(?i)invalid.*date|start.*date|end.*date'
     tester_start_or_exit='(?i)tester.*(start|stop|finish)|testing.*(start|stop|finish)'
+    ea_license_or_market_restriction='(?i)license|licence|activation|market product|invalid purchase|expired product|validation failed'
+    ea_symbol_or_timeframe_restriction='(?i)wrong symbol|invalid symbol|unsupported symbol|only.*XAUUSD|symbol not allowed|wrong timeframe|invalid period'
+    ea_testing_prohibited='(?i)testing (is |not )?(disabled|prohibited|forbidden)|cannot be tested|tester not allowed'
+    ea_uninitialization='(?i)uninit reason|deinitializ|initialization (cancelled|failed)|OnInit failed'
+    ea_dependency_or_dll_failure='(?i)DLL.*(disabled|prohibited|failed)|cannot load library|cannot load indicator|dependent file|file not found'
+    ea_runtime_exception='(?i)critical runtime error|array out of range|zero divide|access violation|invalid pointer'
+    agent_test_aborted='(?i)tester.*abort|test.*cancel|test.*stopped by|testing terminated'
   }
   foreach($file in $testerLogs){
     try{
