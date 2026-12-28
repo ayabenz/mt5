@@ -10,7 +10,7 @@ $metaPath=Join-Path $cache 'snapshot.json'
 $output=Join-Path $env:GITHUB_WORKSPACE 'output/dukascopy-merged.json'
 $cfg=Join-Path $work 'rclone.conf'
 $rclone=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
-$remote='hfm-drive:XAUUSD/MT5-M1/merged-2021-2026-v1'
+$remote='hfm-drive:XAUUSD/MT5-M1/sharded-2021-2026-v2'
 $rootId='13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M'
 $custom=Join-Path $homePath 'bases/Custom'
 New-Item -ItemType Directory -Force $work,$cache,(Split-Path $output -Parent)|Out-Null
@@ -19,12 +19,16 @@ function Download([string]$a,[string]$b){
  if($LASTEXITCODE -ne 0){throw 'Drive transfer failed'}
 }
 function HashFile([string]$p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant()}
-function Build([string]$name){
+function Build([string]$name,[string]$symbol){
  $src=Join-Path $env:GITHUB_WORKSPACE "src/$name.mq5"
  $dst=Join-Path $homePath "MQL5/Scripts/$name.mq5"
  $log=Join-Path $work "$name.log"
  New-Item -ItemType Directory -Force (Split-Path $dst -Parent)|Out-Null
- Copy-Item $src $dst -Force
+ $sourceText=Get-Content $src -Raw
+ if($symbol -notin @('XAUUSD_DUKASCOPY_2021_2023','XAUUSD_DUKASCOPY_2024_2026')){throw 'Unexpected shard symbol'}
+ if(!$sourceText.Contains('XAUUSD_DUKASCOPY_M1')){throw 'Original MQL5 source symbol marker missing'}
+ $sourceText=$sourceText.Replace('XAUUSD_DUKASCOPY_M1',$symbol)
+ [IO.File]::WriteAllText($dst,$sourceText,[Text.UTF8Encoding]::new($true))
  $exe=[IO.Path]::ChangeExtension($dst,'.ex5')
  Remove-Item $exe -Force -ErrorAction SilentlyContinue
  $p=Start-Process -FilePath (Join-Path $homePath 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dst+'" /log:"'+$log+'"') -PassThru
@@ -43,7 +47,7 @@ function Run([string]$name,[int]$seconds){
 function Inspect([string]$z,[string]$m,[string]$fingerprint,[long]$rows){
  if(!(Test-Path $z) -or !(Test-Path $m)){throw 'Incomplete combined cache'}
  $v=Get-Content $m -Raw|ConvertFrom-Json
- if($v.schema_version -ne 1 -or $v.symbol -cne 'XAUUSD_DUKASCOPY_M1' -or $v.resolution -cne 'M1_OHLC_NOT_TICKS' -or
+ if($v.schema_version -ne 2 -or $v.symbol -cne 'XAUUSD_DUKASCOPY_SHARDED' -or $v.resolution -cne 'M1_OHLC_NOT_TICKS' -or
     $v.source_digest -cne $fingerprint -or [long]$v.bars -ne $rows -or $v.archive_sha256 -notmatch '^[a-f0-9]{64}$'){throw 'Invalid combined cache manifest'}
  if((HashFile $z) -cne $v.archive_sha256){throw 'Combined history SHA mismatch'}
  Add-Type -AssemblyName System.IO.Compression
@@ -57,7 +61,8 @@ function Inspect([string]$z,[string]$m,[string]$fingerprint,[long]$rows){
  }finally{$archive.Dispose()}
  return $v
 }
-function CheckYear([int]$year,[long]$expected){
+function CheckYear([int]$year,[long]$expected,[string]$symbol){
+ Build 'Dukascopy_M1_Verify' $symbol
  $job=Join-Path $homePath 'MQL5/Files/dukascopy-m1-verify-job.txt'
  $result=Join-Path $homePath 'MQL5/Files/dukascopy-m1-verified.txt'
  [IO.File]::WriteAllLines($job,@("$year","$expected"))
@@ -104,14 +109,14 @@ try{
    $origin='google-drive'
   }
  }
- Build 'Dukascopy_M1_Verify'
  if($origin -ne 'none'){
   if(Test-Path $custom){Move-Item $custom (Join-Path $work 'runner-original-Custom')}
   Expand-Archive $zipPath -DestinationPath (Join-Path $homePath 'bases') -Force
   Write-Host "DUKA_MERGED_CACHE_RESTORED source=$origin"
  }else{
-  Build 'Dukascopy_M1_Importer'
   foreach($year in $years){
+   $symbol=if($year -le 2023){'XAUUSD_DUKASCOPY_2021_2023'}else{'XAUUSD_DUKASCOPY_2024_2026'}
+   Build 'Dukascopy_M1_Importer' $symbol
    $parquet=Join-Path $work "$year.parquet"
    $csv=Join-Path $work "$year.csv"
    $prepared=Join-Path $work "$year.prepared.json"
@@ -129,14 +134,17 @@ try{
    if($r.Count -ne 5 -or $r[0] -cne 'SUCCESS' -or $r[1] -ne "$year" -or [long]$r[2] -ne [long]$sources["$year"].rows){throw "Importer rejected $year"}
    Write-Host "DUKA_MERGED_YEAR_IMPORTED year=$year bars=$($r[2])"
    Remove-Item $input,$csv,$parquet,$result -Force -ErrorAction SilentlyContinue
-   CheckYear $year ([long]$sources["$year"].rows)
+   CheckYear $year ([long]$sources["$year"].rows) $symbol
   }
  }
- foreach($year in $years){CheckYear $year ([long]$sources["$year"].rows)}
+ foreach($year in $years){
+  $symbol=if($year -le 2023){'XAUUSD_DUKASCOPY_2021_2023'}else{'XAUUSD_DUKASCOPY_2024_2026'}
+  CheckYear $year ([long]$sources["$year"].rows) $symbol
+ }
  if($origin -eq 'none'){
   if(@(Get-Process terminal64 -ErrorAction SilentlyContinue).Count -gt 0){throw 'MT5 still running'}
   Compress-Archive -LiteralPath $custom -DestinationPath $zipPath -CompressionLevel Optimal -Force
-  $metadata=[ordered]@{schema_version=1;symbol='XAUUSD_DUKASCOPY_M1';resolution='M1_OHLC_NOT_TICKS';bars=$total;years=$years;source_digest=$digest;source_years=$sources;archive_sha256=(HashFile $zipPath)}
+  $metadata=[ordered]@{schema_version=2;symbol='XAUUSD_DUKASCOPY_SHARDED';resolution='M1_OHLC_NOT_TICKS';shards=@('XAUUSD_DUKASCOPY_2021_2023','XAUUSD_DUKASCOPY_2024_2026');bars=$total;years=$years;source_digest=$digest;source_years=$sources;archive_sha256=(HashFile $zipPath)}
   $metadata|ConvertTo-Json -Depth 6|Set-Content $metaPath -Encoding utf8
   $null=Inspect $zipPath $metaPath $digest $total
   Download $zipPath "$remote.native.zip"
@@ -147,8 +155,8 @@ try{
   Write-Host 'DUKA_MERGED_DRIVE_CACHE_VERIFIED=true'
   $origin='new-import'
  }
- [ordered]@{status='verified';symbol='XAUUSD_DUKASCOPY_M1';years=$years;total_bars=$total;resolution='M1_OHLC_NOT_TICKS';source_digest=$digest;archive_sha256=$metadata.archive_sha256;cache_source=$origin;real_ticks=$false;drive_snapshot_verified=$true}|ConvertTo-Json -Depth 5|Set-Content $output -Encoding utf8
- Write-Host "DUKA_MERGED_VERIFIED years=6 bars=$total origin=$origin"
+ [ordered]@{status='verified';symbol='XAUUSD_DUKASCOPY_SHARDED';shard_symbols=@('XAUUSD_DUKASCOPY_2021_2023','XAUUSD_DUKASCOPY_2024_2026');years=$years;total_bars=$total;resolution='M1_OHLC_NOT_TICKS';source_digest=$digest;archive_sha256=$metadata.archive_sha256;cache_source=$origin;real_ticks=$false;drive_snapshot_verified=$true}|ConvertTo-Json -Depth 5|Set-Content $output -Encoding utf8
+ Write-Host "DUKA_MERGED_VERIFIED years=6 bars=$total shards=2 origin=$origin"
 }finally{
  Remove-Item $cfg -Force -ErrorAction SilentlyContinue
  Remove-Item Env:\RCLONE_CONFIG_B64,Env:\HFM_DEMO_LOGIN,Env:\HFM_DEMO_PASSWORD -ErrorAction SilentlyContinue
