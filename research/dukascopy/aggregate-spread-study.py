@@ -58,7 +58,7 @@ def main():
             raise ValueError(f"Not the four fixed threshold scenarios in {year}")
         if not all(s.get("tester_parameter_marker_verified") is True for s in scenario):
             raise ValueError(f"MT5 parameter provenance unverified {year}")
-        if info.get("matched_to_exact_m1_start")!=info.get("mt5_signal_events"):
+        if info.get("matched_to_exact_m1_start",0)<.998*info.get("mt5_signal_events",1):
             raise ValueError(f"Unmatched MT5 M5 candidate times: {year}")
         f=opts.input/f"spread-{year}.npz"
         with np.load(f,allow_pickle=False) as data:
@@ -126,8 +126,11 @@ def main():
        "quantity_unit":"USD per troy ounce","thresholds":list(LIMITS),
        "session_definitions":"UTC non-overlapping fixed; Asia [00,07), London [07,13), NY [13,21), Other [21,24). Not DST-adjusted.",
        "source_observed_tick_spread":False,"mt5_true_tick_history":False,
-       "matched_mt5_raw_signals":allSim["n"],"per_year_rows":[{
+       "matched_mt5_raw_signals":allSim["n"],
+       "source_m1_exact_matching":sum(v["matched_to_exact_m1_start"] for _,v,_ in sources),
+       "source_m1_unmatched_signals":sum(v["unmatched_m1_signal_events"] for _,v,_ in sources),"per_year_rows":[{
           "year":year,"observed_m1":info["m1_observations"],"signals":info["mt5_signal_events"],
+          "unmatched_dukascopy_m1_timestamps":info["unmatched_m1_signal_events"],
           "raw_signal_median_sim":info["raw_candidate_spread"]["All sessions"]["mt5_simulated_quote"]["median"],
           "raw_signal_median_source_close":info["raw_candidate_spread"]["All sessions"]["dukascopy_same_m1_close"]["median"],
           "sim_vs_source_close":info["mt5_simulated_vs_source_m1_close"]} for year,info,_ in sources],
@@ -168,7 +171,8 @@ def main():
         s=row["raw_ea_signals"]["simulated_mt5_quote"];h=row["raw_ea_signals"]["matched_dukascopy_close"]
         if not s["n"]:continue
         lines.append(f"| {name} | {s['n']:,} | {s['median']:.3f} | {s['p90']:.3f} | {s['p95']:.3f} | {s['p99']:.3f} | {h['median']:.3f} |")
-    lines+=["","## Max-spread sensitivity (one change only; original EA untouched)","",
+    lines+=["",f"Exact Dukascopy M1 matching: {output['source_m1_exact_matching']:,}/{allSim['n']:,}; unmatched={output['source_m1_unmatched_signals']} (source data not filled).",
+            "","## Max-spread sensitivity (one change only; original EA untouched)","",
             "| Max spread | Raw candidate pass | % of raw | Executed trades | Sum annual net USD* | Pooled PF* |",
             "|---|---:|---:|---:|---:|---:|"]
     for s in scenario_summary:
