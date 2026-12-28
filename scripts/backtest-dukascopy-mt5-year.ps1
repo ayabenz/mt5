@@ -75,7 +75,33 @@ try{
   Set-Variable -Name $entry[1] -Value $value
  }
  Write-Host "DUKA_YEAR_TESTER_DIAGNOSTICS year=$Year bars=$bars ticks=$ticks trades=$tradeCount deals=$dealCount parsed=$($m.parsed_metrics_count)"
- if($bars -lt 1000 -or $ticks -lt 1000){throw "Year $Year zero or insufficient tester bars/ticks; exclude performance results"}
+ if($bars -lt 1000 -or $ticks -lt 1000){
+  # Run a nontrading EA with identical settings to isolate custom-M1 history support.
+  $controlSrc=Join-Path $env:GITHUB_WORKSPACE 'diagnostics/Dukascopy_Control_EA.mq5'
+  $controlDst=Join-Path $homePath 'MQL5/Experts/Dukascopy_Control_EA.mq5'
+  $controlLog=Join-Path $env:RUNNER_TEMP "duka-$Year-control-compile.log"
+  Copy-Item $controlSrc $controlDst -Force
+  $compile=Start-Process -FilePath (Join-Path $homePath 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$controlDst+'" /log:"'+$controlLog+'"') -PassThru
+  if(!$compile.WaitForExit(120000)){throw 'Control EA compiler timeout'}
+  if(!(Test-Path ([IO.Path]::ChangeExtension($controlDst,'.ex5'))) -or (Get-Content $controlLog -Raw) -notmatch '(?i)\b0 errors?\b'){throw 'Control EA compile not verified'}
+  $controlReportName="duka-$Year-control.htm"
+  $controlReport=Join-Path $homePath $controlReportName
+  $controlIni=Join-Path $env:RUNNER_TEMP "duka-$Year-control.ini"
+  $controlConfig=$contents.Replace('Expert=XAUUSD_Scalper_V1.ex5','Expert=Dukascopy_Control_EA.ex5').Replace("Report=$reportName","Report=$controlReportName")
+  Set-Content $controlIni -Value $controlConfig -Encoding Unicode
+  Remove-Item $controlReport -Force -ErrorAction SilentlyContinue
+  $controlProcess=Start-Process -FilePath (Join-Path $homePath 'terminal64.exe') -ArgumentList ('/portable /config:"'+$controlIni+'"') -PassThru
+  try{if(!$controlProcess.WaitForExit(240000)){throw 'Control tester timeout'}}
+  finally{if(!$controlProcess.HasExited){Stop-Process -Id $controlProcess.Id -Force -ErrorAction SilentlyContinue}}
+  if((Test-Path $controlReport) -and (Get-Item $controlReport).Length -ge 1000){
+    $controlMetrics=Join-Path $env:GITHUB_WORKSPACE "output/year-$Year-control.json"
+    & ./scripts/parse-tester-report.ps1 -ReportPath $controlReport -Stage 'dukascopy-control' -Symbol 'XAUUSD_DUKASCOPY_M1' -OutPath $controlMetrics
+    $control=Get-Content $controlMetrics -Raw|ConvertFrom-Json
+    Write-Host "DUKA_YEAR_CONTROL_DIAGNOSTICS year=$Year bars=$($control.metrics.bars) ticks=$($control.metrics.ticks)"
+  }
+  Remove-Item $controlIni,$controlReport -Force -ErrorAction SilentlyContinue
+  throw "Year $Year zero or insufficient tester bars/ticks; exclude performance results"
+ }
  & python scripts/parse-dukascopy-deals.py --report $report --output $trades --year $Year
  if($LASTEXITCODE -ne 0){throw 'Transaction extraction failed'}
  $d=Get-Content $trades -Raw|ConvertFrom-Json
