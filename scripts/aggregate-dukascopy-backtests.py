@@ -133,7 +133,12 @@ def main():
              "News filter not historically verified; tests explicitly use AllowTesterWithoutNews=true.", "",
              "| Year | Bars | Tester ticks | Trades | Net profit (IDR) | Profit factor | Max relative equity DD |",
              "|---|---:|---:|---:|---:|---:|---|"]
-    for r in annual:
+    by_year = {r["year"]: r for r in annual}
+    for year in YEARS:
+        r = by_year.get(year)
+        if r is None:
+            lines.append(f"| {year} | N/A | N/A | N/A | N/A | N/A | Invalid tester report |")
+            continue
         fmt = lambda x: "N/A" if x is None else f"{x:,.2f}"
         lines.append(f"| {r['year']} | {r['bars']:,} | {r['ticks']:,} | {fmt(r['total_trades'])} | {fmt(r['total_net_profit'])} | {fmt(r['profit_factor'])} | {r['equity_drawdown_relative'] if r['equity_drawdown_relative'] is not None else 'N/A'} |")
     lines += ["", f"Total trades across independent periods: {overall['total_trades'] if overall['total_trades'] is not None else 'N/A'}.",
