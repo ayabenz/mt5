@@ -16,7 +16,7 @@ with zipfile.ZipFile(a.zip) as z:
             if row['Symbol']!='XAUUSDm': raise ValueError('unexpected symbol')
             ts=row['Timestamp'].strip()
             # Accept explicit UTC/offset only; never guess timezone.
-            if re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})',ts):
+            if re.fullmatch(r'\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})',ts):
                 t=dt.datetime.fromisoformat(ts.replace('Z','+00:00'))
             else: raise ValueError('unsupported or timezone-naive timestamp pattern: '+re.sub(r'\d','0',ts))
             t=t.astimezone(dt.timezone.utc)
