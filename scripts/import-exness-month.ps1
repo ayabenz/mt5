@@ -1,6 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$Month)
 $ErrorActionPreference = 'Stop'
-if ($Month -notmatch '^202[56](0[1-9]|1[0-2])
+if ($Month -notmatch '^202[56](0[1-9]|1[0-2])$') { throw 'Invalid Exness month' }
+if (-not $env:MT5_HOME) { throw 'MT5_HOME missing' }
 if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'HFM demo secrets missing' }
 if ([string]::IsNullOrWhiteSpace($env:RCLONE_CONFIG_B64)) { throw 'Drive config missing' }
 $terminalHome = $env:MT5_HOME
