@@ -1,0 +1,108 @@
+name: Dukascopy M1 into MT5 native custom history with verified cache
+on:
+  push:
+    branches: ['feature/dukascopy-mt5-cache']
+    paths:
+      - '.github/workflows/dukascopy-mt5-cache.yml'
+      - 'scripts/import-dukascopy-mt5-m1.ps1'
+      - 'scripts/prepare-dukascopy-mt5-m1.py'
+      - 'src/Dukascopy_M1_Importer.mq5'
+      - 'src/Dukascopy_M1_Verify.mq5'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dukascopy-native-mt5-m1-cache
+  cancel-in-progress: false
+jobs:
+  yearly-native-cache:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      matrix:
+        year: ['2025']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install parquet tooling and check Python syntax
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check 'pandas>=2.2,<3' 'pyarrow>=17,<24'
+          python -m py_compile scripts/prepare-dukascopy-mt5-m1.py
+          if($LASTEXITCODE -ne 0){throw 'Python preparation script invalid'}
+      - name: Validate PowerShell parser
+        shell: pwsh
+        run: |
+          $tok=$null;$err=$null
+          [Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/import-dukascopy-mt5-m1.ps1'),[ref]$tok,[ref]$err)|Out-Null
+          if(@($err).Count -gt 0){$err|ForEach-Object {Write-Host $_.ToString()};throw 'PowerShell parser errors'}
+      - name: Install signed HFM MT5 in demo-only mode
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - uses: actions/cache@v4
+        with:
+          path: .tools/rclone
+          key: dukascopy-rclone-v1.76.1-windows-portable
+      - name: Ensure rclone executable
+        shell: pwsh
+        run: |
+          $target=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(!(Test-Path $target)){
+            choco install rclone --version=1.76.1 --yes --no-progress
+            if($LASTEXITCODE -ne 0){throw 'rclone installation failed'}
+            $actual=Get-ChildItem (Join-Path $env:ProgramData 'chocolatey/lib/rclone.portable/tools') -Filter rclone.exe -File -Recurse|Select-Object -First 1
+            if(!$actual){throw 'rclone portable executable not found'}
+            New-Item -ItemType Directory -Force (Split-Path $target -Parent)|Out-Null
+            Copy-Item $actual.FullName $target -Force
+          }
+          & $target version
+          if($LASTEXITCODE -ne 0){throw 'rclone executable invalid'}
+      - name: Read pinned Dukascopy yearly source digest
+        id: source
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          if(!$env:RCLONE_CONFIG_B64){throw 'Missing private Drive config'}
+          $conf=Join-Path $env:RUNNER_TEMP 'dukascopy-preflight.conf'
+          $json=Join-Path $env:RUNNER_TEMP 'dukascopy-preflight.json'
+          try{
+            [IO.File]::WriteAllBytes($conf,[Convert]::FromBase64String($env:RCLONE_CONFIG_B64))
+            & '.tools/rclone/rclone.exe' --config $conf copyto 'hfm-drive:XAUUSD/M1/${{ matrix.year }}.manifest.json' $json --drive-root-folder-id '13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M' --log-level ERROR
+            if($LASTEXITCODE -ne 0){throw 'Dukascopy source manifest not available'}
+            $m=Get-Content $json -Raw|ConvertFrom-Json
+            if($m.parquet_sha256 -notmatch '^[a-f0-9]{64}$' -or $m.symbol -ne 'XAUUSD' -or $m.timeframe -ne 'M1'){throw 'Source manifest malformed'}
+            "sha=$($m.parquet_sha256)" >> $env:GITHUB_OUTPUT
+            Write-Host 'DUKASCOPY_SOURCE_MANIFEST_VERIFIED=true'
+          }finally{Remove-Item $conf,$json -Force -ErrorAction SilentlyContinue}
+      - name: Restore immutable per-year native MT5 cache
+        uses: actions/cache/restore@v4
+        id: nativecache
+        with:
+          path: .dukascopy-cache/${{ matrix.year }}
+          key: dukascopy-mt5-m1-v1-${{ matrix.year }}-${{ steps.source.outputs.sha }}
+      - name: Verify source and import or restore immutable MT5 cache
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/import-dukascopy-mt5-m1.ps1 -Year ${{ matrix.year }}
+      - name: Save newly verified per-year native MT5 cache
+        if: success() && steps.nativecache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .dukascopy-cache/${{ matrix.year }}
+          key: dukascopy-mt5-m1-v1-${{ matrix.year }}-${{ steps.source.outputs.sha }}
+      - name: Publish provenance and import statistics (no accounts/logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-mt5-m1-${{ matrix.year }}-${{ github.run_id }}
+          path: output/dukascopy-mt5-${{ matrix.year }}.json
+          if-no-files-found: ignore
+          retention-days: 14
