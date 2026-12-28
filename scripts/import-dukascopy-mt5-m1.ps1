@@ -57,6 +57,8 @@ Login=$env:HFM_DEMO_LOGIN
 Password=$env:HFM_DEMO_PASSWORD
 Server=HFMarketsGlobal-Demo4
 KeepPrivate=0
+[Charts]
+MaxBars=2000000
 [Experts]
 Enabled=1
 AllowLiveTrading=0
