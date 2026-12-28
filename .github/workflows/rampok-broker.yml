@@ -2,7 +2,10 @@ name: Rampok Broker HistData real-tick MT5 smoke
 on:
   push:
     branches: ['test/rampok-broker']
-    paths: ['.github/workflows/rampok-broker.yml']
+    paths:
+      - '.github/workflows/rampok-broker.yml'
+      - 'diagnostics/HistData_Smoke_Preflight.mq5'
+      - 'diagnostics/run-histdata-smoke.ps1'
   workflow_dispatch:
 permissions:
   contents: read
