@@ -1,0 +1,115 @@
+name: Dukascopy XAUUSD spread distribution and MT5 threshold sensitivity
+on:
+  push:
+    branches: ['feature/dukascopy-mt5-cache']
+    paths:
+      - '.github/workflows/dukascopy-spread-audit.yml'
+      - 'src/XAUUSD_Scalper_SpreadStudy.mq5'
+      - 'diagnostics/run-dukascopy-spread-sensitivity.ps1'
+      - 'diagnostics/run-dukascopy-source-spread.ps1'
+      - 'research/dukascopy/analyze-spread-sessions.py'
+      - 'research/dukascopy/aggregate-spread-study.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dukascopy-spread-audit-2023-2026
+  cancel-in-progress: false
+jobs:
+  annual:
+    runs-on: windows-latest
+    timeout-minutes: 65
+    environment: hfm-demo-testing
+    strategy:
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        year: [2023,2024,2025,2026]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install and syntax-check historical spread analysis
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check 'numpy>=1.26,<3' 'pandas>=2.2,<3' 'pyarrow>=17,<24'
+          if($LASTEXITCODE -ne 0){throw 'Python data requirements failed'}
+          python -m py_compile research/dukascopy/analyze-spread-sessions.py research/dukascopy/aggregate-spread-study.py
+          if($LASTEXITCODE -ne 0){throw 'Historical spread analysis syntax invalid'}
+          foreach($s in @('diagnostics/run-dukascopy-spread-sensitivity.ps1','diagnostics/run-dukascopy-source-spread.ps1')){
+            $t=$null;$err=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $s),[ref]$t,[ref]$err)|Out-Null
+            if(@($err).Count -gt 0){throw "Invalid PowerShell syntax: $s"}
+          }
+      - name: Install signed demo-only MT5
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - uses: actions/cache/restore@v4
+        with:
+          path: .tools/rclone
+          key: dukascopy-rclone-v1.76.1-windows-portable
+      - name: Restore native six-year annual cache bundle
+        uses: actions/cache/restore@v4
+        with:
+          path: .dukascopy-bundle-cache/
+          key: dukascopy-mt5-yearbundle-v1-4ce5c18248bf5d93d9824651ebcdaaeb7154d0c8c64dbd80f4779c270f84e8a2
+      - name: Restore annual Dukascopy archive and verify MT5 M1 history
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/restore-dukascopy-backtest-year.ps1 -Year ${{ matrix.year }}
+      - name: Run 0.30 / 0.40 / 0.50 / 0.70 USD MT5 spread-limit scenarios
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-dukascopy-spread-sensitivity.ps1 -Year ${{ matrix.year }}
+      - name: Audit observed source Bid Ask vs exact-time MT5 raw signals by session
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./diagnostics/run-dukascopy-source-spread.ps1 -Year ${{ matrix.year }}
+      - name: Publish safe source and tester spread measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spread-study-${{ matrix.year }}-${{ github.run_id }}
+          path: |
+            output/spread-${{ matrix.year }}.json
+            output/spread-${{ matrix.year }}.npz
+            output/spread-scenarios-${{ matrix.year }}.json
+            output/spread-signals-${{ matrix.year }}.csv
+          retention-days: 14
+          if-no-files-found: ignore
+  report:
+    needs: annual
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install analysis NumPy
+        run: python -m pip install --disable-pip-version-check 'numpy>=1.26,<3'
+      - name: Collect all verified spread measurements
+        uses: actions/download-artifact@v4
+        with:
+          pattern: spread-study-*-${{ github.run_id }}
+          path: inputs
+          merge-multiple: true
+        continue-on-error: true
+      - name: Exact four-year session percentiles and sensitivity aggregation
+        run: python research/dukascopy/aggregate-spread-study.py --input inputs --output output/spread-audit
+      - name: Publish audit reports even on incomplete runs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spread-audit-2023-2026-${{ github.run_id }}
+          path: output/spread-audit/
+          if-no-files-found: ignore
+          retention-days: 30
