@@ -88,12 +88,19 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .tools/rclone
-          key: rclone-win-v1.76.1-bin-v2
+          key: dukascopy-rclone-v1.76.1-windows-portable
       - name: Make rclone available
         shell: pwsh
         run: |
           $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
-          if(!(Test-Path $exe)){throw 'No cached rclone'}
+          if(!(Test-Path $exe)){
+            choco install rclone --yes --no-progress --limit-output
+            if($LASTEXITCODE -ne 0){throw 'Rclone bootstrap failed'}
+            $found=@(Get-ChildItem 'C:\ProgramData\chocolatey\lib' -Filter 'rclone.exe' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1)
+            if($found.Count -ne 1){throw 'No signed/chocolatey rclone available'}
+            New-Item -ItemType Directory -Force (Split-Path $exe -Parent)|Out-Null
+            Copy-Item $found[0].FullName $exe -Force
+          }
           (Split-Path $exe -Parent) >> $env:GITHUB_PATH
           & $exe version | Out-Null
           if($LASTEXITCODE -ne 0){throw 'rclone failed'}
