@@ -1,6 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$Month)
 $ErrorActionPreference = 'Stop'
-if ($Month -notmatch '^202[56](0[1-9]|1[0-2])if (-not $env:MT5_HOME) { throw 'MT5_HOME missing' }
+if ($Month -notmatch '^202[56](0[1-9]|1[0-2])
 if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'HFM demo secrets missing' }
 if ([string]::IsNullOrWhiteSpace($env:RCLONE_CONFIG_B64)) { throw 'Drive config missing' }
 $terminalHome = $env:MT5_HOME
@@ -94,15 +94,14 @@ ShutdownTerminal=1
   if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
   Remove-Item -LiteralPath $csvFile,$jobFile,$resultFile,$ini,$conf,$sourceZip,$csvGz,$compilerLog -Force -ErrorAction SilentlyContinue
   Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64,Env:\HFM_DEMO_LOGIN,Env:\HFM_DEMO_PASSWORD -ErrorAction SilentlyContinue
-}
-) { throw 'Invalid Exness month' }
+}) { throw 'Invalid Exness month' }
 if (-not $env:MT5_HOME) { throw 'MT5_HOME missing' }
 if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'HFM demo secrets missing' }
 if ([string]::IsNullOrWhiteSpace($env:RCLONE_CONFIG_B64)) { throw 'Drive config missing' }
 $terminalHome = $env:MT5_HOME
 $workspace = $env:GITHUB_WORKSPACE
 $rootFolder = '1DZd9i8gP3RvG0b5nIH9Fdtkint3n0G6d'
-$remote = 'hfm-drive:Exness/XAUUSD'
+$remote = 'hfm-drive:'
 $sourceRemote = "$remote/ticks/$($Month.Substring(0,4))/$Month"
 $stateRemote = "$remote/mt5-native-state"
 $local = Join-Path $env:RUNNER_TEMP "exness-$Month"
@@ -130,7 +129,7 @@ try {
   if ($LASTEXITCODE -ne 0 -or $remotes -notcontains 'hfm-drive:') { throw 'Configured rclone remote missing' }
 
   $archiveName=if($Month.StartsWith('2025')){'Exness_XAUUSDm_2025.zip'}elseif($Month -eq '202612'){'Exness_XAUUSDm_2026_12_28.zip'}else{"Exness_XAUUSDm_2026_$($Month.Substring(4,2)).zip"}
-  & rclone copyto "$remote/$archiveName" $sourceZip --drive-root-folder-id $rootFolder --retries 2
+  & rclone copyto "$remote$archiveName" $sourceZip --drive-root-folder-id $rootFolder --retries 2
   if($LASTEXITCODE -ne 0){throw 'Exness source download failed'}
   & python (Join-Path $workspace 'scripts/prepare-exness-mt5-utc.py') --zip $sourceZip --output $csvFile --report $utcManifestFile --month $Month
   if($LASTEXITCODE -ne 0){throw 'Exness normalization failed'}
@@ -145,7 +144,7 @@ try {
   $compilerText = Get-Content -LiteralPath $compilerLog -Raw
   if ($compilerText -notmatch '(?i)\b0 errors?\b') { throw 'MQL5 importer did not compile cleanly' }
   Write-Host 'Exness custom importer compiled (0 errors).'
-  $importJob=if($ExactOctoberDedup){"$Month`r`nno_overwrite`r`n"}else{$Month}
+  $importJob=$Month
   [IO.File]::WriteAllText($jobFile,$importJob,[Text.UTF8Encoding]::new($false))
   $iniText = @"
 [Common]
@@ -180,16 +179,9 @@ ShutdownTerminal=1
     month = $Month
     rows = $rows
     readback_rows = $verified
-    source_zip_sha256 = $srcManifest.sha256
-    utc_staging_sha256 = $utc.output_sha256
-    preserved_to_remote_state = $false
-    timezone_assumption = 'Exness published fixed UTC-05; October 2023-2025 excluded'
-    timestamp_correction_mode = $utc.timestamp_correction_mode
-    timestamp_corrected_rows = [long]$utc.timestamp_corrected_rows
-    maximum_timestamp_adjustment_ms = [long]$utc.maximum_timestamp_adjustment_ms
-    source_order_preserved = $true
-    source_prices_modified = $false
-    exact_duplicate_hour_rows_removed = if($ExactOctoberDedup){[long]$utc.discarded_exact_duplicate_rows}else{0}
+    source_zip_sha256 = $utc.source_sha256
+    first_utc = $utc.first_utc
+    last_utc = $utc.last_utc
     source_equivalent_to_hfm = $false
   } | ConvertTo-Json | Set-Content -LiteralPath $output -Encoding UTF8
   Write-Host "Imported month $Month into XAUUSD_EXNESS and verified $rows ticks on runner."
