@@ -1,14 +1,8 @@
-name: Dukascopy MT5 merged six-year M1 cache
+name: EXPERIMENTAL Dukascopy six-year single-symbol import (unverified)
 on:
-  push:
-    branches: ['feature/dukascopy-mt5-cache']
-    paths:
-      - '.github/workflows/dukascopy-mt5-merged.yml'
-      - 'scripts/build-dukascopy-mt5-merged.ps1'
-      - 'scripts/prepare-dukascopy-mt5-m1.py'
-      - 'src/Dukascopy_M1_Importer.mq5'
-      - 'src/Dukascopy_M1_Verify.mq5'
   workflow_dispatch:
+# Diagnostic only: MT5 CopyRates returned 326927/354346 M1 bars for 2021 after all six years imported.
+# Do not use for production backtests or claim full historical integrity.
 permissions:
   contents: read
 concurrency:
