@@ -59,6 +59,7 @@ int OnInit(){
  r=iRSI(_Symbol,PERIOD_M5,RSIPeriod,PRICE_CLOSE);a=iATR(_Symbol,PERIOD_M5,ATRPeriod);if(r==INVALID_HANDLE || a==INVALID_HANDLE)return INIT_FAILED;
  trade.SetExpertMagicNumber(Magic);trade.SetDeviationInPoints(DeviationPoints);trade.SetTypeFillingBySymbol(_Symbol);trade.SetAsyncMode(false);
  double eq=AccountInfoDouble(ACCOUNT_EQUITY);dayId=(int)Load("day",0);dayEquity=Load("dayeq",eq);peak=Load("peak",eq);dailyLock=Load("dailylock",0)>0;totalLock=Load("totallock",0)>0;
+ if(tester)PrintFormat("XS1_SPREAD_LOCK_START_V1;max_spread=%.2f;daily=%d;total=%d",MaxSpreadPrice,dailyLock?1:0,totalLock?1:0);
  lastBar=iTime(_Symbol,PERIOD_M5,0);return INIT_SUCCEEDED;
 }
 void OnDeinit(const int reason){FlushDiag();FlushAnalysis();for(int i=0;i<3;i++){if(f[i]!=INVALID_HANDLE)IndicatorRelease(f[i]);if(s[i]!=INVALID_HANDLE)IndicatorRelease(s[i]);}if(r!=INVALID_HANDLE)IndicatorRelease(r);if(a!=INVALID_HANDLE)IndicatorRelease(a);}
