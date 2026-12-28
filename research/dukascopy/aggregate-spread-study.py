@@ -152,11 +152,16 @@ def main():
         "All 2023–2026 data already inspected; there is no untouched holdout in this comparison."]}
     (opts.output/"summary.json").write_text(json.dumps(output,indent=2),encoding="utf-8")
     with (opts.output/"session-spreads.csv").open("w",newline="",encoding="utf-8") as f:
-        w=csv.writer(f);w.writerow(["session","population","spread_type","n","median","p90","p95","p99","pass_0.30","pass_0.40","pass_0.50","pass_0.70"])
+        w=csv.writer(f);w.writerow(["session","population","spread_type","n","median","p90","p95","p99","pass_basis","pass_0.30","pass_0.40","pass_0.50","pass_0.70"])
         for name,row in combined.items():
             for population in ("observed_duka_all_m1","raw_ea_signals"):
                 for typ,s in row[population].items():
-                    w.writerow([name,population,typ,s["n"],s["median"],s["p90"],s["p95"],s["p99"]]+[s["pass_counts"][f"{t:.2f}"] for t in LIMITS])
+                    if not isinstance(s,dict) or "n" not in s:
+                        continue  # Independent MQL5 native threshold count mapping, not a distribution row.
+                    is_native=(population=="raw_ea_signals" and typ=="simulated_mt5_quote")
+                    counts=row[population]["mt5_native_strict_pass_counts"] if is_native else s["pass_counts"]
+                    basis="native_mql5_strict" if is_native else "observed_float_1e-9"
+                    w.writerow([name,population,typ,s["n"],s["median"],s["p90"],s["p95"],s["p99"],basis]+[counts[f"{t:.2f}"] for t in LIMITS])
     with (opts.output/"scenario-results.csv").open("w",newline="",encoding="utf-8") as f:
         w=csv.writer(f);w.writerow(["threshold","raw_signal_pass","raw_signal_pass_pct","trades","sum_independent_year_net_usd","pooled_profit_factor"])
         for s in scenario_summary:w.writerow([s["max_spread_usd"],s["raw_candidate_pass_at_mt5_quote"],s["raw_candidate_pass_pct"],s["executed_trades_four_independent_years"],s["sum_independent_year_net_profit_usd"],s["gross_aggregation_pf"]])
