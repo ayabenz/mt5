@@ -116,7 +116,7 @@ try{
   RunScript 'Dukascopy_M1_Importer' 1200
   if(!(Test-Path $result)){throw 'MQL5 importer returned no result'}
   $fields=((Get-Content $result -Raw).Trim() -split ',')
-  Write-Host "DUKASCOPY_IMPORT_RESULT result_code=$($fields[0]) detail=$($fields[1]) field_count=$($fields.Count)"
+  Write-Host "DUKASCOPY_IMPORT_RESULT result_code=$($fields[0]) detail=$($fields[1]) imported_bars=$($fields[2]) field_count=$($fields.Count)"
   if($fields.Count -ne 5 -or $fields[0] -cne 'SUCCESS' -or $fields[1] -ne "$Year" -or
      [long]$fields[2] -ne [long]$source.rows){throw 'Imported bar count failed verification'}
   Remove-Item $inputCsv,$csv,$pq,$result -Force -ErrorAction SilentlyContinue
