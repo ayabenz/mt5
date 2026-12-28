@@ -90,7 +90,7 @@ try{
  $counterLines=@()
  foreach($file in $logs){
   foreach($line in @(Get-Content $file.FullName -Tail 6000 -ErrorAction SilentlyContinue)){
-   if($line.Contains('XS1_ANALYSIS_V1;') -or $line.Contains('XS1_DIAG_V1;')){
+   if($line.Contains('XS1_ANALYSIS_V1;') -or $line.Contains('XS1_ANALYSIS_EXITS_V1;') -or $line.Contains('XS1_DIAG_V1;')){
     $counterLines+=$line
    }
   }
@@ -122,13 +122,19 @@ try{
  'order_failed','order_accepted','lot_volume_spec','lot_calc_profit',
  'lot_min_risk','lot_margin')
  $readings=@(SafeCounters 'XS1_ANALYSIS_V1' $analysisKeys)
+ $exitReadings=@(SafeCounters 'XS1_ANALYSIS_EXITS_V1' $analysisKeys)
  $oldReadings=@(SafeCounters 'XS1_DIAG_V1' $diagKeys)
- if($readings.Count -lt 1 -or $oldReadings.Count -lt 1){throw 'No end-of-test signal analysis counters in MT5 journals'}
+ if($readings.Count -lt 1 -or $exitReadings.Count -lt 1 -or $oldReadings.Count -lt 1){throw 'No end-of-test stage, exit or baseline counters in MT5 journals'}
  # OnDeinit can be emitted more than once by separate tester agents. Select
  # the complete row with the greatest processed bars; never sum duplicates.
  $readings=@($readings|Sort-Object {[long]$_.bar} -Descending)
  $oldReadings=@($oldReadings|Sort-Object {[long]$_.bars} -Descending)
  $raw=$readings[0]
+ $exits=$exitReadings[0]
+ foreach($key in @('exit_sl','exit_tp','exit_other','exit_profit','exit_loss','exit_flat')){
+  if(!$exits.Contains($key)){throw "Analysis exit counter missing $key"}
+  $raw[$key]=$exits[$key]
+ }
  $diag=$oldReadings[0]
  if($raw.Count -ne $analysisKeys.Count -or $diag.Count -ne $diagKeys.Count){throw "Signal counters incomplete: analysis=$($raw.Count) diag=$($diag.Count)"}
  if([long]$raw.bar -ne [long]$diag.bars -or [long]$raw.raw_buy -ne [long]$raw.buy_rsi -or
