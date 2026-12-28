@@ -140,6 +140,7 @@ try{
  RunScript 'Dukascopy_M1_Verify' 240
  if(!(Test-Path $verified)){throw 'MT5 CopyRates check did not execute'}
  $v=((Get-Content $verified -Raw).Trim() -split ',')
+ Write-Host "DUKASCOPY_COPYRATES_RESULT status=$($v[0]) reason_or_year=$($v[1]) counted=$($v[2]) fields=$($v.Count)"
  if($v.Count -ne 5 -or $v[0] -cne 'SUCCESS' -or $v[1] -ne "$Year" -or
     [long]$v[2] -ne [long]$source.rows){throw 'MT5 CopyRates cache verification failed'}
  if($origin -eq 'imported-from-parquet'){
