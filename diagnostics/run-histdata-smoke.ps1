@@ -11,7 +11,7 @@ $log=Join-Path $env:RUNNER_TEMP 'histdata-smoke-compile.log'
 $config=Join-Path $env:RUNNER_TEMP 'histdata-smoke-start.ini'
 $report=Join-Path $env:GITHUB_WORKSPACE 'output\histdata-smoke-status.json'
 $reportHtml=Join-Path $homePath 'histdata-smoke.htm'
-$ea=Join-Path $homePath 'MQL5\Experts\XAUUSD_Scalper_V1.ex5'
+$ea=Join-Path $homePath 'MQL5\Experts\Rampok_Broker.ex5'
 $testSet=Join-Path $homePath 'MQL5\Profiles\Tester\technical.set'
 $preflightProcess=$null
 $testerProcess=$null
@@ -73,13 +73,7 @@ ShutdownTerminal=1
   if(@(Get-Process terminal64 -ErrorAction SilentlyContinue).Count -gt 0){
     throw 'Preflight terminal still alive; refuse to run tester concurrently'
   }
-  Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'configs\technical.set') $testSet -Force
-  $setContent=Get-Content $testSet -Raw
-  if($setContent -notmatch '(?m)^RiskPercent=1\.0\s*$' -or
-     $setContent -notmatch '(?m)^RewardRisk=2\.0\s*$' -or
-     $setContent -notmatch '(?m)^AllowTesterWithoutNews=true\s*$'){
-    throw 'EA technical-only test settings differ from audited risk/news policy'
-  }
+  Write-Host 'Opaque EX5: default EA parameters; news filtering and risk parameters not externally verified.'
   $configTester=Join-Path $env:RUNNER_TEMP 'histdata-smoke-tester.ini'
   $testerCfg=@"
 [Common]
@@ -92,8 +86,7 @@ Enabled=1
 AllowLiveTrading=0
 AllowDllImport=0
 [Tester]
-Expert=XAUUSD_Scalper_V1.ex5
-ExpertParameters=technical.set
+Expert=Rampok_Broker.ex5
 Symbol=XAUUSD_HISTDATA
 Period=M5
 Model=4
@@ -178,9 +171,8 @@ Visual=0
     test_window='2025-03-03 through 2025-03-09'
     tester_model_requested=4
     tester_real_tick_provenance_independently_confirmed=$false
-    news_filter='NOT VALIDATED: explicit technical-only override AllowTesterWithoutNews=true'
-    risk_percent=1
-    reward_risk=2
+    news_filter='NOT VALIDATED: third-party EX5 defaults'
+    risk_settings='NOT VALIDATED: opaque third-party EX5'
     tester_report_present=$hasReport
     tester_process_exit_code=$testerExit
     safe_diagnostic_categories=$categories
@@ -192,6 +184,14 @@ Visual=0
   $safe|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $report -Encoding UTF8
   Write-Host "HISTDATA_SMOKE_RESULT report_present=$hasReport symbol=XAUUSD_HISTDATA tick_preflight_count=$ticks"
   if(-not $hasReport){throw 'MT5 Strategy Tester did not generate HistData smoke report; no success claim'}
+  $metricPath=Join-Path $env:GITHUB_WORKSPACE 'output\histdata-smoke-metrics.json'
+  $metrics=Get-Content -LiteralPath $metricPath -Raw | ConvertFrom-Json
+  $bars=0L
+  $tickCount=0L
+  [long]::TryParse(([string]$metrics.metrics.bars -replace '[, ]',''),[ref]$bars)|Out-Null
+  [long]::TryParse(([string]$metrics.metrics.ticks -replace '[, ]',''),[ref]$tickCount)|Out-Null
+  if($bars -le 0 -or $tickCount -le 0){throw 'Invalid MT5 HistData test: no processed bars/ticks'}
+  Write-Host "RAMPOK_HISTDATA_VALIDATED bars=$bars ticks=$tickCount"
 }finally{
   if($preflightProcess -and -not $preflightProcess.HasExited){Stop-Process -Id $preflightProcess.Id -Force -ErrorAction SilentlyContinue}
   if($testerProcess -and -not $testerProcess.HasExited){Stop-Process -Id $testerProcess.Id -Force -ErrorAction SilentlyContinue}
