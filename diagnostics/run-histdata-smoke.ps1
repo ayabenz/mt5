@@ -62,6 +62,7 @@ ShutdownTerminal=1
   $good=($r.symbol -ceq 'XAUUSD_HISTDATA' -and $r.found -eq '1' -and
         $r.custom -eq '1' -and $r.selected -eq '1' -and $ticks -gt 0)
   Write-Host "HISTDATA_SMOKE_PREFLIGHT custom=$($r.custom) selected=$($r.selected) ticks_20250305=$ticks trade_mode=$($r.trade_mode)"
+  Write-Host "HISTDATA_SMOKE_RATES bars_m1=$($r.bars_m1) bars_m5=$($r.bars_m5)"
   if(-not $good){throw 'No restored custom symbol/ticks: REFUSING tester fallback to HFM'}
   # The preflight script calls TerminalClose(0); do not forcibly kill before
   # MT5 persists the newly registered symbol in its local database.
@@ -168,6 +169,8 @@ Visual=0
     verified_custom_symbol=$true
     verified_tick_day='2025-03-05'
     verified_tick_count=$ticks
+    preflight_bars_m1=$r.bars_m1
+    preflight_bars_m5=$r.bars_m5
     test_window='2025-03-03 through 2025-03-09'
     tester_model_requested=4
     tester_real_tick_provenance_independently_confirmed=$false
