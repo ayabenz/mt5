@@ -1,0 +1,83 @@
+name: Exness native MT5 persistent import
+on:
+  push:
+    branches: [exness-mt5-persistent-ticks]
+    paths: ['.github/workflows/exness-mt5-import.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: exness-native-mt5-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: windows-latest
+    environment: hfm-demo-testing
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate scripts
+        shell: pwsh
+        run: |
+          foreach($f in @('scripts/import-exness-month.ps1','scripts/exness-native-state.ps1')){
+            $tokens=$null;$errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f),[ref]$tokens,[ref]$errors)|Out-Null
+            if($errors.Count){$errors|ForEach-Object {Write-Host $_};throw 'PowerShell syntax error'}
+          }
+          python -m py_compile scripts/prepare-exness-mt5-utc.py
+          if($LASTEXITCODE -ne 0){throw 'Python syntax error'}
+      - name: Install MT5 demo terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Install rclone
+        shell: pwsh
+        run: |
+          choco install rclone --yes --no-progress --limit-output
+          if($LASTEXITCODE -ne 0){throw 'rclone setup failed'}
+      - name: Restore verified native history
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/exness-native-state.ps1 -Mode restore
+      - name: Select next month
+        id: next
+        shell: pwsh
+        run: |
+          $months=@(foreach($year in 2025,2026){foreach($m in 1..12){'{0}{1:00}' -f $year,$m}})
+          $next=@($months|Where-Object {$_ -gt $env:EXNESS_LAST_MONTH})|Select-Object -First 1
+          if(!$next){'complete=true' >> $env:GITHUB_OUTPUT}else{"month=$next" >> $env:GITHUB_OUTPUT}
+      - name: Import and verify quotes
+        if: steps.next.outputs.complete != 'true'
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+          MONTH: ${{ steps.next.outputs.month }}
+        run: ./scripts/import-exness-month.ps1 -Month $env:MONTH
+      - name: Persist verified snapshot
+        if: steps.next.outputs.complete != 'true'
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          MONTH: ${{ steps.next.outputs.month }}
+        run: ./scripts/exness-native-state.ps1 -Mode snapshot -Month $env:MONTH
+      - name: Publish import evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exness-import-${{ github.run_id }}
+          path: output/exness-import-*.json
+          if-no-files-found: ignore
+      - name: Queue next checkpoint
+        if: success() && steps.next.outputs.complete != 'true' && steps.next.outputs.month != '202612'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run exness-mt5-import.yml --ref exness-mt5-persistent-ticks
+          if($LASTEXITCODE -ne 0){throw 'Next dispatch failed; checkpoint retained'}
