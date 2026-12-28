@@ -38,12 +38,20 @@ void OnStart()
          ?StringToTime(StringFormat("%04d.01.01 00:00:00",year+1))-1
          :StringToTime(StringFormat("%04d.%02d.01 00:00:00",year,month+1))-1;
       MqlRates bars[];
-      ResetLastError();
-      int n=CopyRates(symbol,PERIOD_M1,start,end,bars);
+      int n=-1;
+      int lastError=0;
+      for(int attempt=0;attempt<12;attempt++)
+      {
+         ResetLastError();
+         n=CopyRates(symbol,PERIOD_M1,start,end,bars);
+         lastError=GetLastError();
+         if(n>=0) break;
+         Sleep(1500);
+      }
       if(n<0)
       {
-         PrintFormat("DUKASCOPY_VERIFY monthly series not ready month=%d error=%d",month,GetLastError());
-         WriteResult("FAILED,monthly_history_unavailable");
+         PrintFormat("DUKASCOPY_VERIFY monthly series not ready month=%d error=%d",month,lastError);
+         WriteResult("FAILED,month_"+IntegerToString(month)+"_error_"+IntegerToString(lastError));
          TerminalClose(0);
          return;
       }
