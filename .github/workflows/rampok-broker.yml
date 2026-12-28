@@ -56,6 +56,9 @@ jobs:
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
         run: |
           ./scripts/histdata-native-state.ps1 -Mode restore
+      - name: Verify restored history checkpoint
+        shell: pwsh
+        run: |
           if($env:HISTDATA_LAST_MONTH -ne '202611'){throw 'HistData snapshot not through November 2026'}
       - name: Validate HistData preflight then test Rampok Broker on custom ticks
         shell: pwsh
