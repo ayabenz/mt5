@@ -1,0 +1,86 @@
+name: Pilot HFM Exness HistData XAUUSD 2026-09-15
+on:
+  push:
+    branches: ['feature/dukascopy-mt5-cache']
+    paths:
+      - '.github/workflows/hfm-exness-histdata-pilot.yml'
+      - 'research/dukascopy/compare_vendor_tick_day.py'
+      - 'research/dukascopy/download_vendor_month.py'
+      - 'research/dukascopy/report_vendor_comparison.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  vendors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 58
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [exness, histdata]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install source download dependencies
+        run: python -m pip install --disable-pip-version-check requests beautifulsoup4
+      - name: Fetch September 2026 archive
+        id: acquisition
+        continue-on-error: true
+        run: python research/dukascopy/download_vendor_month.py --source ${{ matrix.source }} --dir temporary
+      - name: Normalize 15 September UTC tick data
+        if: steps.acquisition.outcome == 'success'
+        run: |
+          python - <<'PY'
+          import json,subprocess
+          name="${{ matrix.source }}"
+          source=json.load(open(f"temporary/{name}-availability.json"))
+          subprocess.run(["python","research/dukascopy/compare_vendor_tick_day.py",
+                          "--zip",source["file"],"--kind",name,
+                          "--out",f"output/{name}-minutes.csv",
+                          "--manifest",f"output/{name}-manifest.json"],check=True)
+          PY
+      - name: Save sanitized acquisition report
+        if: always()
+        run: |
+          mkdir -p output
+          if test -f temporary/${{ matrix.source }}-availability.json; then
+            cp temporary/${{ matrix.source }}-availability.json output/${{ matrix.source }}-availability.json
+          else
+            echo '{"status":"unavailable","reason":"source not retrieved"}' > output/${{ matrix.source }}-availability.json
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vendor-${{ matrix.source }}-${{ github.run_id }}
+          path: output/
+          retention-days: 30
+  report:
+    needs: vendors
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52345607467
+          github-token: ${{ github.token }}
+          name: hfm-vendor-sample-52345607467
+          path: input
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vendor-*-${{ github.run_id }}
+          path: input
+          merge-multiple: true
+        continue-on-error: true
+      - name: Pair quote timestamps and calculate HFM median tolerance
+        run: |
+          python3 research/dukascopy/report_vendor_comparison.py --input input --output output/hfm-exness-histdata-20260915.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hfm-exness-histdata-pilot-${{ github.run_id }}
+          path: output/hfm-exness-histdata-20260915.json
+          retention-days: 60
