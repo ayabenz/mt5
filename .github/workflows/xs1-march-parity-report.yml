@@ -1,0 +1,45 @@
+name: XS1 March 2024 Real-Tick vs OHLC Verified Report
+on:
+  push:
+    branches: [feature/dukascopy-mt5-cache]
+    paths:
+      - '.github/workflows/xs1-march-parity-report.yml'
+      - 'research/dukascopy/analyze-xs1-march-parity.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Retrieve original immutable full-month MT5 comparison
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 52320493569
+          github-token: ${{ github.token }}
+          name: dukascopy-march2024-p1-real-tick-proof-52320493569
+          path: input
+      - name: Validate both deal ledgers and compare same-EA model outputs
+        run: |
+          python3 -m py_compile research/dukascopy/analyze-xs1-march-parity.py
+          python3 research/dukascopy/analyze-xs1-march-parity.py --input input --output output/march-parity
+          python3 - <<'PY'
+          import json
+          x=json.load(open('output/march-parity/summary.json'))
+          assert x['status']=='verified_pairwise_diagnostic'
+          assert x['results'][0]['trades']==16 and x['results'][1]['trades']==49
+          assert x['entry_alignment']['exact_timestamp_and_direction_overlap']==8
+          assert x['historical_news_filter_verified'] is False
+          assert x['independent_holdout'] is False
+          print('XS1_REALTICK_OHLC_LEDGER_RECONCILIATION_VERIFIED')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xs1-real-vs-m1-ohlc-march2024-${{ github.run_id }}
+          path: output/march-parity/
+          if-no-files-found: ignore
+          retention-days: 60
