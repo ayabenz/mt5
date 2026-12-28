@@ -52,6 +52,7 @@ int DateId(datetime t){MqlDateTime d; TimeToStruct(t,d); return d.year*10000+d.m
 int OnInit(){
  if(StringFind(_Symbol,"XAUUSD")<0 || RiskPercent<=0 || RiskPercent>2.0 || SL_ATR<=0 || RewardRisk<=0 || FastEMA<=0 || SlowEMA<=FastEMA || RSIPeriod<2 || ATRPeriod<2 || DailyDDPercent<=0 || DailyDDPercent>5.0 || MaxDDPercent<=0 || MaxDDPercent>10.0 || MaxDDPercent<DailyDDPercent || SessionStartHour<0 || SessionStartHour>23 || SessionEndHour<0 || SessionEndHour>23 || NewsBeforeMinutes<0 || NewsAfterMinutes<0 || MaxSpreadPrice<=0 || BE_R<0 || BE_OffsetPrice<0 || TrailStartR<0 || TrailDistanceR<=0 || EstimatedRoundTurnCommissionPerLot<0 || DeviationPoints<0) return INIT_PARAMETERS_INCORRECT;
  tester=(bool)MQLInfoInteger(MQL_TESTER);
+ if(tester)PrintFormat("XS1_SPREAD_SETTING_V1;max_spread=%.2f;model=m1_ohlc;year_session=utc_custom",MaxSpreadPrice);
  if(tester && UseNews && !AllowTesterWithoutNews){Print("Calendar unavailable in tester. Explicitly set AllowTesterWithoutNews=true for technical-only backtest.");return INIT_PARAMETERS_INCORRECT;}
  key="XS1."+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"."+IntegerToString((long)Magic)+"."+_Symbol+".";
  for(int i=0;i<3;i++){f[i]=iMA(_Symbol,tf[i],FastEMA,0,MODE_EMA,PRICE_CLOSE);s[i]=iMA(_Symbol,tf[i],SlowEMA,0,MODE_EMA,PRICE_CLOSE);if(f[i]==INVALID_HANDLE || s[i]==INVALID_HANDLE)return INIT_FAILED;}
