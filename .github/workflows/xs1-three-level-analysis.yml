@@ -1,0 +1,93 @@
+name: XS1 Three-Level Signal Analysis 2023-2026
+on:
+  push:
+    branches: ['feature/dukascopy-mt5-cache']
+    paths:
+      - '.github/workflows/xs1-three-level-analysis.yml'
+      - 'src/XAUUSD_Scalper_Analysis.mq5'
+      - 'diagnostics/run-xs1-three-level.ps1'
+      - 'diagnostics/aggregate-xs1-three-level.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: xs1-three-level-fixed-2023-2026
+  cancel-in-progress: false
+jobs:
+  analyze:
+    runs-on: windows-latest
+    environment: hfm-demo-testing
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        year: [2023,2024,2025,2026]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate analysis script syntax
+        shell: pwsh
+        run: |
+          $tokens=$null;$errors=$null
+          [Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'diagnostics/run-xs1-three-level.ps1'),[ref]$tokens,[ref]$errors)|Out-Null
+          if(@($errors).Count -gt 0){$errors|ForEach-Object {Write-Host $_.ToString()};throw 'Analysis PS syntax error'}
+          python -m py_compile diagnostics/aggregate-xs1-three-level.py
+          if($LASTEXITCODE -ne 0){throw 'Python aggregator syntax invalid'}
+      - name: Install signed HFM demo terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - uses: actions/cache/restore@v4
+        with:
+          path: .tools/rclone
+          key: dukascopy-rclone-v1.76.1-windows-portable
+      - uses: actions/cache/restore@v4
+        with:
+          path: .dukascopy-bundle-cache/
+          key: dukascopy-mt5-yearbundle-v1-4ce5c18248bf5d93d9824651ebcdaaeb7154d0c8c64dbd80f4779c270f84e8a2
+      - name: Restore immutable Dukascopy yearly MT5 data and verify CopyRates
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/restore-dukascopy-backtest-year.ps1 -Year ${{ matrix.year }}
+      - name: Run isolated read-only three-level EA signal instrumented test
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-xs1-three-level.ps1 -Year ${{ matrix.year }}
+      - name: Save sanitized counters and outcome metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xs1-three-level-${{ matrix.year }}-${{ github.run_id }}
+          path: |
+            output/signal-analysis-${{ matrix.year }}.json
+            output/signal-analysis-${{ matrix.year }}-metrics.json
+            output/signal-analysis-${{ matrix.year }}-deals.json
+          if-no-files-found: ignore
+          retention-days: 14
+  aggregate:
+    needs: analyze
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch annual signal and exit data
+        uses: actions/download-artifact@v4
+        with:
+          pattern: xs1-three-level-*-${{ github.run_id }}
+          path: annual
+          merge-multiple: true
+        continue-on-error: true
+      - name: Aggregate four-year first-filter and trade outcomes
+        run: python3 diagnostics/aggregate-xs1-three-level.py --input annual --output output/three-level
+      - name: Publish analysis even if incomplete
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xs1-3level-2023-2026-${{ github.run_id }}
+          path: output/three-level/
+          if-no-files-found: ignore
+          retention-days: 30
