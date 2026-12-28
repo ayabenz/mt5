@@ -56,7 +56,7 @@ def audit(source,output,mt5csv,day):
         return round(spread[i]+frac*(spread[min(i+1,len(spread)-1)]-spread[i]),6)
     minutes=len(per_min)
     result={"schema_version":1,"source":"dukascopy-node@1.52.0 original bid/ask tick CSV",
-      "day_utc":day,"source_sha256":h.hexdigest(),"tick_count":count,
+      "day_utc":day,"source_sha256":h.hexdigest(),"mt5_csv_sha256":hashlib.sha256(mt5csv.read_bytes()).hexdigest(),"tick_count":count,
       "first_time_msc":first,"last_time_msc":last,
       "raw_byte_count":source.stat().st_size,
       "duplicate_millisecond_timestamps":same_ms,
