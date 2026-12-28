@@ -65,7 +65,7 @@ try{
   status='verified_native_custom_symbol_tick_readback'
   month_utc='2024-03';source='Dukascopy raw bid/ask tick CSV'
   symbol='XAUUSD_DUKASCOPY_M1'
-  observed_source_sha256=$meta.source_sha256
+  observed_source_sha256=$meta.raw_sha256
   original_tick_count=[long]$meta.ticks
   active_days=[int]$meta.active_days
   native_import_count=[long]$import[1]
