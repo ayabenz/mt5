@@ -1,0 +1,63 @@
+name: Dukascopy tester old-year period probe
+on:
+  push:
+    branches: ['feature/dukascopy-mt5-cache']
+    paths:
+      - '.github/workflows/dukascopy-tester-period-probe.yml'
+      - 'diagnostics/run-dukascopy-period-probe.ps1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dukascopy-oldyear-period-diagnostics
+  cancel-in-progress: false
+jobs:
+  period-probe:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        year: [2023,2024]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate diagnostic PowerShell
+        shell: pwsh
+        run: |
+          $t=$null;$e=$null
+          [Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'diagnostics/run-dukascopy-period-probe.ps1'),[ref]$t,[ref]$e)|Out-Null
+          if(@($e).Count -ne 0){throw 'Invalid PowerShell syntax'}
+      - name: Install MT5 demo only
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - uses: actions/cache/restore@v4
+        with:
+          path: .tools/rclone
+          key: dukascopy-rclone-v1.76.1-windows-portable
+      - uses: actions/cache/restore@v4
+        with:
+          path: .dukascopy-bundle-cache/
+          key: dukascopy-mt5-yearbundle-v1-4ce5c18248bf5d93d9824651ebcdaaeb7154d0c8c64dbd80f4779c270f84e8a2
+      - name: Restore verified annual native MT5 history
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/restore-dukascopy-backtest-year.ps1 -Year ${{ matrix.year }}
+      - name: Compare control EA tester in March and October, OHLC and open-prices models
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-dukascopy-period-probe.ps1 -Year ${{ matrix.year }}
+      - name: Publish sanitized diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-period-probe-${{ matrix.year }}-${{ github.run_id }}
+          path: output/duka-probe-${{ matrix.year }}*.json
+          retention-days: 14
+          if-no-files-found: ignore
