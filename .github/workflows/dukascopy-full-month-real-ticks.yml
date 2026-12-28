@@ -1,0 +1,128 @@
+name: Dukascopy Full March 2024 Raw Tick Month P0-P1
+on:
+  push:
+    branches: [feature/dukascopy-mt5-cache]
+    paths:
+      - '.github/workflows/dukascopy-full-month-real-ticks.yml'
+      - 'research/dukascopy/p0_month_ticks.py'
+      - 'src/Dukascopy_Month_RealTick_Import.mq5'
+      - 'src/Dukascopy_Month_Tick_Verify.mq5'
+      - 'diagnostics/run-dukascopy-month-real-tick.ps1'
+      - 'diagnostics/run-dukascopy-month-real-tick-tester.ps1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dukascopy-2024-march-fullmonth-tick-pipeline
+  cancel-in-progress: false
+jobs:
+  month-p0:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Restore frozen source month cache
+        id: monthcache
+        uses: actions/cache/restore@v4
+        with:
+          path: .pilot-month/
+          key: dukascopy-xauusd-raw-tick-month-202403-v1
+      - name: Fetch complete March 2024 UTC original Bid Ask tick quotes (training only)
+        if: steps.monthcache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p .pilot-month
+          npx --yes dukascopy-node@1.52.0 -i xauusd \
+            -from 2024-03-01 -to 2024-04-01 -t tick -f csv -v \
+            -dir .pilot-month -fn march-2024-raw-ticks \
+            --cache --retries 4 --rate-limit-retries 6 \
+            --batch-size 5 --batch-pause 500 --request-interval 100
+          test -s .pilot-month/march-2024-raw-ticks.csv
+      - name: Full-month raw tick history integrity and quote coverage
+        run: |
+          python3 -m py_compile research/dukascopy/p0_month_ticks.py
+          python3 research/dukascopy/p0_month_ticks.py \
+            --input .pilot-month/march-2024-raw-ticks.csv \
+            --output .pilot-month/month-ticks.json \
+            --mt5-csv .pilot-month/month-mt5-ticks.csv
+          python3 - <<'PY'
+          import json
+          x=json.load(open(".pilot-month/month-ticks.json"))
+          assert x["status"]=="month_source_ticks_verified" and x["active_days"]>=15 and x["ticks"]>1_000_000
+          print("P0_MONTH_SOURCE_SHA256_VERIFIED="+x["raw_sha256"])
+          PY
+      - name: Save verified full historical month cache
+        if: success() && steps.monthcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .pilot-month/
+          key: dukascopy-xauusd-raw-tick-month-202403-v1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-march2024-p0-full-month-${{ github.run_id }}
+          path: |
+            .pilot-month/month-ticks.json
+            .pilot-month/month-mt5-ticks.csv
+          retention-days: 2
+  month-p1:
+    needs: month-p0
+    runs-on: windows-latest
+    timeout-minutes: 85
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: dukascopy-march2024-p0-full-month-${{ github.run_id }}
+          path: .pilot-month
+      - name: Verify importer PowerShell syntax
+        shell: pwsh
+        run: |
+          foreach($f in @('diagnostics/run-dukascopy-month-real-tick.ps1','diagnostics/run-dukascopy-month-real-tick-tester.ps1')){
+            $t=$null;$e=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f),[ref]$t,[ref]$e)|Out-Null
+            if(@($e).Count -gt 0){throw "Invalid PowerShell script: $f"}
+          }
+      - name: Install HFM Demo MT5 in no-live-trading mode
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - uses: actions/cache/restore@v4
+        with:
+          path: .tools/rclone
+          key: dukascopy-rclone-v1.76.1-windows-portable
+      - uses: actions/cache/restore@v4
+        with:
+          path: .dukascopy-bundle-cache/
+          key: dukascopy-mt5-yearbundle-v1-4ce5c18248bf5d93d9824651ebcdaaeb7154d0c8c64dbd80f4779c270f84e8a2
+      - name: Restore source SHA256-verified 2024 M1 symbol and original prices
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/restore-dukascopy-backtest-year.ps1 -Year 2024
+      - name: Import and verify every observed March Bid Ask tick in MT5
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-dukascopy-month-real-tick.ps1
+      - name: Compare real ticks Model4 and synthetic Model1 on full month
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-dukascopy-month-real-tick-tester.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dukascopy-march2024-p1-real-tick-proof-${{ github.run_id }}
+          path: |
+            output/p1-month-tick-import.json
+            output/p1-month-tick-tester.json
+          if-no-files-found: ignore
+          retention-days: 30
