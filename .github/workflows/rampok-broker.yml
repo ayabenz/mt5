@@ -100,6 +100,7 @@ jobs:
             & ./scripts/parse-tester-report.ps1 -ReportPath $report -Stage 'rampok-smoke' -Symbol XAUUSD -OutPath (Join-Path $output 'metrics.json')
             $m=Get-Content (Join-Path $output 'metrics.json') -Raw|ConvertFrom-Json
             if($m.parsed_metrics_count -lt 3){throw 'Insufficient report metrics'}
+            if([long]($m.metrics.bars) -le 0 -or [long]($m.metrics.ticks) -le 0){throw 'Invalid backtest: zero bars or ticks processed'}
           } finally {
             if($p -and !$p.HasExited){Stop-Process -Id $p.Id -Force}
             Remove-Item $ini,$report -Force -ErrorAction SilentlyContinue
