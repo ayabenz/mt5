@@ -1,0 +1,114 @@
+name: Dukascopy XAUUSD six-year USD tester diagnostics
+on:
+  push:
+    branches: ['feature/dukascopy-mt5-cache']
+    paths:
+      - '.github/workflows/dukascopy-mt5-annual-usd.yml'
+      - 'scripts/restore-dukascopy-backtest-year.ps1'
+      - 'scripts/backtest-dukascopy-mt5-year-usd.ps1'
+      - 'scripts/parse-dukascopy-deals.py'
+      - 'scripts/aggregate-dukascopy-backtests-usd.py'
+      - 'diagnostics/Dukascopy_Control_EA.mq5'
+      - 'diagnostics/Dukascopy_SpecProbe.mq5'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dukascopy-annual-usd-backtests-same-risk-settings
+  cancel-in-progress: false
+jobs:
+  annual:
+    runs-on: windows-latest
+    timeout-minutes: 55
+    environment: hfm-demo-testing
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        year: [2021,2022,2023,2024,2025,2026]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate scripts and deal parser syntax
+        shell: pwsh
+        run: |
+          foreach($script in @('scripts/restore-dukascopy-backtest-year.ps1','scripts/backtest-dukascopy-mt5-year-usd.ps1')){
+            $tokens=$null;$errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script),[ref]$tokens,[ref]$errors)|Out-Null
+            if(@($errors).Count -ne 0){throw "Invalid PowerShell script: $script"}
+          }
+          python -m py_compile scripts/parse-dukascopy-deals.py
+          if($LASTEXITCODE -ne 0){throw 'Invalid deal parser'}
+      - name: Install signed HFM demo MetaTrader5
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore portable rclone
+        uses: actions/cache/restore@v4
+        with:
+          path: .tools/rclone
+          key: dukascopy-rclone-v1.76.1-windows-portable
+      - name: Require verified rclone binary
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(!(Test-Path $exe)){throw 'Portable rclone cache missing'}
+          & $exe version
+          if($LASTEXITCODE -ne 0){throw 'rclone invalid'}
+      - name: Restore verified six-year native cache bundle
+        uses: actions/cache/restore@v4
+        with:
+          path: .dukascopy-bundle-cache/
+          key: dukascopy-mt5-yearbundle-v1-4ce5c18248bf5d93d9824651ebcdaaeb7154d0c8c64dbd80f4779c270f84e8a2
+      - name: Verify annual source, archive hash, and real MT5 M1 CopyRates
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/restore-dukascopy-backtest-year.ps1 -Year ${{ matrix.year }}
+      - name: Compile exact repository EA without changing strategy
+        shell: pwsh
+        run: ./scripts/compile.ps1
+      - name: Backtest M5 with USD 1000 and one-minute OHLC (not real ticks)
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/backtest-dukascopy-mt5-year-usd.ps1 -Year ${{ matrix.year }}
+      - name: Publish sanitized annual metrics and transactions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-usd-year-${{ matrix.year }}-${{ github.run_id }}
+          path: |
+            output/year-${{ matrix.year }}-cache.json
+            output/year-${{ matrix.year }}-metrics.json
+            output/year-${{ matrix.year }}-deals.json
+            output/year-${{ matrix.year }}-status.json
+            output/year-${{ matrix.year }}-control.json
+          retention-days: 14
+          if-no-files-found: ignore
+  aggregate:
+    if: always()
+    needs: [annual]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download all available annual sanitized reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: dukascopy-usd-year-*-${{ github.run_id }}
+          path: yearly-results
+          merge-multiple: true
+        continue-on-error: true
+      - name: Aggregate without fabricating missing years or non-additive metrics
+        shell: bash
+        run: |
+          python3 scripts/aggregate-dukascopy-backtests-usd.py --input yearly-results --output output/dukascopy-usd-sixyear
+      - name: Upload final annual comparison, summary and deal rows
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-usd-sixyear-summary-${{ github.run_id }}
+          path: output/dukascopy-usd-sixyear/
+          retention-days: 30
+          if-no-files-found: ignore
