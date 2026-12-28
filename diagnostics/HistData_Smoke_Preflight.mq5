@@ -34,14 +34,19 @@ void OnStart()
                     (ulong)D'2025.03.05 00:00'*1000,
                     (ulong)D'2025.03.06 00:00'*1000-1):0;
   int err=GetLastError();
+  MqlRates m1[];
+  MqlRates m5[];
+  int barsM1=selected?CopyRates(symbol,PERIOD_M1,D'2025.03.05 00:00',D'2025.03.05 23:59',m1):0;
+  int barsM5=selected?CopyRates(symbol,PERIOD_M5,D'2025.03.05 00:00',D'2025.03.05 23:59',m5):0;
+  PrintFormat("HIST_SMOKE_RATES m1=%d m5=%d",barsM1,barsM5);
   string path="histdata-smoke-preflight.csv";
   int f=FileOpen(path,FILE_WRITE|FILE_CSV|FILE_ANSI,',');
   if(f==INVALID_HANDLE){Print("HIST_SMOKE_PREFLIGHT file open failed",GetLastError());return;}
-  FileWrite(f,"symbol","found","custom","selected","tick_count","first_msc","last_msc","error","spread_points","trade_mode","registration_error","origin_selected","created");
+  FileWrite(f,"symbol","found","custom","selected","tick_count","first_msc","last_msc","error","spread_points","trade_mode","registration_error","origin_selected","created","bars_m1","bars_m5");
   string first=n>0?StringFormat("%I64u",ticks[0].time_msc):"";
   string last=n>0?StringFormat("%I64u",ticks[n-1].time_msc):"";
   FileWrite(f,symbol,(int)found,(int)isCustom,(int)selected,n,first,last,err,
-       (long)SymbolInfoInteger(symbol,SYMBOL_SPREAD),(long)SymbolInfoInteger(symbol,SYMBOL_TRADE_MODE),registrationError,originSelected,created);
+       (long)SymbolInfoInteger(symbol,SYMBOL_SPREAD),(long)SymbolInfoInteger(symbol,SYMBOL_TRADE_MODE),registrationError,originSelected,created,barsM1,barsM5);
   FileClose(f);
   PrintFormat("HIST_SMOKE_PREFLIGHT: custom=%d selected=%d ticks=%d err=%d",(int)isCustom,(int)selected,n,err);
   // Graceful shutdown persists custom-symbol registration and its metadata.
