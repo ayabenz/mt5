@@ -1,0 +1,46 @@
+name: Dukascopy reaggregate verified USD annual artifacts without MT5 reruns
+on:
+  push:
+    branches: ['feature/dukascopy-mt5-cache']
+    paths:
+      - '.github/workflows/dukascopy-usd-reaggregate.yml'
+      - 'scripts/aggregate-dukascopy-backtests-usd.py'
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: GitHub Actions six-year USD tester run ID
+        required: true
+        default: '52273203231'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: dukascopy-usd-reaggregate
+  cancel-in-progress: false
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download exact USD source run sanitized annual artifacts
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.source_run_id || '52273203231' }}
+          github-token: ${{ github.token }}
+          pattern: dukascopy-usd-year-*-${{ inputs.source_run_id || '52273203231' }}
+          path: yearly-results
+          merge-multiple: true
+      - name: Validate 6 USD annual reports and recompute maximal drawdown flags
+        shell: bash
+        run: |
+          python3 -m py_compile scripts/aggregate-dukascopy-backtests-usd.py
+          python3 scripts/aggregate-dukascopy-backtests-usd.py --input yearly-results --output output/dukascopy-usd-sixyear
+      - name: Publish reproducible six-year USD report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-usd-verified-report-${{ github.run_id }}
+          path: output/dukascopy-usd-sixyear/
+          if-no-files-found: ignore
+          retention-days: 30
