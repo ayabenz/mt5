@@ -31,6 +31,15 @@ def number(value):
     except ValueError:
         return None
 
+def maximal_equity_drawdown_pct(value):
+    """Percentage printed beside MT5 Equity Drawdown Maximal (annual run)."""
+    if value is None:
+        return None
+    import re
+    match = re.search(r"\(([\d.,]+)\s*%\)", str(value))
+    return number(match.group(1)) if match else None
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--input", type=Path, required=True)
@@ -71,6 +80,9 @@ def main():
                "transactions_extracted": len(extracted.get("deals", [])),
                "transaction_table_found": extracted.get("deal_section_found") is True}
         row["history_quality"] = raw.get("history_quality")
+        row["mt5_equity_drawdown_maximal_pct"] = maximal_equity_drawdown_pct(raw.get("equity_drawdown_maximal"))
+        if row["mt5_equity_drawdown_maximal_pct"] is not None and row["mt5_equity_drawdown_maximal_pct"] > 10.0:
+            problems.append(f"{year}: MT5 Equity Drawdown Maximal {row['mt5_equity_drawdown_maximal_pct']:.2f}% exceeds 10% baseline risk limit")
         for key in KEYS:
             row[key] = number(raw.get(key))
         if number(row["history_quality"]) is None or number(row["history_quality"]) <= 0:
@@ -129,14 +141,14 @@ def main():
         writer.writeheader()
         writer.writerows(deals)
     with (args.output / "annual.csv").open("w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=("year", "bars", "ticks", "total_trades", "total_deals", "total_net_profit", "profit_factor", "sharpe_ratio", "equity_drawdown_relative", "transactions_extracted", "transaction_table_found"))
+        writer = csv.DictWriter(f, fieldnames=("year", "bars", "ticks", "total_trades", "total_deals", "total_net_profit", "profit_factor", "sharpe_ratio", "equity_drawdown_relative", "mt5_equity_drawdown_maximal_pct", "transactions_extracted", "transaction_table_found"))
         writer.writeheader()
         writer.writerows([{k: r.get(k) for k in writer.fieldnames} for r in annual])
     lines = ["# Dukascopy XAUUSD M5 — Six independent annual MT5 tests", "",
              "Source: Dukascopy M1 bid/ask OHLC. Model: MT5 1-minute OHLC, **not real ticks**.",
              "Baseline: EA XAUUSD_Scalper_V1; 1% risk, RR 2, daily DD 3%, max DD 10%; deposit USD 1,000, leverage 1:1000.",
              "News filter not historically verified; tests explicitly use AllowTesterWithoutNews=true.", "",
-             "| Year | Bars | Tester ticks | Trades | Net profit (USD) | Profit factor | Max relative equity DD |",
+             "| Year | Bars | Tester ticks | Trades | Net profit (USD) | Profit factor | MT5 Equity DD Maximal (%) |",
              "|---|---:|---:|---:|---:|---:|---|"]
     by_year = {r["year"]: r for r in annual}
     for year in YEARS:
@@ -145,7 +157,7 @@ def main():
             lines.append(f"| {year} | N/A | N/A | N/A | N/A | N/A | Invalid tester report |")
             continue
         fmt = lambda x: "N/A" if x is None else f"{x:,.2f}"
-        lines.append(f"| {r['year']} | {r['bars']:,} | {r['ticks']:,} | {fmt(r['total_trades'])} | {fmt(r['total_net_profit'])} | {fmt(r['profit_factor'])} | {r['equity_drawdown_relative'] if r['equity_drawdown_relative'] is not None else 'N/A'} |")
+        lines.append(f"| {r['year']} | {r['bars']:,} | {r['ticks']:,} | {fmt(r['total_trades'])} | {fmt(r['total_net_profit'])} | {fmt(r['profit_factor'])} | {r['mt5_equity_drawdown_maximal_pct'] if r['mt5_equity_drawdown_maximal_pct'] is not None else 'N/A'} |")
     lines += ["", f"Total trades across independent periods: {overall['total_trades'] if overall['total_trades'] is not None else 'N/A'}.",
               f"Sum of annual net profit in USD (independently reset deposits): {overall['net_profit_usd'] if overall['net_profit_usd'] is not None else 'N/A'}.",
               f"Gross-profit/gross-loss derived PF: {overall['profit_factor'] if overall['profit_factor'] is not None else 'N/A'}.",
