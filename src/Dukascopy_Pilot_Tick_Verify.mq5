@@ -1,7 +1,7 @@
 #property strict
 #property script_show_inputs
 #define TARGET "XAUUSD_DUKASCOPY_M1"
-#define LIMIT 25000
+#define LIMIT 1500000
 void WriteResult(string x){int f=FileOpen("dukascopy-pilot-tick-verify-result.txt",FILE_WRITE|FILE_TXT|FILE_ANSI);if(f>=0){FileWriteString(f,x);FileClose(f);}}
 void OnStart()
 {
@@ -32,7 +32,7 @@ void OnStart()
   // Default to whole-day CopyTicksRange in one batch via LIMIT if needed.
   if(n==LIMIT)
   {
-   // Cannot safely paginate same-ms clusters with CopyTicksRange's timestamp API.
+   // A >1.5m single-day sample would need an audited same-ms cursor.
    // Report an explicit partial reading rather than omit duplicate quotes.
    WriteResult("PARTIAL,"+(string)total+","+(string)first+","+(string)last+","+(string)bad);
    Print("P1_COPY_TICKS_PAGINATION_NOT_PROVEN");
