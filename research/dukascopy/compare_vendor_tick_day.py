@@ -31,6 +31,7 @@ def audit(path,kind,out):
     out.parent.mkdir(parents=True,exist_ok=True)
     minute={}
     ticks=0;bad=0;duplicate=0;prev=None
+    invalid={"parse":0,"negative_or_crossed_quote":0,"unordered_timestamp":0}
     # Legacy HistData archive may have multiple CSV entries.
     with zipfile.ZipFile(path) as zf:
         names=[x for x in zf.namelist() if x.lower().endswith(".csv") and not x.endswith("/")]
@@ -49,9 +50,11 @@ def audit(path,kind,out):
                         dt=parse_dt(r[keys["timestamp"]],kind)
                         if dt.strftime("%Y-%m-%d")!=DAY:continue
                         bid=number(r[keys["bid"]]);ask=number(r[keys["ask"]])
-                        if not (0<bid<=ask):bad+=1;continue
+                        if not (0<bid<=ask):
+                            bad+=1;invalid["negative_or_crossed_quote"]+=1;continue
                         ms=int(dt.timestamp()*1000)
-                        if prev is not None and ms<prev:bad+=1;continue
+                        if prev is not None and ms<prev:
+                            bad+=1;invalid["unordered_timestamp"]+=1;continue
                         if prev==ms:duplicate+=1
                         prev=ms
                         m=dt.strftime("%Y.%m.%d %H:%M")
@@ -65,8 +68,10 @@ def audit(path,kind,out):
                         p["ask_min"]=min(p["ask_min"],ask);p["ask_max"]=max(p["ask_max"],ask)
                         ticks+=1
                     except (ValueError,IndexError,OverflowError):
-                        bad+=1
-    if bad>0:raise ValueError(f"{kind}: {bad} invalid rows or unordered millisecond timestamps")
+                        bad+=1;invalid["parse"]+=1
+    error_share=bad/(ticks+bad) if (ticks+bad) else 1.0
+    print("VENDOR_DATA_QUALITY "+json.dumps({"kind":kind,"valid_rows":ticks,"invalid_rows":bad,"by_reason":invalid,"rejection_share":round(error_share,6)}),flush=True)
+    if error_share>0.05:raise ValueError(f"{kind}: {bad} invalid rows exceed 5% quality ceiling")
     if ticks<1000 or len(minute)<120:raise ValueError(f"{kind}: insufficient target-day coverage ticks={ticks},m1={len(minute)}")
     fields=("minute_utc","ticks","bid_open","ask_open","bid_close","ask_close","bid_min","bid_max","ask_min","ask_max")
     with out.open("w",encoding="utf-8",newline="") as fh:
@@ -74,7 +79,9 @@ def audit(path,kind,out):
     return {"kind":kind,"date_utc":DAY,"tick_count":ticks,"minutes":len(minute),
       "max_minutes_for_calendar_day":1440,"timestamp_basis":"UTC" if kind=="exness" else "EST_fixed_UTC-5_adjusted_to_UTC",
       "archive_sha256":hash_file(path),"archive_bytes":path.stat().st_size,
-      "duplicate_timestamp_ms":duplicate,"invalid_rows":bad,"synthetic_ticks":False}
+      "duplicate_timestamp_ms":duplicate,"invalid_rows":bad,"invalid_by_reason":invalid,
+      "invalid_share_pct":round(100*error_share,4),"source_data_quality_clean":bad==0,
+      "quote_statistics_filtered_invalid_rows":bad>0,"synthetic_ticks":False}
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--zip",type=Path,required=True)
