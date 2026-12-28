@@ -7,6 +7,7 @@ on:
       - 'research/dukascopy/p2_execution_cost_stress.py'
       - 'src/XAUUSD_Scalper_RiskLockAudit.mq5'
       - 'diagnostics/run-xs1-lock-attribution.ps1'
+      - 'research/dukascopy/p3_aggregate_lock_attribution.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -87,5 +88,29 @@ jobs:
         with:
           name: p3-lock-${{ matrix.year }}-${{ github.run_id }}
           path: output/risk-lock-${{ matrix.year }}.json
+          if-no-files-found: ignore
+          retention-days: 30
+  p3-report:
+    needs: [p3]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download all four audited M5 lock reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: p3-lock-*-${{ github.run_id }}
+          path: annual
+          merge-multiple: true
+        continue-on-error: true
+      - name: Aggregate separate daily/total lock time
+        run: |
+          python3 -m py_compile research/dukascopy/p3_aggregate_lock_attribution.py
+          python3 research/dukascopy/p3_aggregate_lock_attribution.py --input annual --output output/p3-lock-summary.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p3-risk-lock-summary-${{ github.run_id }}
+          path: output/p3-lock-summary.*
           if-no-files-found: ignore
           retention-days: 30
