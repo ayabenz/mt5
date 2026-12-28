@@ -1,0 +1,82 @@
+name: Dukascopy P4 Independent Evidence Comparison (no trading promotion)
+on:
+  push:
+    branches: [feature/dukascopy-mt5-cache]
+    paths:
+      - '.github/workflows/dukascopy-p4-evidence.yml'
+      - 'research/dukascopy/p4_evidence_validation.py'
+  workflow_dispatch:
+    inputs:
+      pilot_run_id:
+        description: P0 P1 real tick training pilot run with verified proof
+        required: false
+        default: '52298059305'
+      risk_run_id:
+        description: P2 P3 risk and cost audit run
+        required: false
+        default: '52297795765'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download full P0 observed training quote provenance
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.pilot_run_id || '52298059305' }}
+          github-token: ${{ github.token }}
+          name: dukascopy-p0-real-tick-day-${{ inputs.pilot_run_id || '52298059305' }}
+          path: input/p0
+        continue-on-error: true
+      - name: Download P1 actual MT5 import/tester evidence
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.pilot_run_id || '52298059305' }}
+          github-token: ${{ github.token }}
+          name: dukascopy-p1-mt5-real-tick-proof-${{ inputs.pilot_run_id || '52298059305' }}
+          path: input/p1
+        continue-on-error: true
+      - name: Download P2 transaction-based fee sensitivity
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.risk_run_id || '52297795765' }}
+          github-token: ${{ github.token }}
+          name: p2-execution-cost-audit-${{ inputs.risk_run_id || '52297795765' }}
+          path: input/p2
+        continue-on-error: true
+      - name: Download P3 2023-2026 drawdown lock evidence
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.risk_run_id || '52297795765' }}
+          github-token: ${{ github.token }}
+          pattern: p3-lock-*-${{ inputs.risk_run_id || '52297795765' }}
+          path: input/p3
+          merge-multiple: true
+        continue-on-error: true
+      - name: Build evidence summary and reject claims about unseen holdout/news/broker fills
+        run: |
+          python3 -m py_compile research/dukascopy/p4_evidence_validation.py
+          python3 research/dukascopy/p4_evidence_validation.py \
+            --p0 input/p0/pilot-ticks.json \
+            --p1-import input/p1/p1-tick-import.json \
+            --p1-tester input/p1/p1-tick-tester.json \
+            --p2 input/p2/p2-cost-stress.json \
+            --risk-dir input/p3 \
+            --output output/p4-independent-validation.json
+          python3 - <<'PY'
+          import json
+          x=json.load(open("output/p4-independent-validation.json"))
+          assert x["performance_validation_status"]=="blocked"
+          assert x["promotion_to_live_trading"] is False
+          assert x["source_tick_vs_mt5_tester"]["independent_untouched_holdout"] is False
+          print("P4_NO_FALSE_PROFIT_OR_REAL_TRADING_PROMOTION=true")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p4-independent-validation-${{ github.run_id }}
+          path: output/p4-independent-validation.json
+          retention-days: 30
