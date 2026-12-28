@@ -49,3 +49,23 @@ The aggregation job runs even if annual jobs fail. `scripts/aggregate-dukascopy-
 [Run 52237647865](https://github.com/ayabenz/mt5/actions/runs/52237647865) showed that 2024–2026 did generate annual tester bars and ticks (respectively 70,641 / 353,133; 70,350 / 351,656; 69,515 / 347,539) but each reported zero executed trades and `History Quality=0%`. 2021–2023 generated zero tester bars/ticks **even when the independent nontrading control EA was substituted**, despite passing native `CopyRates` annual history checks. These years are INVALID, not zero-profit years. The full six-year performance claim is withheld pending root cause confirmation. A later diagnostic checked custom-symbol contract start/expiry (0/0) and trade mode 4 for 2021–2022, ruling out an obvious contract date restriction.
 
 The 2026 data has already been inspected; the originally planned untouched holdout is no longer untouched for any further tuning of this baseline. Choose a new future untouched window before optimization or performance claims.
+
+## USD-denominated six-year diagnostic — 28 December 2026
+
+The 2021–2023 tester failure was isolated with **nontrading control-EA** probes: IDR denomination gave zero bars, while USD denomination read normal bars using the same Dukascopy snapshots. This is consistent with missing historical currency-conversion data, not an EA-entry regression. The exact cross rate is not independently proven.
+
+- [Six-year USD run 52273203231](https://github.com/ayabenz/mt5/actions/runs/52273203231): all six jobs succeeded, original EA compiled unchanged, fixed risk 1%, RR 2, daily DD 3%, max DD 10%, deposit **USD 1,000**, leverage 1:1000, 1-minute OHLC model. **Not comparable as the same capital scenario to the prior IDR 1,000,000 tests.**
+- [Deterministic reaggregation 52274243372](https://github.com/ayabenz/mt5/actions/runs/52274243372): reuses sanitized annual artifacts without rerunning MT5.
+
+| Year | Trades | Net result (USD) | Report PF | MT5 Equity Drawdown Maximal (%) |
+|---|---:|---:|---:|---:|
+| 2021 | 24 | -102.63 | 0.36 | 10.26 |
+| 2022 | 116 | +99.60 | 1.19 | 13.15 |
+| 2023 | 24 | -101.80 | 0.28 | 10.18 |
+| 2024 | 27 | -54.98 | 0.67 | 10.12 |
+| 2025 | 8 | -15.88 | 0.69 | 5.17 |
+| 2026 | 8 | -4.26 | 0.86 | 3.84 |
+
+Sum of independent yearly net results: **-USD 179.95**. Gross P/L-based pooled PF: **0.834**; **207** closed trades, **414** deal rows, with profit+swap+commission totals verified against annual MT5 reports. **Four years exceed the specified 10% MT5 maximal-equity-drawdown percentage.** The years all start with independent deposits and risk states, so no six-year compounded return or combined maximal drawdown is inferred.
+
+**Critical:** MT5 reports `History Quality=0%` in every annual run. Hence these are diagnostic simulations, not performance-grade backtests or verified profitability. The source is Dukascopy M1 OHLC (synthetic tester ticks), not raw real tick data; bid/ask intra-minute execution and historical high-impact news filtering remain unverified. The 2026 holdout has been inspected and is not untouched for subsequent tuning.
