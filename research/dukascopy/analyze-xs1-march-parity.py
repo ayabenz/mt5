@@ -12,7 +12,7 @@ MODELS=(4,1)
 def load(f):
     return json.loads(f.read_text(encoding="utf-8-sig"))
 def value(v):
-    s=str(v or "").replace(",","").strip()
+    s=("" if v is None else str(v)).replace(",","").strip()
     try:
         out=float(s)
     except ValueError:
