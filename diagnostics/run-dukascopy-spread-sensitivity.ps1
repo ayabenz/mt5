@@ -107,9 +107,13 @@ Visual=0
    if($line -match 'XS1_SPREAD_LOCK_START_V1;max_spread=([0-9]+\.[0-9]{2});daily=([01]);total=([01])' -and $Matches[1] -eq $threshold){
     if($Matches[2] -eq '0' -and $Matches[3] -eq '0'){$cleanStartSeen=$true}else{$dirtyStartSeen=$true}
    }
-   if($first -and $line -match 'XS1_SPREAD_SAMPLE_V1;ts=(20\d{2}\.\d{2}\.\d{2} \d{2}:\d{2});side=(BUY|SELL);spread=([0-9]+(?:\.[0-9]+)?)'){
+   if($first -and $line -match 'XS1_SPREAD_SAMPLE_V2;ts=(20\d{2}\.\d{2}\.\d{2} \d{2}:\d{2});side=(BUY|SELL);spread=([0-9]+(?:\.[0-9]+)?);ok030=([01]);ok040=([01]);ok050=([01]);ok070=([01])'){
     $ts=$Matches[1];$side=$Matches[2];$spread=$Matches[3]
-    if($ts.StartsWith("$Year.")){$events["$ts|$side"]=[ordered]@{timestamp_utc=$ts;side=$side;mt5_simulated_spread=$spread}}
+    $p30=$Matches[4];$p40=$Matches[5];$p50=$Matches[6];$p70=$Matches[7]
+    if($ts.StartsWith("$Year.")){$events["$ts|$side"]=[ordered]@{
+      timestamp_utc=$ts;side=$side;mt5_simulated_spread=$spread
+      pass_030=$p30;pass_040=$p40;pass_050=$p50;pass_070=$p70
+    }}
    }
   }
  }
