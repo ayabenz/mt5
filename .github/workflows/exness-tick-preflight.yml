@@ -1,0 +1,84 @@
+name: Exness MT5 tick format preflight (isolated)
+on:
+  push:
+    branches: [exness-mt5-persistent-ticks]
+    paths:
+      - '.github/workflows/exness-tick-preflight.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: exness-tick-preflight
+  cancel-in-progress: false
+jobs:
+  inspect:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: exness-mt5-persistent-ticks
+      - name: Install rclone
+        shell: pwsh
+        run: |
+          choco install rclone --yes --no-progress --limit-output
+          if ($LASTEXITCODE -ne 0) { throw 'rclone setup failed' }
+          rclone version
+          if ($LASTEXITCODE -ne 0) { throw 'rclone unavailable' }
+      - name: Inspect small December archive (read-only)
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if (-not $env:RCLONE_CONFIG_B64) { throw 'RCLONE_CONFIG_B64 missing' }
+          $temp=Join-Path $env:RUNNER_TEMP 'exness-preflight'
+          New-Item -ItemType Directory -Force -Path $temp | Out-Null
+          $config=Join-Path $temp 'rclone.conf'
+          $archive=Join-Path $temp 'exness-sample.zip'
+          $report=Join-Path $env:GITHUB_WORKSPACE 'output/exness-preflight.json'
+          New-Item -ItemType Directory -Force -Path (Split-Path $report -Parent) | Out-Null
+          try {
+            [IO.File]::WriteAllBytes($config,[Convert]::FromBase64String($env:RCLONE_CONFIG_B64))
+            $env:RCLONE_CONFIG=$config
+            & rclone copyto 'hfm-drive:Exness_XAUUSDm_2026_12_28.zip' $archive --drive-root-folder-id '1DZd9i8gP3RvG0b5nIH9Fdtkint3n0G6d' --retries 2
+            if ($LASTEXITCODE -ne 0) { throw 'Source download failed; verify rclone remote access and folder ID' }
+            Add-Type -AssemblyName System.IO.Compression
+            $zip=[IO.Compression.ZipFile]::OpenRead($archive)
+            try {
+              $entries=@()
+              foreach ($e in $zip.Entries) {
+                if (!$e.Name) { continue }
+                $reader=$e.Open()
+                $buffer=New-Object byte[] 1024
+                try { $n=$reader.Read($buffer,0,$buffer.Length) } finally { $reader.Dispose() }
+                $sample=[Text.Encoding]::UTF8.GetString($buffer,0,$n)
+                # Never publish raw market rows; store only a sanitised first-line schema.
+                $first=($sample -split "[\r\n]",2)[0]
+                $header=($first -replace '[0-9]','0' -replace '[^a-zA-Z0-9_.,;: +\-]','?')
+                $entries+=@{ name=$e.FullName; bytes=$e.Length; header_pattern=$header.Substring(0,[Math]::Min($header.Length,200)); sha256_not_yet_verified=$true }
+              }
+              if ($entries.Count -eq 0) { throw 'No file entries in ZIP' }
+              $result=[ordered]@{
+                source='Exness_XAUUSDm_2026_12_28.zip'
+                source_sha256=(Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+                archive_bytes=(Get-Item $archive).Length
+                entries=$entries
+                status='format_inspected_not_imported'
+              }
+              $result | ConvertTo-Json -Depth 5 | Set-Content -Path $report -Encoding utf8
+              "Exness ZIP inspection completed. No MT5 data has been modified." >> $env:GITHUB_STEP_SUMMARY
+              Get-Content $report
+            } finally { $zip.Dispose() }
+          } finally {
+            Remove-Item -LiteralPath $config -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64 -ErrorAction SilentlyContinue
+          }
+      - name: Attach preflight report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exness-tick-preflight-${{ github.run_id }}
+          path: output/exness-preflight.json
+          if-no-files-found: ignore
+          retention-days: 14
