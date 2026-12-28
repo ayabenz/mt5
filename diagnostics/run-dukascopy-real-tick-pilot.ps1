@@ -4,7 +4,7 @@ if($env:GITHUB_ACTIONS -ne 'true' -or !$env:MT5_HOME -or
    $env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or !$env:HFM_DEMO_PASSWORD){
  throw 'P1 pilot must run in Windows GitHub Actions with demo-only terminal'
 }
-$home=$env:MT5_HOME
+$mt5Home=$env:MT5_HOME
 $base=Join-Path $env:GITHUB_WORKSPACE '.pilot'
 $meta=Get-Content (Join-Path $base 'pilot-ticks.json') -Raw|ConvertFrom-Json
 $csv=Join-Path $base 'pilot-mt5-ticks.csv'
@@ -12,7 +12,7 @@ if($meta.day_utc -ne '2024-03-05' -or $meta.synthetic_tick_generation -ne $false
    $meta.observed_quote_provenance -ne $true -or $meta.tick_count -lt 1000 -or
    !(Test-Path $csv)){throw 'P0 provenance not established'}
 if((Get-FileHash $csv -Algorithm SHA256).Hash.ToLowerInvariant() -cne $meta.mt5_csv_sha256){throw 'MT5 import CSV checksum differs from P0 source provenance'}
-$files=Join-Path $home 'MQL5/Files'
+$files=Join-Path $mt5Home 'MQL5/Files'
 $work=Join-Path $env:RUNNER_TEMP 'pilot-real-tick'
 New-Item -ItemType Directory -Force $files,$work,(Join-Path $env:GITHUB_WORKSPACE 'output')|Out-Null
 $input=Join-Path $files 'dukascopy-pilot-real-ticks.csv'
@@ -21,12 +21,12 @@ $verifyResult=Join-Path $files 'dukascopy-pilot-tick-verify-result.txt'
 Copy-Item $csv $input -Force
 function RunScript([string]$name,[string]$result,[int]$timeout){
  $src=Join-Path $env:GITHUB_WORKSPACE "src/$name.mq5"
- $dst=Join-Path $home "MQL5/Scripts/$name.mq5"
+ $dst=Join-Path $mt5Home "MQL5/Scripts/$name.mq5"
  $log=Join-Path $work "$name-compile.log"
  Copy-Item $src $dst -Force
  $exe=[IO.Path]::ChangeExtension($dst,'.ex5')
  Remove-Item $exe,$result -Force -ErrorAction SilentlyContinue
- $proc=Start-Process -FilePath (Join-Path $home 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dst+'" /log:"'+$log+'"') -PassThru
+ $proc=Start-Process -FilePath (Join-Path $mt5Home 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dst+'" /log:"'+$log+'"') -PassThru
  if(!$proc.WaitForExit(120000)){throw "Compiler timeout: $name"}
  if(!(Test-Path $exe) -or !(Test-Path $log) -or (Get-Content $log -Raw) -notmatch '(?i)\b0 errors?\b'){
   throw "MQL5 $name not compiled; see local Windows runner compiler log"
@@ -36,7 +36,7 @@ function RunScript([string]$name,[string]$result,[int]$timeout){
    'Server=HFMarketsGlobal-Demo4','KeepPrivate=0','[Experts]','Enabled=1','AllowLiveTrading=0',
    'AllowDllImport=0','[StartUp]',"Script=$name",'Symbol=XAUUSD','Period=M1','ShutdownTerminal=1')
  Set-Content $ini -Value $lines -Encoding Unicode
- $mt=Start-Process -FilePath (Join-Path $home 'terminal64.exe') -ArgumentList ('/portable /config:"'+$ini+'"') -PassThru
+ $mt=Start-Process -FilePath (Join-Path $mt5Home 'terminal64.exe') -ArgumentList ('/portable /config:"'+$ini+'"') -PassThru
  try{if(!$mt.WaitForExit($timeout)){throw "$name terminal timed out"}}
  finally{if(!$mt.HasExited){Stop-Process -Id $mt.Id -Force -ErrorAction SilentlyContinue}}
  if(!(Test-Path $result)){throw "$name result unavailable"}
