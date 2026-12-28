@@ -2,7 +2,7 @@ name: Exness native MT5 persistent import
 on:
   push:
     branches: [exness-mt5-persistent-ticks]
-    paths: ['.github/workflows/exness-mt5-import.yml']
+    paths: ['.github/workflows/exness-mt5-import.yml', 'scripts/import-exness-month.ps1', 'scripts/exness-native-state.ps1', 'scripts/prepare-exness-mt5-utc.py', 'src/Exness_Custom_Tick_Importer.mq5']
   workflow_dispatch:
 permissions:
   contents: read
