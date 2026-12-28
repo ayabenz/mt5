@@ -33,6 +33,34 @@ foreach($month in @(3,10)){
    $ticks=$data.metrics.ticks
   }else{$bars='missing';$ticks='missing'}
   Write-Host "DUKA_PROBE year=$Year month=$month model=$mode bars=$bars ticks=$ticks"
+  # Read only test-synchronization categories; no raw broker journals or account details.
+  $safePatterns=[ordered]@{
+    starts='(?i)(history|data).*?(begins|starts|available).*?(from|since)'
+    missing='(?i)(no history|history not found|missing history|not enough history)'
+    waiting='(?i)(waiting for|synchroniz|synchronis|download).*?(history|data|rates|minute)'
+    failed='(?i)(history|tester|symbol|data).*?(error|failed|cannot|unavailable)'
+  }
+  $safeCounts=[ordered]@{}
+  foreach($k in $safePatterns.Keys){$safeCounts[$k]=0}
+  $dates=@()
+  $paths=@((Join-Path $homePath 'Tester/logs'),(Join-Path $homePath 'logs'))
+  foreach($parent in $paths){
+   if(!(Test-Path $parent)){continue}
+   foreach($file in @(Get-ChildItem $parent -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 4)){
+    foreach($line in @(Get-Content $file.FullName -Tail 1500 -ErrorAction SilentlyContinue)){
+     foreach($kind in $safePatterns.Keys){
+      if($line -match $safePatterns[$kind]){
+       $safeCounts[$kind]++
+       foreach($hit in [regex]::Matches($line,'(?<!\d)20(?:2[0-6])[-.](?:0[1-9]|1[0-2])[-.](?:[0-2]\d|3[01])(?!\d)')){
+        if($dates.Count -lt 12){$dates+=$hit.Value}
+       }
+      }
+     }
+    }
+   }
+  }
+  Write-Host "DUKA_JOURNAL_CATEGORIES year=$Year month=$month model=$mode history_start=$($safeCounts.starts) missing=$($safeCounts.missing) waiting=$($safeCounts.waiting) failed=$($safeCounts.failed) dates=$((@($dates|Select-Object -Unique) -join ';'))"
+
   $stats+=([ordered]@{year=$Year;month=$month;model=$mode;bars=$bars;ticks=$ticks})
   Remove-Item $report,$config -Force -ErrorAction SilentlyContinue
  }
