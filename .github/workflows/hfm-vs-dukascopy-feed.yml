@@ -1,0 +1,146 @@
+name: XAUUSD HFM vs Dukascopy Observed Tick Feed Comparison
+on:
+  push:
+    branches: ['feature/dukascopy-mt5-cache']
+    paths:
+      - '.github/workflows/hfm-vs-dukascopy-feed.yml'
+      - 'diagnostics/HFM_Dukascopy_Tick_Compare.mq5'
+      - 'diagnostics/run-hfm-dukascopy-tick-compare.ps1'
+      - 'research/dukascopy/compare-hfm-feed.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hfm-duka-september-2026-observed-tick-compare
+  cancel-in-progress: false
+jobs:
+  duka:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Restore source immutable raw-tick day
+        id: daycache
+        uses: actions/cache/restore@v4
+        with:
+          path: .vendor-tick-source/
+          key: dukascopy-xauusd-20260915-ticks-v1
+      - name: Download original Dukascopy Bid/Ask timestamps (UTC)
+        if: steps.daycache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p .vendor-tick-source
+          npx --yes dukascopy-node@1.52.0 -i xauusd \
+            -from 2026-09-15 -to 2026-09-16 \
+            -t tick -f csv -v -dir .vendor-tick-source -fn duka-ticks-20260915 \
+            --cache --retries 4 --rate-limit-retries 6 \
+            --batch-size 5 --batch-pause 500 --request-interval 100
+          test -s .vendor-tick-source/duka-ticks-20260915.csv
+      - name: Build Dukascopy minute-level tick quote summary
+        run: |
+          python3 -m py_compile research/dukascopy/compare-hfm-feed.py
+          mkdir -p output
+          python3 - <<'PY'
+          import importlib.util,json
+          from pathlib import Path
+          p=Path('research/dukascopy/compare-hfm-feed.py')
+          spec=importlib.util.spec_from_file_location('feed_compare',p)
+          mod=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          summary=mod.source_dukascopy(Path('.vendor-tick-source/duka-ticks-20260915.csv'),Path('output/duka-ticks-20260915-minutes.csv'))
+          if summary['ticks']<1000 or summary['minutes']<120:raise ValueError('Dukascopy source too sparse')
+          Path('output/duka-ticks-20260915-provenance.json').write_text(json.dumps(summary,indent=2)+'\n')
+          print(f"DUKA_SOURCE_TICKS day=20260915 count={summary['ticks']} minutes={summary['minutes']}")
+          PY
+      - name: Cache original source securely for reuse
+        if: success() && steps.daycache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .vendor-tick-source/
+          key: dukascopy-xauusd-20260915-ticks-v1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duka-vendor-sample-${{ github.run_id }}
+          path: |
+            output/duka-ticks-20260915-minutes.csv
+            output/duka-ticks-20260915-provenance.json
+          retention-days: 21
+  hfm:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    environment: hfm-demo-testing
+    steps:
+      - uses: actions/checkout@v6
+      - name: Lint native HFM market-cache sampler
+        shell: pwsh
+        run: |
+          $t=$null;$e=$null
+          [Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'diagnostics/run-hfm-dukascopy-tick-compare.ps1'),[ref]$t,[ref]$e)|Out-Null
+          if(@($e).Count){throw 'Invalid PowerShell source'}
+      - name: Setup signed demo-only MT5
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Restore existing rclone binary
+        uses: actions/cache/restore@v4
+        with:
+          path: .tools/rclone
+          key: rclone-win-v1.76.1-bin-v2
+      - name: Make rclone available
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
+          if(!(Test-Path $exe)){throw 'No cached rclone'}
+          (Split-Path $exe -Parent) >> $env:GITHUB_PATH
+          & $exe version | Out-Null
+          if($LASTEXITCODE -ne 0){throw 'rclone failed'}
+      - name: Restore SHA256-verified native HFM 202609.tkc from Google Drive
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./diagnostics/hfm-one-month-cache-proof.ps1 -Mode restore -Month 202609
+      - name: Sample original HFM native ticks without placing orders
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-hfm-dukascopy-tick-compare.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hfm-vendor-sample-${{ github.run_id }}
+          path: |
+            output/hfm-ticks-20260915-minutes.csv
+            output/hfm-ticks-20260915-provenance.json
+          retention-days: 21
+          if-no-files-found: ignore
+  comparison:
+    needs: [duka,hfm]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-vendor-sample-${{ github.run_id }}'
+          path: output/input
+          merge-multiple: true
+        continue-on-error: true
+      - name: Compare normalized minute timestamps, price differences, tick volume and spread
+        run: |
+          python3 research/dukascopy/compare-hfm-feed.py \
+            --duka-minutes output/input/duka-ticks-20260915-minutes.csv \
+            --hfm-minutes output/input/hfm-ticks-20260915-minutes.csv \
+            --duka-proof output/input/duka-ticks-20260915-provenance.json \
+            --hfm-proof output/input/hfm-ticks-20260915-provenance.json \
+            --output output/compare-hfm-duka-20260915.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xauusd-hfm-versus-dukascopy-comparison-${{ github.run_id }}
+          path: output/compare-hfm-duka-20260915.json
+          retention-days: 30
