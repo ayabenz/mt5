@@ -6,6 +6,7 @@ on:
       - '.github/workflows/rampok-broker.yml'
       - 'diagnostics/HistData_Smoke_Preflight.mq5'
       - 'diagnostics/run-histdata-smoke.ps1'
+      - 'diagnostics/HistData_Control_EA.mq5'
   workflow_dispatch:
 permissions:
   contents: read
@@ -76,6 +77,7 @@ jobs:
           path: |
             output/histdata-smoke-status.json
             output/histdata-smoke-metrics.json
+            output/histdata-control-metrics.json
             output/histdata-smoke-filter-counters.json
           if-no-files-found: ignore
           retention-days: 7
