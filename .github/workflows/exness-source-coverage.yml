@@ -1,0 +1,59 @@
+name: Exness source coverage audit
+on:
+  push:
+    branches: [exness-mt5-persistent-ticks]
+    paths: ['.github/workflows/exness-source-coverage.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: windows-latest
+    environment: hfm-demo-testing
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Audit original annual archive
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          choco install rclone --yes --no-progress --limit-output
+          if($LASTEXITCODE -ne 0){throw 'rclone setup failed'}
+          $cfg=Join-Path $env:RUNNER_TEMP 'exness-audit.conf'
+          try {
+            [IO.File]::WriteAllBytes($cfg,[Convert]::FromBase64String($env:RCLONE_CONFIG_B64))
+            $env:RCLONE_CONFIG=$cfg
+            rclone copyto 'hfm-drive:Exness_XAUUSDm_2025.zip' source.zip --drive-root-folder-id '1DZd9i8gP3RvG0b5nIH9Fdtkint3n0G6d' --retries 2
+            if($LASTEXITCODE -ne 0){throw 'source download failed'}
+            @'
+          import csv, zipfile, io, datetime as dt, collections, hashlib, json
+          counts=collections.Counter()
+          bounds={}
+          with zipfile.ZipFile('source.zip') as z:
+              for n in z.namelist():
+                  if not n.lower().endswith('.csv'): continue
+                  with z.open(n) as raw, io.TextIOWrapper(raw,encoding='utf-8-sig',newline='') as f:
+                      for row in csv.DictReader(f):
+                          if row['Symbol']!='XAUUSDm': raise ValueError('unexpected symbol')
+                          t=dt.datetime.fromisoformat(row['Timestamp'].replace('Z','+00:00'))
+                          if t.tzinfo is None: raise ValueError('naive timestamp')
+                          t=t.astimezone(dt.timezone.utc)
+                          m=t.strftime('%Y%m')
+                          counts[m]+=1
+                          lo,hi=bounds.get(m,(t,t))
+                          bounds[m]=(min(lo,t),max(hi,t))
+          with open('source.zip','rb') as f: sha=hashlib.file_digest(f,'sha256').hexdigest()
+          result={'sha256':sha,'months':{m:{'ticks':counts[m],'first':bounds[m][0].isoformat(),'last':bounds[m][1].isoformat()} for m in sorted(counts)}}
+          print(json.dumps(result,indent=2))
+          open('coverage.json','w').write(json.dumps(result,indent=2))
+          '@ | Set-Content audit.py -Encoding utf8
+            python audit.py
+            if($LASTEXITCODE -ne 0){throw 'coverage audit failed'}
+          } finally { Remove-Item $cfg,source.zip -Force -ErrorAction SilentlyContinue }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exness-2025-source-coverage
+          path: coverage.json
