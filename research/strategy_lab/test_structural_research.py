@@ -27,6 +27,31 @@ class NovelResearchTests(unittest.TestCase):
                 self.assertTrue(set(signals["signal"].unique()).issubset({-1,0,1}))
                 self.assertFalse(signals.index.has_duplicates)
 
+    def test_exhausted_catalog_recovers_without_duplicates(self):
+        from structural_research import expanded_programs
+        from strategy_plan import generate_options
+        from open_strategy import compile_program
+        from test_signal_causality import synthetic
+        programs=list(expanded_programs())
+        self.assertEqual(len(programs),1152)
+        ids={candidate_id(x) for x in programs}
+        self.assertEqual(len(ids),len(programs))
+        used={candidate_id(x) for x in reviewed_programs()}
+        used.update(candidate_id(x) for x in generate_options())
+        p,_=select_research_fallback([],("expression_v1","trend_retest"),used)
+        self.assertIn(candidate_id(p),ids)
+        self.assertNotIn(candidate_id(p),used)
+        self.assertEqual(p,select_research_fallback([],("expression_v1","trend_retest"),used)[0])
+        used.add(candidate_id(p))
+        self.assertNotIn(candidate_id(select_research_fallback([],("expression_v1",),used)[0]),used)
+        with self.assertRaises(ValueError):
+            select_research_fallback([],("trend_retest",),used)
+        frame=synthetic().iloc[:7200]
+        for strategy in programs[:24:4]:
+            signals=compile_program(frame,strategy)
+            self.assertTrue(set(signals["signal"].unique()).issubset({-1,0,1}))
+            self.assertFalse(signals.index.has_duplicates)
+
     def test_frozen_grammar_is_respected(self):
         p,_=select_research_fallback([],("trend_retest",),set())
         self.assertEqual(p["entry"],"trend_retest")
