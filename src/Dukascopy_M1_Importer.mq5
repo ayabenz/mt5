@@ -134,15 +134,8 @@ void OnStart()
    FileClose(fd);
    if(valid && !IsStopped() && used>0) valid=FlushRates(buffer,used,total);
    if(IsStopped() || total<=0) valid=false;
-   if(valid)
-   {
-      MqlRates firstCheck[],lastCheck[];
-      int f=CopyRates(SYMBOL,PERIOD_M1,(datetime)first,(datetime)first,firstCheck);
-      int l=CopyRates(SYMBOL,PERIOD_M1,(datetime)last,(datetime)last,lastCheck);
-      if(f!=1 || l!=1 || firstCheck[0].time!=(datetime)first ||
-         lastCheck[0].time!=(datetime)last)
-         valid=false;
-   }
+   // Native history readback occurs after normal terminal shutdown/restart
+   // in Dukascopy_M1_Verify.mq5; immediate CopyRates may still be building.
    string result=(valid?"SUCCESS":"FAILED")+","+
                  IntegerToString(year)+","+IntegerToString(total)+","+
                  IntegerToString(first)+","+IntegerToString(last);
