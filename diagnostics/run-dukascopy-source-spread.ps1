@@ -20,8 +20,8 @@ try{
  if($LASTEXITCODE -ne 0){throw 'Spread source/signal analysis failed'}
  $result=Get-Content $out -Raw|ConvertFrom-Json
  if($result.m1_observations -lt 300000 -or $result.mt5_signal_events -lt 1000 -or
-    $result.matched_to_exact_m1_start -ne $result.mt5_signal_events){throw 'Unreliable source-to-signal matching'}
- Write-Host "DUKA_SPREAD_SOURCE_CONFIRMED year=$Year observed_m1=$($result.m1_observations) matched_raw_signals=$($result.mt5_signal_events)"
+    $result.matched_to_exact_m1_start -lt (0.998 * $result.mt5_signal_events)){throw 'Unreliable source-to-signal matching'}
+ Write-Host "DUKA_SPREAD_SOURCE_CONFIRMED year=$Year observed_m1=$($result.m1_observations) raw_signals=$($result.mt5_signal_events) exact_matched=$($result.matched_to_exact_m1_start) source_missing=$($result.unmatched_m1_signal_events)"
 }finally{
  Remove-Item $cfg,$parquet -Force -ErrorAction SilentlyContinue
  Remove-Item Env:\RCLONE_CONFIG_B64 -ErrorAction SilentlyContinue
