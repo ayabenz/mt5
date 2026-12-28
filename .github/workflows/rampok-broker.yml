@@ -78,6 +78,9 @@ jobs:
             output/histdata-smoke-status.json
             output/histdata-smoke-metrics.json
             output/histdata-control-metrics.json
+            output/rampok-native-comparison.json
+            output/rampok-native-control-metrics.json
+            output/rampok-native-rampok-metrics.json
             output/histdata-smoke-filter-counters.json
           if-no-files-found: ignore
           retention-days: 7
