@@ -1,0 +1,129 @@
+name: Dukascopy P0 P1 observed real tick pilot 2024-03-05
+on:
+  push:
+    branches: [feature/dukascopy-mt5-cache]
+    paths:
+      - '.github/workflows/dukascopy-real-tick-pilot.yml'
+      - 'research/dukascopy/p0_tick_pilot.py'
+      - 'src/Dukascopy_Pilot_RealTick_Import.mq5'
+      - 'src/Dukascopy_Pilot_Tick_Verify.mq5'
+      - 'diagnostics/run-dukascopy-real-tick-pilot.ps1'
+      - 'diagnostics/run-dukascopy-real-tick-tester.ps1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dukascopy-real-tick-training-pilot
+  cancel-in-progress: false
+jobs:
+  p0:
+    name: P0 download one verified training day and cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Restore immutable pilot tick-day cache
+        id: rawcache
+        uses: actions/cache/restore@v4
+        with:
+          path: .pilot/
+          key: dukascopy-xauusd-observed-ticks-20240305-v1
+      - name: Fetch original 2024-03-05 UTC Dukascopy bid/ask quotes (training only)
+        if: steps.rawcache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p .pilot
+          npx --yes dukascopy-node@1.52.0 -i xauusd -from 2024-03-05 -to 2024-03-06 -t tick -f csv -v -dir .pilot -fn pilot-raw-ticks --cache --retries 4 --rate-limit-retries 6 --batch-size 5 --batch-pause 500 --request-interval 100
+          test -s .pilot/pilot-raw-ticks.csv
+      - name: Audit full quote chronology and market spread, prepare MT5 input
+        run: |
+          python3 -m py_compile research/dukascopy/p0_tick_pilot.py
+          python3 research/dukascopy/p0_tick_pilot.py --input .pilot/pilot-raw-ticks.csv --output .pilot/pilot-ticks.json --mt5-csv .pilot/pilot-mt5-ticks.csv --day 2024-03-05
+          python3 - <<'PY'
+          import json
+          p=json.load(open('.pilot/pilot-ticks.json'))
+          assert p['observed_quote_provenance'] is True
+          assert p['tick_count']>1000 and p['nonempty_minutes']>100
+          assert p['full_month_coverage_verified'] is False
+          print('P0_PROVENANCE_SHA256_VERIFIED='+p['source_sha256'])
+          PY
+      - name: Save full raw-day immutable cache after fresh verification
+        if: success() && steps.rawcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .pilot/
+          key: dukascopy-xauusd-observed-ticks-20240305-v1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-p0-real-tick-day-${{ github.run_id }}
+          path: |
+            .pilot/pilot-ticks.json
+            .pilot/pilot-mt5-ticks.csv
+          retention-days: 3
+  p1:
+    name: P1 import original ticks into MT5 and compare two tester models
+    needs: p0
+    runs-on: windows-latest
+    environment: hfm-demo-testing
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: dukascopy-p0-real-tick-day-${{ github.run_id }}
+          path: .pilot
+      - name: Validate Windows importer script syntax
+        shell: pwsh
+        run: |
+          foreach($f in @('diagnostics/run-dukascopy-real-tick-pilot.ps1','diagnostics/run-dukascopy-real-tick-tester.ps1')){
+            $t=$null;$errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f),[ref]$t,[ref]$errors)|Out-Null
+            if(@($errors).Count -gt 0){throw "P1 script invalid: $f"}
+          }
+      - name: Install isolated MT5 HFM demo
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - uses: actions/cache/restore@v4
+        with:
+          path: .tools/rclone
+          key: dukascopy-rclone-v1.76.1-windows-portable
+      - uses: actions/cache/restore@v4
+        with:
+          path: .dukascopy-bundle-cache/
+          key: dukascopy-mt5-yearbundle-v1-4ce5c18248bf5d93d9824651ebcdaaeb7154d0c8c64dbd80f4779c270f84e8a2
+      - name: Restore checksum-provenance 2024 native M1 history
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/restore-dukascopy-backtest-year.ps1 -Year 2024
+      - name: Import original raw Bid and Ask ticks with CustomTicksReplace and CopyTicksRange
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-dukascopy-real-tick-pilot.ps1
+      - name: Compare MT5 real ticks Model=4 vs simulated OHLC Model=1
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-dukascopy-real-tick-tester.ps1
+      - name: Upload sanitized P1 proof (never raw ticks)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-p1-mt5-real-tick-proof-${{ github.run_id }}
+          path: |
+            output/year-2024-cache.json
+            output/p1-tick-import.json
+            output/p1-tick-tester.json
+          if-no-files-found: ignore
+          retention-days: 30
