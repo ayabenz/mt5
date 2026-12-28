@@ -1,4 +1,4 @@
-name: Rampok Broker isolated MT5 smoke
+name: Rampok Broker HistData real-tick MT5 smoke
 on:
   push:
     branches: ['test/rampok-broker']
@@ -9,7 +9,7 @@ permissions:
 jobs:
   smoke:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 70
     environment: hfm-demo-testing
     steps:
       - uses: actions/checkout@v6
@@ -38,6 +38,7 @@ jobs:
           }
           & $rclone version
           if($LASTEXITCODE -ne 0){throw 'rclone unusable'}
+          (Split-Path $rclone -Parent) >> $env:GITHUB_PATH
           if(!$env:RCLONE_CONFIG_B64){throw 'Drive credentials unavailable'}
           $cfg=Join-Path $env:RUNNER_TEMP 'rampok-rclone.conf'
           $target=Join-Path $env:MT5_HOME 'MQL5/Experts/Rampok_Broker.ex5'
@@ -49,66 +50,26 @@ jobs:
             if((Get-FileHash $target -Algorithm SHA256).Hash -ne '2d875233dbdc937d7e55e0186ece55ed899bc14b8abce893319d10f0ac61178f'){throw 'EA checksum mismatch'}
             Write-Host 'EA checksum verified'
           } finally { Remove-Item $cfg -Force -ErrorAction SilentlyContinue }
-      - name: Run isolated demo-only tester
+      - name: Restore checksum-verified HistData custom-symbol snapshot
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          ./scripts/histdata-native-state.ps1 -Mode restore
+          if($env:HISTDATA_LAST_MONTH -ne '202611'){throw 'HistData snapshot not through November 2026'}
+      - name: Validate HistData preflight then test Rampok Broker on custom ticks
         shell: pwsh
         env:
           HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
           HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
-        run: |
-          $ErrorActionPreference='Stop'
-          if([string]::IsNullOrWhiteSpace($env:HFM_DEMO_LOGIN) -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)){throw 'Demo credentials missing'}
-          $homePath=$env:MT5_HOME
-          $ini=Join-Path $env:RUNNER_TEMP 'rampok.ini'
-          $report=Join-Path $homePath 'rampok.htm'
-          $output=Join-Path $env:GITHUB_WORKSPACE 'rampok-output'
-          New-Item -ItemType Directory -Force $output|Out-Null
-          $config=@"
-          [Common]
-          Login=$env:HFM_DEMO_LOGIN
-          Password=$env:HFM_DEMO_PASSWORD
-          Server=HFMarketsGlobal-Demo4
-          KeepPrivate=0
-          [Experts]
-          Enabled=1
-          AllowLiveTrading=0
-          AllowDllImport=0
-          [Tester]
-          Expert=Rampok_Broker.ex5
-          Symbol=XAUUSD
-          Period=M5
-          Model=4
-          Optimization=0
-          FromDate=2025.03.03
-          ToDate=2025.03.10
-          Deposit=10000
-          Currency=USD
-          Leverage=100
-          Report=rampok.htm
-          ReplaceReport=1
-          ShutdownTerminal=1
-          UseLocal=1
-          UseRemote=0
-          UseCloud=0
-          Visual=0
-          "@
-          Set-Content -LiteralPath $ini -Value $config -Encoding Unicode
-          $p=$null
-          try {
-            $p=Start-Process -FilePath (Join-Path $homePath 'terminal64.exe') -ArgumentList ('/portable /config:"'+$ini+'"') -PassThru
-            if(!$p.WaitForExit(900000)){throw 'Tester timeout'}
-            if(!(Test-Path $report)){throw 'No tester report; broker history or EA initialization may be unavailable'}
-            & ./scripts/parse-tester-report.ps1 -ReportPath $report -Stage 'rampok-smoke' -Symbol XAUUSD -OutPath (Join-Path $output 'metrics.json')
-            $m=Get-Content (Join-Path $output 'metrics.json') -Raw|ConvertFrom-Json
-            if($m.parsed_metrics_count -lt 3){throw 'Insufficient report metrics'}
-            if([long]($m.metrics.bars) -le 0 -or [long]($m.metrics.ticks) -le 0){throw 'Invalid backtest: zero bars or ticks processed'}
-          } finally {
-            if($p -and !$p.HasExited){Stop-Process -Id $p.Id -Force}
-            Remove-Item $ini,$report -Force -ErrorAction SilentlyContinue
-          }
+        run: ./diagnostics/run-histdata-smoke.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: rampok-smoke-metrics
-          path: rampok-output/
+          path: |
+            output/histdata-smoke-status.json
+            output/histdata-smoke-metrics.json
+            output/histdata-smoke-filter-counters.json
           if-no-files-found: ignore
           retention-days: 7
