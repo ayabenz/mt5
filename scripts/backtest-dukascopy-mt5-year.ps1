@@ -74,6 +74,7 @@ try{
   [long]::TryParse(([string]$m.metrics.($entry[0]) -replace '[, ]',''),[ref]$value)|Out-Null
   Set-Variable -Name $entry[1] -Value $value
  }
+ Write-Host "DUKA_YEAR_TESTER_DIAGNOSTICS year=$Year bars=$bars ticks=$ticks trades=$tradeCount deals=$dealCount parsed=$($m.parsed_metrics_count)"
  if($bars -lt 1000 -or $ticks -lt 1000){throw "Year $Year zero or insufficient tester bars/ticks; exclude performance results"}
  & python scripts/parse-dukascopy-deals.py --report $report --output $trades --year $Year
  if($LASTEXITCODE -ne 0){throw 'Transaction extraction failed'}
