@@ -163,9 +163,14 @@ int AnalyzeRawSignal()
   // This is simulated tester Bid/Ask, not a Dukascopy real tick.
   MqlTick spreadQuote;
   if(SymbolInfoTick(_Symbol,spreadQuote) && spreadQuote.bid>0 && spreadQuote.ask>=spreadQuote.bid)
-   PrintFormat("XS1_SPREAD_SAMPLE_V1;ts=%s;side=%s;spread=%.5f",
+  {
+   double rawSpread=spreadQuote.ask-spreadQuote.bid;
+   PrintFormat("XS1_SPREAD_SAMPLE_V2;ts=%s;side=%s;spread=%.15f;ok030=%d;ok040=%d;ok050=%d;ok070=%d",
                TimeToString(iTime(_Symbol,PERIOD_M5,0),TIME_DATE|TIME_MINUTES),
-               sig>0?"BUY":"SELL",spreadQuote.ask-spreadQuote.bid);
+               sig>0?"BUY":"SELL",rawSpread,
+               rawSpread<=0.30?1:0,rawSpread<=0.40?1:0,
+               rawSpread<=0.50?1:0,rawSpread<=0.70?1:0);
+  }
  
   int offset=sig>0?0:1;
   if(SessionOK()) ACount(offset==0?A_RAW_BUY_SESSION:A_RAW_SELL_SESSION);
