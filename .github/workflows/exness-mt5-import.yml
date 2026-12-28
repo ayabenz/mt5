@@ -47,52 +47,19 @@ jobs:
         id: next
         shell: pwsh
         run: |
-          # Resume the verified 2025-07 checkpoint; 2025-08..12 are absent
-          # from the currently available 2025 ZIP. Never label them imported.
+          # Defer missing 2025 months while preserving the July checkpoint.
           $last=$env:EXNESS_LAST_MONTH
-          if ($last -ne '202507' -and $last -notmatch '^2026(0[1-9]|1[0-2])
-      - name: Import and verify quotes
-        if: steps.next.outputs.complete != 'true'
-        shell: pwsh
-        env:
-          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
-          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
-          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
-          MONTH: ${{ steps.next.outputs.month }}
-        run: ./scripts/import-exness-month.ps1 -Month $env:MONTH
-      - name: Persist verified snapshot
-        if: steps.next.outputs.complete != 'true'
-        shell: pwsh
-        env:
-          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
-          MONTH: ${{ steps.next.outputs.month }}
-        run: ./scripts/exness-native-state.ps1 -Mode snapshot -Month $env:MONTH
-      - name: Publish import evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: exness-import-${{ github.run_id }}
-          path: output/exness-import-*.json
-          if-no-files-found: ignore
-      - name: Queue next checkpoint
-        if: success() && steps.next.outputs.complete != 'true' && steps.next.outputs.month != '202612'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh workflow run exness-mt5-import.yml --ref exness-mt5-persistent-ticks
-          if($LASTEXITCODE -ne 0){throw 'Next dispatch failed; checkpoint retained'}
-) {
-            throw "Unexpected checkpoint '$last': refuse to skip existing history"
+          if ($last -ne '202507' -and $last -notmatch '^2026(0[1-9]|1[0-2])$') {
+            throw "Unexpected checkpoint '$last': refuse to skip history"
           }
           $months=@(foreach($m in 1..12){'{0}{1:00}' -f 2026,$m})
           $next=@($months | Where-Object {$_ -gt $last} | Select-Object -First 1)
           if(!$next){
             'complete=true' >> $env:GITHUB_OUTPUT
-            '2026 source months imported; 2025-07 incomplete and 2025-08..12 deferred.' >> $env:GITHUB_STEP_SUMMARY
-          }else{
+            '2026 processed; July-December 2025 still deferred.' >> $env:GITHUB_STEP_SUMMARY
+          } else {
             "month=$next" >> $env:GITHUB_OUTPUT
-            "Resuming 2026 import from verified checkpoint $last. 2025 gap is preserved for later backfill." >> $env:GITHUB_STEP_SUMMARY
+            "2026 import selected after verified checkpoint $last." >> $env:GITHUB_STEP_SUMMARY
           }
       - name: Import and verify quotes
         if: steps.next.outputs.complete != 'true'
