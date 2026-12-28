@@ -74,6 +74,10 @@ jobs:
         with:
           path: .dukascopy-bundle-cache/
           key: dukascopy-mt5-yearbundle-v1-${{ steps.sources.outputs.fingerprint }}
+      - name: Record cache hit for replay verification
+        if: steps.bundle.outputs.cache-hit == 'true'
+        shell: pwsh
+        run: Write-Host 'DUKA_BUNDLE_GITHUB_CACHE_HIT=true'
       - name: Verify six cached annual archives through actual MT5 CopyRates
         shell: pwsh
         env:
