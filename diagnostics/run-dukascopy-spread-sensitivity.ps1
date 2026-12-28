@@ -121,6 +121,8 @@ Visual=0
   account_currency='USD';deposit=1000;risk_percent=1;rr=2
   processed_bars=$barCount;processed_simulated_ticks=$tickCount
   total_trades=$trades;net_profit_usd=([string]$m.total_net_profit)
+  gross_profit_usd=([string]$m.gross_profit)
+  gross_loss_usd=([string]$m.gross_loss)
   profit_factor=([string]$m.profit_factor)
   equity_drawdown_maximal=([string]$m.equity_drawdown_maximal)
   history_quality=([string]$m.history_quality)
