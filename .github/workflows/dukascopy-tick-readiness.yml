@@ -1,0 +1,41 @@
+name: Dukascopy Tick and Execution Readiness Gate
+on:
+  push:
+    branches: ['feature/dukascopy-mt5-cache']
+    paths:
+      - '.github/workflows/dukascopy-tick-readiness.yml'
+      - 'research/dukascopy/tick-readiness-gate.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  readiness-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Retrieve checksum-provenance spread audit source
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 52282241264
+          github-token: ${{ github.token }}
+          name: spread-audit-2023-2026-52282241264
+          path: input
+      - name: Audit readiness, explicitly block promotion until data requirements satisfied
+        run: |
+          python3 -m py_compile research/dukascopy/tick-readiness-gate.py
+          python3 research/dukascopy/tick-readiness-gate.py --input input/summary.json --output output/tick-readiness.json
+          python3 - <<'PY'
+          import json
+          a=json.load(open('output/tick-readiness.json'))
+          assert a['status']=='blocked' and a['trade_real_funds_allowed'] is False
+          assert 'no_observed_bid_ask_tick_history' in a['reasons']
+          assert 'tester_not_proven_every_tick_real_ticks' in a['reasons']
+          print('MT5_READINESS_EVIDENCE_GUARD=verified_blocked; no trading promotion')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-tick-readiness-${{ github.run_id }}
+          path: output/tick-readiness.json
+          retention-days: 30
