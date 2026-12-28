@@ -11,8 +11,8 @@ $archive=Join-Path $cache 'Custom.zip'
 $metadata=Join-Path $cache 'snapshot.json'
 $remote="hfm-drive:XAUUSD/MT5-M1/$Year"
 $rootId='13pawD6M5PARXo04gbnAZpIs-GcO1Ex0M'
-$home=$env:MT5_HOME
-$custom=Join-Path $home 'bases\Custom'
+$terminalHome=$env:MT5_HOME
+$custom=Join-Path $terminalHome 'bases\Custom'
 $rclone=Join-Path $env:GITHUB_WORKSPACE '.tools\rclone\rclone.exe'
 New-Item -ItemType Directory -Force $work,$cache,(Split-Path $out -Parent) | Out-Null
 function Transfer([string]$a,[string]$b){
@@ -38,13 +38,13 @@ function Validate([string]$z,[string]$m,[string]$sha){
 }
 function Compile([string]$name){
  $src=Join-Path $env:GITHUB_WORKSPACE "src\$name.mq5"
- $dst=Join-Path $home "MQL5\Scripts\$name.mq5"
+ $dst=Join-Path $terminalHome "MQL5\Scripts\$name.mq5"
  $log=Join-Path $work "$name.log"
  New-Item -ItemType Directory -Force (Split-Path $dst -Parent)|Out-Null
  Copy-Item $src $dst -Force
  $exe=[IO.Path]::ChangeExtension($dst,'.ex5')
  Remove-Item $exe -Force -ErrorAction SilentlyContinue
- $p=Start-Process -FilePath (Join-Path $home 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dst+'" /log:"'+$log+'"') -PassThru
+ $p=Start-Process -FilePath (Join-Path $terminalHome 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$dst+'" /log:"'+$log+'"') -PassThru
  if(!$p.WaitForExit(150000)){Stop-Process $p.Id -Force -ErrorAction SilentlyContinue;throw 'MetaEditor timed out'}
  if(!(Test-Path $exe) -or !(Test-Path $log) -or (Get-Content $log -Raw) -notmatch '(?i)\b0 errors?\b'){throw "MetaEditor compilation failed: $name"}
  Write-Host "DUKASCOPY_COMPILE_SUCCESS script=$name"
@@ -68,7 +68,7 @@ Period=M1
 ShutdownTerminal=1
 "@
  Set-Content -LiteralPath $ini -Value $cfgText -Encoding Unicode
- $p=Start-Process -FilePath (Join-Path $home 'terminal64.exe') -ArgumentList ('/portable /config:"'+$ini+'"') -PassThru
+ $p=Start-Process -FilePath (Join-Path $terminalHome 'terminal64.exe') -ArgumentList ('/portable /config:"'+$ini+'"') -PassThru
  try{
   if(!$p.WaitForExit($timeoutSec*1000)){throw "$name exceeded timeout"}
  }finally{if(!$p.HasExited){Stop-Process $p.Id -Force -ErrorAction SilentlyContinue};Remove-Item $ini -Force -ErrorAction SilentlyContinue}
@@ -98,7 +98,7 @@ try{
  }
  if($origin -ne 'none'){
   if(Test-Path $custom){Move-Item $custom (Join-Path $work 'runner-original-Custom')}
-  Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $home 'bases') -Force
+  Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $terminalHome 'bases') -Force
   Write-Host "DUKASCOPY_CACHE_RESTORED source=$origin verified_sha256=true"
  }else{
   $pq=Join-Path $work "$Year.parquet"
@@ -108,10 +108,10 @@ try{
   & python scripts/prepare-dukascopy-mt5-m1.py --parquet $pq --manifest $manifest --csv $csv --report $prep --year $Year
   if($LASTEXITCODE -ne 0){throw 'Parquet verification/preparation failed'}
   Compile 'Dukascopy_M1_Importer'
-  $inputCsv=Join-Path $home 'MQL5\Files\dukascopy-m1.csv'
+  $inputCsv=Join-Path $terminalHome 'MQL5\Files\dukascopy-m1.csv'
   New-Item -ItemType Directory -Force (Split-Path $inputCsv -Parent)|Out-Null
   Copy-Item $csv $inputCsv -Force
-  $result=Join-Path $home 'MQL5\Files\dukascopy-m1-result.txt'
+  $result=Join-Path $terminalHome 'MQL5\Files\dukascopy-m1-result.txt'
   Remove-Item $result -Force -ErrorAction SilentlyContinue
   RunScript 'Dukascopy_M1_Importer' 1200
   if(!(Test-Path $result)){throw 'MQL5 importer returned no result'}
@@ -132,8 +132,8 @@ try{
   $origin='imported-from-parquet'
  }
  Compile 'Dukascopy_M1_Verify'
- $job=Join-Path $home 'MQL5\Files\dukascopy-m1-verify-job.txt'
- $verified=Join-Path $home 'MQL5\Files\dukascopy-m1-verified.txt'
+ $job=Join-Path $terminalHome 'MQL5\Files\dukascopy-m1-verify-job.txt'
+ $verified=Join-Path $terminalHome 'MQL5\Files\dukascopy-m1-verified.txt'
  [IO.File]::WriteAllLines($job,@("$Year","$($source.rows)"))
  Remove-Item $verified -Force -ErrorAction SilentlyContinue
  RunScript 'Dukascopy_M1_Verify' 240
