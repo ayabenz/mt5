@@ -67,6 +67,24 @@ try{
  $fields=((Get-Content $response -Raw).Trim() -split ',')
  if($fields.Count -ne 5 -or $fields[0] -cne 'SUCCESS' -or
     $fields[1] -ne "$Year" -or [long]$fields[2] -ne [long]$source.rows){throw 'Cache CopyRates year mismatch'}
+ $probeSrc=Join-Path $env:GITHUB_WORKSPACE 'diagnostics/Dukascopy_SpecProbe.mq5'
+ $probeDst=Join-Path $homePath 'MQL5/Scripts/Dukascopy_SpecProbe.mq5'
+ $probeLog=Join-Path $work 'spec-compile.log'
+ Copy-Item $probeSrc $probeDst -Force
+ $pc=Start-Process -FilePath (Join-Path $homePath 'metaeditor64.exe') -ArgumentList ('/portable /compile:"'+$probeDst+'" /log:"'+$probeLog+'"') -PassThru
+ if(!$pc.WaitForExit(120000)){throw 'Spec probe compile timeout'}
+ if(!(Test-Path ([IO.Path]::ChangeExtension($probeDst,'.ex5'))) -or !(Test-Path $probeLog) -or (Get-Content $probeLog -Raw) -notmatch '(?i)\b0 errors?\b'){throw 'Spec probe compile failed'}
+ $probeIni=Join-Path $work 'probe.ini'
+ $probeResult=Join-Path $homePath 'MQL5/Files/duka-spec-probe.txt'
+ $probeSettings=$iniLines.Replace('Dukascopy_M1_Verify','Dukascopy_SpecProbe')
+ Set-Content $probeIni -Value $probeSettings -Encoding Unicode
+ Remove-Item $probeResult -Force -ErrorAction SilentlyContinue
+ $pp=Start-Process -FilePath (Join-Path $homePath 'terminal64.exe') -ArgumentList ('/portable /config:"'+$probeIni+'"') -PassThru
+ if(!$pp.WaitForExit(120000)){throw 'Spec probe timeout'}
+ if(!(Test-Path $probeResult)){throw 'Missing spec probe result'}
+ $spec=((Get-Content $probeResult -Raw).Trim() -split ',')
+ if($spec.Count -ne 5){throw 'Malformed spec probe result'}
+ Write-Host "DUKA_SYMBOL_SPEC year=$Year custom=$($spec[0]) contract_start=$($spec[1]) contract_expiry=$($spec[2]) trade_mode=$($spec[3]) calc_mode=$($spec[4])"
  $out=Join-Path $env:GITHUB_WORKSPACE "output/year-$Year-cache.json"
  New-Item -ItemType Directory -Force (Split-Path $out -Parent)|Out-Null
  [ordered]@{year=$Year;symbol='XAUUSD_DUKASCOPY_M1';bars=[long]$source.rows;resolution='M1_BID_ASK_OHLC';parquet_sha256=$source.parquet_sha256;archive_sha256=$meta.native_archive_sha256;verified_via_copyrates=$true}|ConvertTo-Json|Set-Content -LiteralPath $out -Encoding UTF8
