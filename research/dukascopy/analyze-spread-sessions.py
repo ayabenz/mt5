@@ -97,8 +97,10 @@ def main():
     lookup.index=idx
     matched=lookup.reindex(pd.DatetimeIndex(frames["timestamp_utc"]))
     missing=int(matched["bid_open"].isna().sum())
-    if missing:
-        raise ValueError(f"MT5 timestamp-to-UTC-M1 matching failed: {missing}/{len(frames)}; no silent timezone coercion")
+    if missing>max(2,int(np.ceil(0.002*len(frames)))):
+        raise ValueError(f"Too many unmatched MT5 timestamps: {missing}/{len(frames)}; no silent timezone coercion")
+    # Never time-shift or forward-fill missing historical source quotations.
+    # NaN source values are excluded from source quantiles, MT5 samples retained.
     frames["hist_open_spread"]=np.maximum((matched["ask_open"]-matched["bid_open"]).to_numpy(dtype=float),0)
     frames["hist_close_spread"]=np.maximum((matched["ask_close"]-matched["bid_close"]).to_numpy(dtype=float),0)
     frames["session_id"]=sessions(frames["timestamp_utc"].dt.hour)
@@ -122,7 +124,7 @@ def main():
     result={
         "schema_version":1,"year":a.year,"symbol":"XAUUSD_DUKASCOPY_M1",
         "source_parquet_sha256":m["parquet_sha256"],"m1_observations":len(df),
-        "mt5_signal_events":len(frames),"matched_to_exact_m1_start":len(frames),
+        "mt5_signal_events":len(frames),"matched_to_exact_m1_start":len(frames)-missing,"unmatched_m1_signal_events":missing,
         "units":"USD per troy ounce, not percentages",
         "timebase":"UTC imported custom symbol; match exact first-tick new-M5 time to M1 timestamp",
         "session_boundaries":"nonoverlapping fixed UTC: Asia 00-07, London 07-13, New York 13-21, Other 21-24 (not DST adjusted)",
@@ -133,6 +135,7 @@ def main():
         },
         "thresholds":list(THRESHOLDS),
         "limitations":[
+          "Sparse M1 source gaps are counted, never filled or assigned fabricated Bid/Ask quotes.",
           "Dukascopy source M1 bid/ask OHLC endpoints are not observed raw ticks.",
           "MT5 quote spread sampled on first simulated tick of each new M5 candle, not all simulated ticks.",
           "No inference from raw candidate pass counts to fully executed trades or profitability.",
