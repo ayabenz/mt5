@@ -56,7 +56,9 @@ jobs:
           HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
         run: |
           $ErrorActionPreference='Stop'
-          if($env:HFM_DEMO_LOGIN -notmatch '^\\d{4,20}Join-Path $env:RUNNER_TEMP 'rampok.ini'
+          if([string]::IsNullOrWhiteSpace($env:HFM_DEMO_LOGIN) -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)){throw 'Demo credentials missing'}
+          $homePath=$env:MT5_HOME
+          $ini=Join-Path $env:RUNNER_TEMP 'rampok.ini'
           $report=Join-Path $homePath 'rampok.htm'
           $output=Join-Path $env:GITHUB_WORKSPACE 'rampok-output'
           New-Item -ItemType Directory -Force $output|Out-Null
