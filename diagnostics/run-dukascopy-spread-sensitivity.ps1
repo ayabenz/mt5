@@ -98,10 +98,15 @@ Visual=0
   }
  }
  $parameterSeen=$false
+ $cleanStartSeen=$false
+ $dirtyStartSeen=$false
  $events=@{}
  foreach($file in $logs){
   foreach($line in @(Get-Content $file.FullName -Tail 20000 -ErrorAction SilentlyContinue)){
    if($line -match 'XS1_SPREAD_SETTING_V1;max_spread=([0-9]+\.[0-9]{2})' -and $Matches[1] -eq $threshold){$parameterSeen=$true}
+   if($line -match 'XS1_SPREAD_LOCK_START_V1;max_spread=([0-9]+\.[0-9]{2});daily=([01]);total=([01])' -and $Matches[1] -eq $threshold){
+    if($Matches[2] -eq '0' -and $Matches[3] -eq '0'){$cleanStartSeen=$true}else{$dirtyStartSeen=$true}
+   }
    if($first -and $line -match 'XS1_SPREAD_SAMPLE_V1;ts=(20\d{2}\.\d{2}\.\d{2} \d{2}:\d{2});side=(BUY|SELL);spread=([0-9]+(?:\.[0-9]+)?)'){
     $ts=$Matches[1];$side=$Matches[2];$spread=$Matches[3]
     if($ts.StartsWith("$Year.")){$events["$ts|$side"]=[ordered]@{timestamp_utc=$ts;side=$side;mt5_simulated_spread=$spread}}
@@ -109,6 +114,7 @@ Visual=0
   }
  }
  if(!$parameterSeen){throw "MT5 did not confirm input MaxSpreadPrice=$threshold"}
+ if(!$cleanStartSeen -or $dirtyStartSeen){throw "Spread scenario risk lock leaked between tester runs year=$Year limit=$threshold"}
  if($first){
   $expected=@{2023=2057;2024=1990;2025=2016;2026=1947}[$Year]
   if($events.Count -ne $expected){throw "Sanitized baseline signal events $($events.Count) differ from verified prior raw signals $expected"}
