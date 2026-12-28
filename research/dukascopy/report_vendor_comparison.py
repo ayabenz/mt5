@@ -26,9 +26,27 @@ def load(p,key):
                 rows[k][v]=float(item[v])
             if rows[k]["ask_close"]<rows[k]["bid_close"] or rows[k]["ticks"]<=0:raise ValueError("Invalid quote")
     return rows
-def compare(hfm,vendor):
+def detect_relative_hour_offset(hfm,vendor):
+    # Minimize robust consecutive one-minute Bid price-change disagreement.
+    # This detects relative clock alignment but does not prove UTC metadata.
+    candidates=[]
+    for offset in range(-12,15):
+        changes=[abs((hfm[t]["bid_close"]-hfm[t-1]["bid_close"])-
+                     (vendor[t-offset*60]["bid_close"]-vendor[t-1-offset*60]["bid_close"]))
+                 for t in hfm if t-1 in hfm and t-offset*60 in vendor and t-1-offset*60 in vendor]
+        if len(changes)<500:continue
+        candidates.append({"hfm_server_minus_vendor_declared_utc_hours":offset,
+                           "minute_return_pairs":len(changes),
+                           "median_absolute_return_difference":round(statistics.median(changes),6)})
+    if len(candidates)<2:raise ValueError("Cannot infer relative source alignment")
+    ordered=sorted(candidates,key=lambda v:(v["median_absolute_return_difference"],-v["minute_return_pairs"]))
+    best=ordered[0]
+    confidence=ordered[1]["median_absolute_return_difference"]/max(best["median_absolute_return_difference"],1e-8)
+    return best,round(confidence,3),ordered[:5]
+
+def compare(hfm,vendor,offset):
     # HFM broker-server time UTC+3 estimated from prior independent HFM/Duka study.
-    pairs=[(hfm[t],vendor[t-3*60]) for t in sorted(hfm) if t-3*60 in vendor]
+    pairs=[(hfm[t],vendor[t-offset*60]) for t in sorted(hfm) if t-offset*60 in vendor]
     if len(pairs)<500:return {"status":"insufficient_pair_coverage","paired_m1":len(pairs)}
     hs=[a["ask_close"]-a["bid_close"] for a,b in pairs]
     vs=[b["ask_close"]-b["bid_close"] for a,b in pairs]
@@ -71,7 +89,7 @@ def main():
                      "Minute-close spread, not spread at EA signal timestamps",
                      "Historical HFM archive may have been supplemented by server",
                      "Exness account variant explicitly recorded",
-                     "HistData fixed EST UTC-5, timestamps normalized before comparison",
+                     "HistData CSV timestamps initially interpreted as EST fixed UTC-5; observed market-return alignment is additionally tested, and any discrepancy is disclosed",
                      "No commissions, swaps, SL/TP or EA backtests performed"]}
     for name in ("exness","histdata"):
         avail=root/f"{name}-availability.json"
@@ -85,13 +103,25 @@ def main():
             data=load(f,"minute_utc")
             if len(data)!=ainfo["minutes"] or sum(v["ticks"] for v in data.values())!=ainfo["tick_count"]:
                 raise ValueError(f"{name} tick provenance mismatch")
-            evidence={"status":"compared","provenance":ainfo,"metrics":compare(hfm,data)}
-            if evidence["metrics"]["status"]!="paired":evidence["status"]="insufficient_alignment"
+            best,margin,candidates=detect_relative_hour_offset(hfm,data)
+            offset=best["hfm_server_minus_vendor_declared_utc_hours"]
+            evidence={"status":"compared" if ainfo.get("source_data_quality_clean") else "compared_quality_flagged",
+                "provenance":ainfo,"relative_time_alignment":{
+                    "selected_offset_hours_hfm_server_minus_vendor_declared_utc":offset,
+                    "expected_if_vendor_utc_and_hfm_utc_plus_3":3,
+                    "offset_matches_declared_timezones":offset==3,
+                    "runner_up_fit_ratio":margin,
+                    "top_candidates":candidates,
+                    "utc_clock_verified_from_provider_metadata":False
+                },
+                "metrics":compare(hfm,data,offset)}
+            if margin<1.5 or evidence["metrics"]["status"]!="paired":evidence["status"]="insufficient_alignment"
         result["sources"][name]=evidence
-    if all(x["status"]=="compared" for x in result["sources"].values()):
-        result["status"]="complete"
+    if all(x["status"] in ("compared","compared_quality_flagged") for x in result["sources"].values()):
+        result["status"]="complete_with_quality_warnings" if any(x["status"]=="compared_quality_flagged" for x in result["sources"].values()) else "complete"
         accepted=[n for n,x in result["sources"].items() if x["metrics"]["within_median_target_0_29_to_0_39"]]
         result["median_matching_sources"]=accepted
+        result["median_matching_sources_with_clean_source_data"]=[n for n in accepted if result["sources"][n]["status"]=="compared"]
         result["recommendation"]="needs multi-day confirmation" if accepted else "none of the verified feeds matches median target"
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
