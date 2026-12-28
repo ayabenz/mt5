@@ -27,15 +27,16 @@ jobs:
           $ErrorActionPreference='Stop'
           $rclone=Join-Path $env:GITHUB_WORKSPACE '.tools/rclone/rclone.exe'
           if(!(Test-Path $rclone)){
-            Write-Host 'rclone cache missing; installing official release'
-            $version='v1.76.1'
-            $zip=Join-Path $env:RUNNER_TEMP 'rclone.zip'
-            $shaFile=Join-Path $env:RUNNER_TEMP 'rclone.sha256'
-            $extract=Join-Path $env:RUNNER_TEMP 'rclone-unpacked'
-            $fileName="rclone-$version-windows-amd64.zip"
-            Invoke-WebRequest -Uri "https://downloads.rclone.org/$version/$fileName" -OutFile $zip
-            Invoke-WebRequest -Uri "https://downloads.rclone.org/$version/SHA256SUMS" -OutFile $shaFile
-            $matching=@(Get-Content $shaFile|Where-Object {$_ -match ([regex]::Escape($fileName)+'
+            Write-Host 'Restoring missing rclone via Chocolatey on Windows runner'
+            choco install rclone --version=1.76.1 -y --no-progress
+            if($LASTEXITCODE -ne 0){throw 'rclone install failed'}
+            $installed=Join-Path $env:ProgramData 'chocolatey/bin/rclone.exe'
+            if(!(Test-Path $installed)){throw 'rclone not installed'}
+            New-Item -ItemType Directory -Force (Split-Path $rclone -Parent)|Out-Null
+            Copy-Item $installed $rclone -Force
+          }
+          & $rclone version
+          if($LASTEXITCODE -ne 0){throw 'rclone unusable'}
           if(!$env:RCLONE_CONFIG_B64){throw 'Drive credentials unavailable'}
           $cfg=Join-Path $env:RUNNER_TEMP 'rampok-rclone.conf'
           $target=Join-Path $env:MT5_HOME 'MQL5/Experts/Rampok_Broker.ex5'
