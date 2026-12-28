@@ -89,6 +89,16 @@ def main():
         raise ValueError("Signal CSV fields missing")
     frames["timestamp_utc"]=pd.to_datetime(frames["timestamp_utc"],format="%Y.%m.%d %H:%M",utc=True,errors="raise")
     frames["mt5_simulated_spread"]=pd.to_numeric(frames["mt5_simulated_spread"],errors="raise")
+    flags=("pass_030","pass_040","pass_050","pass_070")
+    if not set(flags).issubset(frames):
+        raise ValueError("Missing MT5 native strict comparison results")
+    for key in flags:
+        frames[key]=pd.to_numeric(frames[key],errors="raise").astype(np.int8)
+        if not frames[key].isin([0,1]).all():
+            raise ValueError(f"Invalid MT5 threshold boolean {key}")
+    for a_key,b_key in zip(flags,flags[1:]):
+        if (frames[a_key]>frames[b_key]).any():
+            raise ValueError("Monotone MT5 threshold indicator invariant failed")
     if not frames["side"].isin(["BUY","SELL"]).all() or not frames["timestamp_utc"].dt.year.eq(a.year).all():
         raise ValueError("Invalid signal direction/year")
     if frames.duplicated(subset=("timestamp_utc","side")).any():
@@ -107,17 +117,22 @@ def main():
     simulated=frames["mt5_simulated_spread"].to_numpy(dtype=float)
     if not np.isfinite(simulated).all() or (simulated<0).any():
         raise ValueError("Invalid MT5 captured quote spread")
+    def native_threshold_counts(subset):
+        return {f"{t:.2f}":int(subset[col].sum())
+                for t,col in zip(THRESHOLDS,("pass_030","pass_040","pass_050","pass_070"))}
     candidate={}
     for i,label in enumerate(SESSIONS):
         subset=frames.loc[frames["session_id"]==i]
         candidate[label]={"count":len(subset),"raw_buy":int((subset["side"]=="BUY").sum()),
                           "raw_sell":int((subset["side"]=="SELL").sum()),
                           "mt5_simulated_quote":stats(subset["mt5_simulated_spread"]),
+                          "mt5_strict_native_pass_counts":native_threshold_counts(subset),
                           "dukascopy_same_m1_open":stats(subset["hist_open_spread"]),
                           "dukascopy_same_m1_close":stats(subset["hist_close_spread"])}
     candidate["All sessions"]={"count":len(frames),
         "raw_buy":int((frames["side"]=="BUY").sum()),"raw_sell":int((frames["side"]=="SELL").sum()),
         "mt5_simulated_quote":stats(frames["mt5_simulated_spread"]),
+        "mt5_strict_native_pass_counts":native_threshold_counts(frames),
         "dukascopy_same_m1_open":stats(frames["hist_open_spread"]),
         "dukascopy_same_m1_close":stats(frames["hist_close_spread"])}
     differences=np.abs(frames["mt5_simulated_spread"]-frames["hist_close_spread"])
@@ -145,13 +160,17 @@ def main():
     }
     a.output.parent.mkdir(parents=True,exist_ok=True)
     np.savez_compressed(a.output.with_suffix(".npz"),
-        historical_open=open_spread.astype(np.float32),
-        historical_close=close_spread.astype(np.float32),
+        historical_open=open_spread.astype(np.float64),
+        historical_close=close_spread.astype(np.float64),
         historical_session=session,
-        signal_hist_open=frames["hist_open_spread"].to_numpy(dtype=np.float32),
+        signal_hist_open=frames["hist_open_spread"].to_numpy(dtype=np.float64),
         signal_hist_close=frames["hist_close_spread"].to_numpy(dtype=np.float32),
         signal_mt5_quote=frames["mt5_simulated_spread"].to_numpy(dtype=np.float32),
-        signal_session=frames["session_id"].to_numpy(dtype=np.int8))
+        signal_session=frames["session_id"].to_numpy(dtype=np.int8),
+        signal_pass_030=frames["pass_030"].to_numpy(dtype=np.int8),
+        signal_pass_040=frames["pass_040"].to_numpy(dtype=np.int8),
+        signal_pass_050=frames["pass_050"].to_numpy(dtype=np.int8),
+        signal_pass_070=frames["pass_070"].to_numpy(dtype=np.int8))
     a.output.write_text(json.dumps(result,indent=2),encoding="utf-8")
     print(f"DUKA_SPREAD_HIST_VERIFIED year={a.year} m1={len(df)} candidate={len(frames)} exact_matching=true",flush=True)
     print(f"DUKA_SPREAD_SIMULATED_DIFFERENCE year={a.year} median={result['mt5_simulated_vs_source_m1_close']['absolute_difference']['median']} fraction_within_point={result['mt5_simulated_vs_source_m1_close']['fraction_equal_within_0_0101']}",flush=True)
