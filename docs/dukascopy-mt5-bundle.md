@@ -28,3 +28,24 @@ Do not publish this experimental cache as verified, silently drop missing bars, 
 ## Trading validation
 
 Use yearly tester runs with consistent broker conditions and unmodified strategy inputs. Aggregate raw transaction metrics across years and keep untouched holdout years separated. M1 OHLC from Dukascopy is not HFM real-tick data; the tester must not claim to use observed real ticks. News-calendar history and spread/slippage limitations remain independent validation requirements.
+
+## Annual MT5 backtests and cross-year aggregation
+
+Workflow: `.github/workflows/dukascopy-mt5-annual-backtest.yml`.
+Six Windows jobs use exactly the same `src/XAUUSD_Scalper_V1.mq5` source and `configs/technical.set` inputs (risk 1%, RR 2, daily DD 3%, maximum DD 10%), deposit IDR 1,000,000, leverage 1:1000, M5 entries. Each job downloads one immutable yearly snapshot from the verified six-year GitHub cache, checks the source and archive SHA-256, re-reads the entire annual M1 series through MT5 `CopyRates`, compiles the EA, and starts a single annual Strategy Tester run.
+
+**The correct tester model for this OHLC-only source is `Model=1`, i.e. MT5 1-minute OHLC ticks generated from M1 bars. It is not Every Tick Based on Real Ticks.** Explicit `AllowTesterWithoutNews=true` is technical-only and means USD historical news avoidance has NOT been independently validated. The resulting `History Quality` metric must be preserved and disclosed; a nonzero tester bar count alone is not proof of high-quality execution modeling.
+
+Each job publishes:
+- `year-YYYY-cache.json` verified provenance and annual M1 bar count.
+- `year-YYYY-metrics.json` allowlisted tester metrics.
+- `year-YYYY-status.json` audited inputs, date range, model and tester counts, **only when bars/ticks are nonzero**.
+- `year-YYYY-deals.json` allowlisted completed deal fields (no login IDs, ticket IDs or comments). If the tester deals table is not recognized, the extractor declares unavailable rather than inventing records.
+
+The aggregation job runs even if annual jobs fail. `scripts/aggregate-dukascopy-backtests.py` produces `summary.json`, `annual.csv`, `deals.csv` and `report.md`. It must fail if any one of the six year-status files is absent or invalid and must display `N/A` for missing years. It **never** sums Profit Factors, Sharpes, or per-year maximum drawdowns into a fictitious six-year portfolio statistic. Each annual run starts with its own deposit, so even summed annual net P/L is not a continuous capital-curve result.
+
+### Initial execution finding
+
+[Run 52237647865](https://github.com/ayabenz/mt5/actions/runs/52237647865) showed that 2024–2026 did generate annual tester bars and ticks (respectively 70,641 / 353,133; 70,350 / 351,656; 69,515 / 347,539) but each reported zero executed trades and `History Quality=0%`. 2021–2023 generated zero tester bars/ticks **even when the independent nontrading control EA was substituted**, despite passing native `CopyRates` annual history checks. These years are INVALID, not zero-profit years. The full six-year performance claim is withheld pending root cause confirmation. A later diagnostic checked custom-symbol contract start/expiry (0/0) and trade mode 4 for 2021–2022, ruling out an obvious contract date restriction.
+
+The 2026 data has already been inspected; the originally planned untouched holdout is no longer untouched for any further tuning of this baseline. Choose a new future untouched window before optimization or performance claims.
