@@ -213,8 +213,8 @@ void FlushAnalysis(){
  ";buy_news_pass=",analysis[A_RAW_BUY_NEWS],
  ";sell_news_pass=",analysis[A_RAW_SELL_NEWS],
  ";buy_risk_pass=",analysis[A_RAW_BUY_RISK],
- ";sell_risk_pass=",analysis[A_RAW_SELL_RISK],
- ";exit_sl=",analysis[A_OUT_SL],
+ ";sell_risk_pass=",analysis[A_RAW_SELL_RISK]);
+ Print("XS1_ANALYSIS_EXITS_V1;exit_sl=",analysis[A_OUT_SL],
  ";exit_tp=",analysis[A_OUT_TP],
  ";exit_other=",analysis[A_OUT_OTHER],
  ";exit_profit=",analysis[A_OUT_PROFIT],
