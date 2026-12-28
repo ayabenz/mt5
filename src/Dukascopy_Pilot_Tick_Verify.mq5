@@ -14,7 +14,7 @@ void OnStart()
  for(long from=base;from<=end && iteration<250;iteration++)
  {
   ResetLastError();
-  int n=CopyTicksRange(TARGET,ticks,COPY_TICKS_ALL,from,end,LIMIT);
+  int n=CopyTicksRange(TARGET,ticks,COPY_TICKS_ALL,from,end);
   if(n<0){PrintFormat("P1_COPY_TICKS_FAIL err=%d",GetLastError());WriteResult("FAILED,readback_error");return;}
   if(n==0)break;
   for(int i=0;i<n;i++)
