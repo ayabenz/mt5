@@ -9,6 +9,7 @@ on:
       - 'src/Dukascopy_Month_Tick_Verify.mq5'
       - 'diagnostics/run-dukascopy-month-real-tick.ps1'
       - 'diagnostics/run-dukascopy-month-real-tick-tester.ps1'
+      - 'diagnostics/run-xs1-march-real-vs-ohlc.ps1'
   workflow_dispatch:
 permissions:
   contents: read
@@ -117,6 +118,12 @@ jobs:
           HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
           HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
         run: ./diagnostics/run-dukascopy-month-real-tick-tester.ps1
+      - name: Compare unchanged XS1 EA performance on original real ticks and synthetic OHLC
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-xs1-march-real-vs-ohlc.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -124,5 +131,8 @@ jobs:
           path: |
             output/p1-month-tick-import.json
             output/p1-month-tick-tester.json
+            output/xs1-march-real-vs-ohlc.json
+            output/xs1-march-parity-model-*-metrics.json
+            output/xs1-march-parity-model-*-deals.json
           if-no-files-found: ignore
           retention-days: 30
