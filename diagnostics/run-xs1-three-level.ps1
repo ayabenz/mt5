@@ -109,7 +109,7 @@ try{
    }
    if($values.Count -gt 0){$rows+=$values}
   }
-  return ,$rows
+  return $rows
  }
  $analysisKeys=@('bar','indicators_unavailable','ready','bull_trend','bear_trend',
  'buy_pullback','sell_pullback','buy_candle','sell_candle','buy_rsi','sell_rsi',
