@@ -141,6 +141,14 @@ def main():
         ]
     }
     a.output.parent.mkdir(parents=True,exist_ok=True)
+    np.savez_compressed(a.output.with_suffix(".npz"),
+        historical_open=open_spread.astype(np.float32),
+        historical_close=close_spread.astype(np.float32),
+        historical_session=session,
+        signal_hist_open=frames["hist_open_spread"].to_numpy(dtype=np.float32),
+        signal_hist_close=frames["hist_close_spread"].to_numpy(dtype=np.float32),
+        signal_mt5_quote=frames["mt5_simulated_spread"].to_numpy(dtype=np.float32),
+        signal_session=frames["session_id"].to_numpy(dtype=np.int8))
     a.output.write_text(json.dumps(result,indent=2),encoding="utf-8")
     print(f"DUKA_SPREAD_HIST_VERIFIED year={a.year} m1={len(df)} candidate={len(frames)} exact_matching=true",flush=True)
     print(f"DUKA_SPREAD_SIMULATED_DIFFERENCE year={a.year} median={result['mt5_simulated_vs_source_m1_close']['absolute_difference']['median']} fraction_within_point={result['mt5_simulated_vs_source_m1_close']['fraction_equal_within_0_0101']}",flush=True)
