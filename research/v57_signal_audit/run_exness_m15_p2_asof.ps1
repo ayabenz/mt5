@@ -93,6 +93,8 @@ try {
  if($LASTEXITCODE -ne 0){throw 'P2 parity runner failed'}
  & python $replay --ticks $ticksPath --asof (Join-Path $results 'asof.csv') --oracle-events (Join-Path $results 'events.csv') --report (Join-Path $results 'backfill.json') --replayed-events (Join-Path $results 'replayed-full.csv') --mode full --point 0.01
  if($LASTEXITCODE -ne 0){throw 'P2 full backfill runner failed'}
+ & python (Join-Path $source 'verify_v57_p2_price_parity.py') --replay (Join-Path $results 'replayed-parity.csv') --oracle (Join-Path $results 'events.csv') --report (Join-Path $results 'level-parity.json') --tolerance 0.00501
+ if($LASTEXITCODE -ne 0){throw 'P2 exact closed-bar and price-level parity check failed'}
  $parity=Get-Content (Join-Path $results 'parity.json') -Raw|ConvertFrom-Json
  Write-Host "P2_PARITY matched=$($parity.parity.matched) missing=$($parity.parity.missing) extra=$($parity.parity.extra) backfilled=$($parity.backfilled_m5_snapshots)"
  $barAudit=Join-Path $source 'audit_tick_m5.py'
