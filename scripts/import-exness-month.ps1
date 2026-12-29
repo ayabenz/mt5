@@ -55,7 +55,8 @@ try {
   if($DecemberRefresh){
     if($utc.source_sha256 -ne 'ff75d7e099c6099255928af9d221184bae4d9092d807675aa8476d70fc0e356f' -or
        [long]$utc.ticks -ne 6829310 -or
-       -not $utc.first_utc.StartsWith('2026-12-01') -or -not $utc.last_utc.StartsWith('2026-12-28')){
+       ([datetime]$utc.first_utc).ToUniversalTime().ToString('yyyy-MM-dd') -ne '2026-12-01' -or
+       ([datetime]$utc.last_utc).ToUniversalTime().ToString('yyyy-MM-dd') -ne '2026-12-28'){
       throw 'December ZIP source integrity/count/date coverage mismatch; refuse replacement'
     }
     Write-Host 'EXNESS_DECEMBER_SOURCE_VERIFIED zip_sha256=true ticks=6829310 first_day=2026-12-01 last_day=2026-12-28'
