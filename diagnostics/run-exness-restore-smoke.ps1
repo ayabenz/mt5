@@ -68,13 +68,13 @@ ShutdownTerminal=1
     '2026.01'=13431248; '2026.02'=8007912; '2026.03'=12360568
     '2026.04'=6875952; '2026.05'=6023835; '2026.06'=8038573
     '2026.07'=6739207; '2026.08'=6493208; '2026.09'=6593803
-    '2026.10'=5914197; '2026.11'=8400900; '2026.12'=245772
+    '2026.10'=5914197; '2026.11'=8400900; '2026.12'=6829310
   }
   $mismatch=@($totals | Where-Object {
     -not $expected.ContainsKey($_.month) -or [long]$expected[$_.month] -ne $_.ticks
   })
   if($mismatch.Count){throw "Restored daily counts differ from original verified monthly source imports in $($mismatch.Count) months"}
-  Write-Host 'EXNESS_SOURCE_COUNT_RECONCILE 24_months_match_import_readback=true total=164520117'
+  Write-Host 'EXNESS_SOURCE_COUNT_RECONCILE 24_months_match_import_readback=true total=171103655'
   $issues=@()
   foreach($m in $totals){
      if($m.ticks -le 0){$issues+="No ticks: $($m.month)"}
@@ -88,6 +88,7 @@ ShutdownTerminal=1
     months=$totals
     empty_weekday_counts_are_flags_not_proof_of_missing_data=$true
     december_2026_source_is_partial=$true
+    december_2026_last_date='2026-12-28'
     total_ticks=[long](($totals|Measure-Object -Property ticks -Sum).Sum)
     all_month_tick_counts_equal_prior_source_import_readback=$true
     anomalies=$issues
