@@ -1,0 +1,119 @@
+name: Exness December 2026 full ZIP guarded native MT5 refresh
+on:
+  push:
+    branches: [exness-mt5-persistent-ticks]
+    paths: ['.github/workflows/exness-dec2026-full-refresh.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: exness-native-mt5-import
+  cancel-in-progress: false
+jobs:
+  replace-december:
+    runs-on: windows-latest
+    environment: hfm-demo-testing
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate scripts before touching snapshot
+        shell: pwsh
+        run: |
+          foreach($f in @('scripts/import-exness-month.ps1','scripts/exness-native-state.ps1')){
+            $t=$null;$errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f),[ref]$t,[ref]$errors)|Out-Null
+            if(@($errors).Count){$errors|ForEach-Object {Write-Host $_};throw "PowerShell syntax invalid $f"}
+          }
+          python -m py_compile scripts/prepare-exness-mt5-utc.py
+          if($LASTEXITCODE -ne 0){throw 'Exness UTC normalizer failed syntax check'}
+      - name: Install signed HFM MT5 demo terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Install rclone
+        shell: pwsh
+        run: |
+          choco install rclone --yes --no-progress --limit-output
+          if($LASTEXITCODE -ne 0){throw 'rclone setup failed'}
+      - name: Restore previous verified A/B snapshot
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/exness-native-state.ps1 -Mode restore
+      - name: Validate existing native checkpoint
+        shell: pwsh
+        run: |
+          if($env:EXNESS_LAST_MONTH -ne '202612'){throw 'December 2026 previous checkpoint missing'}
+      - name: Replace all December UTC days from pinned ZIP and exact Bid/Ask readback
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/import-exness-month.ps1 -Month 202612 -DecemberRefresh
+      - name: Persist new verified A/B snapshot
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/exness-native-state.ps1 -Mode snapshot -Month 202612 -DecemberRefresh
+      - name: Upload safe source and readback evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exness-dec2026-replace-${{ github.run_id }}
+          path: output/exness-import-202612.json
+          if-no-files-found: ignore
+          retention-days: 21
+  verify-restored-december:
+    needs: replace-december
+    runs-on: windows-latest
+    environment: hfm-demo-testing
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate read-only audit syntax
+        shell: pwsh
+        run: |
+          foreach($file in @('scripts/exness-native-state.ps1','diagnostics/run-exness-restore-smoke.ps1')){
+            $t=$null;$errs=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file),[ref]$t,[ref]$errs)|Out-Null
+            if(@($errs).Count){$errs|ForEach-Object {Write-Host $_};throw "PowerShell syntax invalid $file"}
+          }
+      - name: Install MT5 demo runner
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Install rclone
+        shell: pwsh
+        run: |
+          choco install rclone --yes --no-progress --limit-output
+          if($LASTEXITCODE -ne 0){throw 'rclone setup failed'}
+      - name: Restore refreshed snapshot in separate runner with SHA256 check
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/exness-native-state.ps1 -Mode restore
+      - name: Require restored checkpoint
+        shell: pwsh
+        run: |
+          if($env:EXNESS_LAST_MONTH -ne '202612'){throw 'Wrong restored checkpoint'}
+      - name: Compile unchanged EA
+        shell: pwsh
+        run: ./scripts/compile.ps1
+      - name: Audit exact 24-month tick totals and smoke test
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-exness-restore-smoke.ps1
+      - name: Publish verified final audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exness-dec2026-final-restored-${{ github.run_id }}
+          path: |
+            output/exness-daily-audit.json
+            output/exness-smoke-status.json
+          if-no-files-found: ignore
+          retention-days: 21
