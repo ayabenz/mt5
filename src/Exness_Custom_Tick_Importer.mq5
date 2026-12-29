@@ -86,7 +86,7 @@ void OnStart()
    g_noOverwrite=(mode=="no_overwrite");
    if(mode!="" && !g_noOverwrite) { WriteResult("FAILED,unknown_import_mode"); return; }
    // Backfill must never replace previously stored ticks in overlapping ranges.
-   if(g_noOverwrite && month!="202512") { WriteResult("FAILED,backfill_month_not_allowed"); return; }
+   if(g_noOverwrite && (StringSubstr(month,0,4)!="2025" || StringToInteger(StringSubstr(month,4,2))<7)) { WriteResult("FAILED,backfill_month_not_allowed"); return; }
    if(StringLen(month)!=6 || StringToInteger(StringSubstr(month,0,4))<2023 ||
       StringToInteger(StringSubstr(month,0,4))>2026)
    { WriteResult("FAILED,invalid_month"); return; }
