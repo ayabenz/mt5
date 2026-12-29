@@ -1,7 +1,7 @@
 """Synthetic tests for P2 as-of replay; no claim of market parity."""
 import tempfile,csv
 from pathlib import Path
-from replay_v57_p2_asof import validate_asof,Replay,compare
+from replay_v57_p2_asof import validate_asof,Replay,compare,replay
 def row(decision,backfill=0):
     r={"bar_close_s":str(decision),"observed_tick_msc":str(decision*1000+20),
        "backfilled":str(backfill),"m5_open_s":str(decision-300),
@@ -36,7 +36,29 @@ def test_parity_diff_fail():
     x=[dict(kind="MAIN",direction=1,phase="ACTIVATED",tick_time_msc=101)]
     m=compare(p,x)
     assert m["matched"]==0 and m["missing"]==1 and m["extra"]==1
+
+def test_backfill_replays_closed_bar_without_lookahead():
+    d=1741564800
+    first=row(d);second=row(d+300,1);third=row(d+600)
+    # The first and third bars have no aligned trend; only delayed closed second bar does.
+    for r in (first,third):
+        r["m5_ema_fast"]="2998.0";r["m5_ema_slow"]="2999.0"
+    second["observed_tick_msc"]=third["observed_tick_msc"]
+    snapshots=[first,second,third]
+    assert validate_asof(snapshots)==1
+    with tempfile.TemporaryDirectory() as temp:
+        p=Path(temp)/"ticks.csv"
+        with p.open("w",newline="",encoding="utf-8") as f:
+            w=csv.DictWriter(f,fieldnames=["time_msc","bid","ask"]);w.writeheader()
+            w.writerow({"time_msc":first["observed_tick_msc"],"bid":"3000.2","ask":"3000.4"})
+            w.writerow({"time_msc":third["observed_tick_msc"],"bid":"3000.2","ask":"3000.4"})
+        only_latest,_,skipped=replay(p,snapshots,"parity",.01)
+        all_closed,_,not_skipped=replay(p,snapshots,"full",.01)
+        assert skipped==1 and not_skipped==0
+        assert all_closed.counts[("MAIN","ACTIVATED")]>only_latest.counts[("MAIN","ACTIVATED")]
+
 if __name__=="__main__":
     test_asof_and_signals()
     test_parity_diff_fail()
-    print("P2_ASOF_UNIT_TESTS_PASSED=2")
+    test_backfill_replays_closed_bar_without_lookahead()
+    print("P2_ASOF_UNIT_TESTS_PASSED=3")
