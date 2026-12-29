@@ -59,11 +59,11 @@ ShutdownTerminal=1
   }|Sort-Object month)
   if($totals.Count -ne 24){throw "Expected 24 month groups, got $($totals.Count)"}
   # Exact observed source-to-MT5 import/readback totals from successful Actions runs.
-  # July is 856082 original ticks + 1647973 later append-only ticks.
+  # July: 856082 original + 1647973 late-July append + 1657480 missing mid-July full days.
   $expected=@{
     '2025.01'=4587443; '2025.02'=5126024; '2025.03'=4385357
     '2025.04'=7237148; '2025.05'=6547697; '2025.06'=4928319
-    '2025.07'=2504055; '2025.08'=3619594; '2025.09'=5232883
+    '2025.07'=4161535; '2025.08'=3619594; '2025.09'=5232883
     '2025.10'=12491166; '2025.11'=8106671; '2025.12'=8971105
     '2026.01'=13431248; '2026.02'=8007912; '2026.03'=12360568
     '2026.04'=6875952; '2026.05'=6023835; '2026.06'=8038573
@@ -74,7 +74,7 @@ ShutdownTerminal=1
     -not $expected.ContainsKey($_.month) -or [long]$expected[$_.month] -ne $_.ticks
   })
   if($mismatch.Count){throw "Restored daily counts differ from original verified monthly source imports in $($mismatch.Count) months"}
-  Write-Host 'EXNESS_SOURCE_COUNT_RECONCILE 24_months_match_import_readback=true total=162862637'
+  Write-Host 'EXNESS_SOURCE_COUNT_RECONCILE 24_months_match_import_readback=true total=164520117'
   $issues=@()
   foreach($m in $totals){
      if($m.ticks -le 0){$issues+="No ticks: $($m.month)"}
