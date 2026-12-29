@@ -83,7 +83,12 @@ jobs:
           $ErrorActionPreference='Stop'
           $all=@($env:SHARD_MONTHS.Split(' ',[System.StringSplitOptions]::RemoveEmptyEntries))
           if($all.Count -lt 4){throw 'Unexpectedly small requested batch'}
+          $demoLoginForBatch=$env:HFM_DEMO_LOGIN
+          $demoPasswordForBatch=$env:HFM_DEMO_PASSWORD
           foreach($month in $all) {
+            # Per-month runner clears these env vars in finally. Restore only inside this masked job step.
+            $env:HFM_DEMO_LOGIN=$demoLoginForBatch
+            $env:HFM_DEMO_PASSWORD=$demoPasswordForBatch
             if($month -notmatch '^(2025(0[1-9]|1[0-2])|202601)$'){throw "Holdout or invalid requested month: $month"}
             Write-Host "V57_MONTH_BEGIN month=$month shard=${{ matrix.shard }}"
             & ./research/v57_signal_audit/run_v57_period_month.ps1 -Month $month
