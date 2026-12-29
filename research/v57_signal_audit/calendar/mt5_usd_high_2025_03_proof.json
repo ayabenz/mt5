@@ -1,0 +1,13 @@
+{
+  "status": "VERIFIED_MT5_USD_HIGH_MARCH2025",
+  "source_run_id": 52447139325,
+  "raw_source_sha256": "6b93e3e26d08f25a729a1cd332a8f15231eff69160d7fd87a50d2268dd95269a",
+  "normalized_sha256": "22f6bd75a65430a83ae4a879d37bc3d7e175b53bb471c88838646179f5d8ba44",
+  "mt5_calendar_values": 299,
+  "high_events": 42,
+  "matched_official_utc_anchors": 7,
+  "calendar_coverage_start_utc": "2025-03-01T00:00:00Z",
+  "calendar_coverage_end_utc": "2025-04-01T00:00:00Z",
+  "coverage": "ALL_MT5_CALENDAR_IMPORTANCE_HIGH_USD_IN_ARCHIVED_MONTH",
+  "limitation": "High impact per MetaQuotes calendar classification, not an independently exhaustive universe of all USD macro releases."
+}

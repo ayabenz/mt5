@@ -1,0 +1,43 @@
+event_time_et,currency,category,impact,title,source_url
+2025-03-03T09:45:00,USD,S&P Global Manufacturing PMI,HIGH,S&P Global Manufacturing PMI,https://www.mql5.com/en/docs/calendar
+2025-03-03T10:00:00,USD,ISM Manufacturing PMI,HIGH,ISM Manufacturing PMI,https://www.mql5.com/en/docs/calendar
+2025-03-03T10:00:00,USD,ISM Manufacturing Prices Paid,HIGH,ISM Manufacturing Prices Paid,https://www.mql5.com/en/docs/calendar
+2025-03-05T08:15:00,USD,ADP Nonfarm Employment Change,HIGH,ADP Nonfarm Employment Change,https://www.mql5.com/en/docs/calendar
+2025-03-05T09:45:00,USD,S&P Global Services PMI,HIGH,S&P Global Services PMI,https://www.mql5.com/en/docs/calendar
+2025-03-05T10:00:00,USD,ISM Non-Manufacturing PMI,HIGH,ISM Non-Manufacturing PMI,https://www.mql5.com/en/docs/calendar
+2025-03-05T10:00:00,USD,ISM Non-Manufacturing Prices Paid,HIGH,ISM Non-Manufacturing Prices Paid,https://www.mql5.com/en/docs/calendar
+2025-03-05T10:30:00,USD,EIA Crude Oil Stocks Change,HIGH,EIA Crude Oil Stocks Change,https://www.mql5.com/en/docs/calendar
+2025-03-06T08:30:00,USD,Initial Jobless Claims,HIGH,Initial Jobless Claims,https://www.mql5.com/en/docs/calendar
+2025-03-07T08:30:00,USD,Unemployment Rate,HIGH,Unemployment Rate,https://www.mql5.com/en/docs/calendar
+2025-03-07T08:30:00,USD,Nonfarm Payrolls,HIGH,Nonfarm Payrolls,https://www.mql5.com/en/docs/calendar
+2025-03-07T08:30:00,USD,Average Hourly Earnings m/m,HIGH,Average Hourly Earnings m/m,https://www.mql5.com/en/docs/calendar
+2025-03-07T12:30:00,USD,Fed Chair Powell Speech,HIGH,Fed Chair Powell Speech,https://www.mql5.com/en/docs/calendar
+2025-03-11T10:00:00,USD,JOLTS Job Openings,HIGH,JOLTS Job Openings,https://www.mql5.com/en/docs/calendar
+2025-03-12T08:30:00,USD,CPI m/m,HIGH,CPI m/m,https://www.mql5.com/en/docs/calendar
+2025-03-12T08:30:00,USD,Core CPI m/m,HIGH,Core CPI m/m,https://www.mql5.com/en/docs/calendar
+2025-03-12T08:30:00,USD,CPI y/y,HIGH,CPI y/y,https://www.mql5.com/en/docs/calendar
+2025-03-12T08:30:00,USD,Core CPI n.s.a. m/m,HIGH,Core CPI n.s.a. m/m,https://www.mql5.com/en/docs/calendar
+2025-03-12T08:30:00,USD,CPI,HIGH,CPI,https://www.mql5.com/en/docs/calendar
+2025-03-12T10:30:00,USD,EIA Crude Oil Stocks Change,HIGH,EIA Crude Oil Stocks Change,https://www.mql5.com/en/docs/calendar
+2025-03-12T13:00:00,USD,10-Year Note Auction,HIGH,10-Year Note Auction,https://www.mql5.com/en/docs/calendar
+2025-03-13T08:30:00,USD,PPI m/m,HIGH,PPI m/m,https://www.mql5.com/en/docs/calendar
+2025-03-13T08:30:00,USD,Initial Jobless Claims,HIGH,Initial Jobless Claims,https://www.mql5.com/en/docs/calendar
+2025-03-13T13:00:00,USD,30-Year Bond Auction,HIGH,30-Year Bond Auction,https://www.mql5.com/en/docs/calendar
+2025-03-17T08:30:00,USD,Retail Sales m/m,HIGH,Retail Sales m/m,https://www.mql5.com/en/docs/calendar
+2025-03-17T08:30:00,USD,Core Retail Sales m/m,HIGH,Core Retail Sales m/m,https://www.mql5.com/en/docs/calendar
+2025-03-19T10:30:00,USD,EIA Crude Oil Stocks Change,HIGH,EIA Crude Oil Stocks Change,https://www.mql5.com/en/docs/calendar
+2025-03-19T14:00:00,USD,Fed Interest Rate Decision,HIGH,Fed Interest Rate Decision,https://www.mql5.com/en/docs/calendar
+2025-03-19T14:30:00,USD,FOMC Press Conference,HIGH,FOMC Press Conference,https://www.mql5.com/en/docs/calendar
+2025-03-20T08:30:00,USD,Philadelphia Fed Manufacturing Index,HIGH,Philadelphia Fed Manufacturing Index,https://www.mql5.com/en/docs/calendar
+2025-03-20T08:30:00,USD,Initial Jobless Claims,HIGH,Initial Jobless Claims,https://www.mql5.com/en/docs/calendar
+2025-03-20T10:00:00,USD,Existing Home Sales,HIGH,Existing Home Sales,https://www.mql5.com/en/docs/calendar
+2025-03-25T10:00:00,USD,New Home Sales,HIGH,New Home Sales,https://www.mql5.com/en/docs/calendar
+2025-03-25T10:00:00,USD,CB Consumer Confidence Index,HIGH,CB Consumer Confidence Index,https://www.mql5.com/en/docs/calendar
+2025-03-26T08:30:00,USD,Durable Goods Orders m/m,HIGH,Durable Goods Orders m/m,https://www.mql5.com/en/docs/calendar
+2025-03-26T10:30:00,USD,EIA Crude Oil Stocks Change,HIGH,EIA Crude Oil Stocks Change,https://www.mql5.com/en/docs/calendar
+2025-03-27T08:30:00,USD,GDP q/q,HIGH,GDP q/q,https://www.mql5.com/en/docs/calendar
+2025-03-27T08:30:00,USD,GDP Sales q/q,HIGH,GDP Sales q/q,https://www.mql5.com/en/docs/calendar
+2025-03-27T08:30:00,USD,Initial Jobless Claims,HIGH,Initial Jobless Claims,https://www.mql5.com/en/docs/calendar
+2025-03-28T08:30:00,USD,Core PCE Price Index m/m,HIGH,Core PCE Price Index m/m,https://www.mql5.com/en/docs/calendar
+2025-03-28T08:30:00,USD,Core PCE Price Index y/y,HIGH,Core PCE Price Index y/y,https://www.mql5.com/en/docs/calendar
+2025-03-31T09:45:00,USD,MNI Chicago Business Barometer,HIGH,MNI Chicago Business Barometer,https://www.mql5.com/en/docs/calendar
