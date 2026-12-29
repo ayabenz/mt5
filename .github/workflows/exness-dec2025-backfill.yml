@@ -1,0 +1,65 @@
+name: Exness December 2025 guarded MT5 backfill
+on:
+  push:
+    branches: [exness-mt5-persistent-ticks]
+    paths: ['.github/workflows/exness-dec2025-backfill.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: exness-native-mt5-import
+  cancel-in-progress: false
+jobs:
+  backfill:
+    runs-on: windows-latest
+    environment: hfm-demo-testing
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate scripts
+        shell: pwsh
+        run: |
+          foreach($f in @('scripts/import-exness-month.ps1','scripts/exness-native-state.ps1')){
+            $tokens=$null; $errors=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f),[ref]$tokens,[ref]$errors)|Out-Null
+            if($errors.Count){$errors|ForEach-Object {Write-Host $_};throw 'PowerShell syntax error'}
+          }
+          python -m py_compile scripts/prepare-exness-mt5-utc.py
+          if($LASTEXITCODE -ne 0){throw 'Python syntax error'}
+      - name: Install MT5 demo terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Install rclone
+        shell: pwsh
+        run: |
+          choco install rclone --yes --no-progress --limit-output
+          if($LASTEXITCODE -ne 0){throw 'rclone setup failed'}
+      - name: Restore verified 2026 checkpoint
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          ./scripts/exness-native-state.ps1 -Mode restore
+          if($env:EXNESS_LAST_MONTH -ne '202612'){throw 'Expected 202612 checkpoint before backfill'}
+      - name: Import and verify December 2025 without overwriting existing ticks
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./scripts/import-exness-month.ps1 -Month 202512 -Backfill
+      - name: Persist verified A/B snapshot while preserving checkpoint 202612
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/exness-native-state.ps1 -Mode snapshot -Month 202512 -Backfill
+      - name: Publish import evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exness-dec2025-backfill-${{ github.run_id }}
+          path: output/exness-import-202512.json
+          if-no-files-found: ignore
