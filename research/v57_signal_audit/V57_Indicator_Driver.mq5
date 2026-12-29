@@ -1,6 +1,7 @@
 // Research-only MT5 Strategy Tester driver. Never opens trades.
 #property strict
 #property version "1.00"
+#property tester_indicator "XAUUSD_MTF_V5_7_Instrumented.ex5"
 input string InpIndicatorName="XAUUSD_MTF_V5_7_Instrumented";
 int gInd=INVALID_HANDLE;
 int OnInit()
