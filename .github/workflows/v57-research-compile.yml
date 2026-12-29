@@ -21,9 +21,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $home=$env:MT5_HOME
-          if (!$home) {throw 'MT5_HOME missing'}
-          $editor=Join-Path $home 'metaeditor64.exe'
+          $mt5Root=$env:MT5_HOME
+          if (!$mt5Root) {throw 'MT5_HOME missing'}
+          $editor=Join-Path $mt5Root 'metaeditor64.exe'
           if (!(Test-Path $editor)){throw 'MetaEditor missing'}
           $base=Join-Path $env:GITHUB_WORKSPACE 'research/v57_signal_audit'
           $out=Join-Path $env:GITHUB_WORKSPACE 'output/v57'
@@ -34,7 +34,7 @@ jobs:
             @{file='V57_Indicator_Driver.mq5';dir='Experts'}
           )
           foreach($item in $items){
-            $destDir=Join-Path $home ('MQL5/'+$item.dir)
+            $destDir=Join-Path $mt5Root ('MQL5/'+$item.dir)
             New-Item -ItemType Directory -Path $destDir -Force | Out-Null
             $src=Join-Path $base $item.file
             if (!(Test-Path $src)){throw "Missing source: $src"}
