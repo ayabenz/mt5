@@ -68,6 +68,7 @@ class Replay:
         self.last=None
         self.events=[]
         self.serial=0
+        self.ambiguous_initial_threshold=0
         self.counts=collections.Counter()
     def emit(self,kind,d,phase,bar,ts,lo=0,hi=0,sl=0,tp1=0,tp2=0,sid="",origin_id=""):
         self.serial+=1
@@ -83,7 +84,13 @@ class Replay:
         tp1=hi+(hi-sl) if d==1 else lo-(sl-lo)
         tp2=hi+1.8*(hi-sl) if d==1 else lo-1.8*(sl-lo)
         px=bid if d==1 else ask
-        initially_far=px>hi+.8*atr if d==1 else px<lo-.8*atr
+        # Quotes exported by MT5 at symbol precision can be ambiguous at the
+        # missed-entry threshold. Never invent an ALT from a boundary-uncertain
+        # setup: conservatively mark it already-far inside half a tick.
+        boundary=(hi+.8*atr if d==1 else lo-.8*atr)
+        if abs(px-boundary)<=self.point/2+1e-10:
+            self.ambiguous_initial_threshold+=1
+        initially_far=(px>=boundary-self.point/2 if d==1 else px<=boundary+self.point/2)
         s=Setup(kind,d,ii(r,"m5_open_s"),ts,lo,hi,sl,tp1,tp2,initially_far,source)
         s.sid=f"{kind}-{ts}-{len(self.events)+1}"
         s.origin_id=origin_id
@@ -216,6 +223,7 @@ def main():
     report={"status":"ASOF_MTF_REPLAY_RESEARCH","mode":a.mode,"ticks":n,
         "closed_m5_snapshots":len(rows),"backfilled_m5_snapshots":gaps,
         "skipped_backfill_parity_mode":skipped,
+        "conservative_half_tick_boundary_classifications":engine.ambiguous_initial_threshold,
         "signal_counts":{"/".join(k):v for k,v in engine.counts.items()},
         "parity":result,"limits":["Not a broker fill simulator",
         "As-of snapshots use closed MT5 indicator buffers and strict TF boundaries",
