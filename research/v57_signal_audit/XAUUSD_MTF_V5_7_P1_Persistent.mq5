@@ -64,6 +64,7 @@ input bool InpEnableStateResume=false; // Explicit opt-in; OFF in tester to avoi
 input string InpStateNamespace="research-instance"; // Use unique namespace per controlled deployment.
 input int InpResumeMaxAgeHours=48;
 bool gStateRecovered=false;
+int gResumeCount=0;
 string P1StatePath(){return "V57_P1_state_"+_Symbol+"_"+InpStateNamespace+".csv";}
 void P1WriteSetup(int h,Setup &s){
  FileWrite(h,IntegerToString((int)s.active),IntegerToString(s.dir),IntegerToString((int)s.counter),
@@ -98,7 +99,7 @@ void P1SaveState(){
  if(h==INVALID_HANDLE){Print("P1 state save failed: ",GetLastError());return;}
  FileWrite(h,"V57P1_STATE_1",_Symbol,IntegerToString(_Period),IntegerToString((long)TimeCurrent()),
   IntegerToString((long)lastM5Closed),IntegerToString(earlyDirection),
-  IntegerToString((long)earlySignalTime),IntegerToString(gEventSeq),IntegerToString(gSetupSeq));
+  IntegerToString((long)earlySignalTime),IntegerToString(gEventSeq),IntegerToString(gSetupSeq),IntegerToString(gResumeCount));
  P1WriteSetup(h,mainSetup);P1WriteSetup(h,counterSetup);P1WriteSetup(h,altSetup);
  FileFlush(h);FileClose(h);
 }
@@ -114,6 +115,7 @@ bool P1LoadState(){
  datetime earlyTime=(datetime)StringToInteger(FileReadString(h));
  long eventSeq=(long)StringToInteger(FileReadString(h));
  long setupSeq=(long)StringToInteger(FileReadString(h));
+ int resumeCount=(int)StringToInteger(FileReadString(h));
  Setup a,b,c;
  bool valid=version=="V57P1_STATE_1" && sym==_Symbol && tf==(int)_Period &&
             saved>0 && TimeCurrent()>=saved && TimeCurrent()-saved<=InpResumeMaxAgeHours*3600;
@@ -122,7 +124,7 @@ bool P1LoadState(){
  if(!valid){Print("P1 stale/malformed checkpoint; not restoring");return false;}
  mainSetup=a;counterSetup=b;altSetup=c;lastM5Closed=m5;
  earlyDirection=early;earlySignalTime=earlyTime;gEventSeq=eventSeq;gSetupSeq=setupSeq;
- gStateRecovered=true;
+ gStateRecovered=true;gResumeCount=resumeCount+1;
  Print("P1 state resumed at ",TimeToString(saved,TIME_DATE|TIME_SECONDS)," sequence ",gSetupSeq);
  return true;
 }
