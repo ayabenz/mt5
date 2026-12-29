@@ -1,5 +1,5 @@
 name: Exness final native snapshot restore + 2025-2026 audit + M5 tester smoke
-# Verify exact 24-month source/import tick totals and enumerate empty weekdays.
+# Re-audit full July 2025 after verified gap-repair workflow 52434356963.
 on:
   push:
     branches: [exness-mt5-persistent-ticks]
