@@ -1,8 +1,9 @@
-param([Parameter(Mandatory=$true)][string]$Month, [switch]$Backfill)
+param([Parameter(Mandatory=$true)][string]$Month, [switch]$Backfill, [switch]$JulyGapRepair)
 $ErrorActionPreference = 'Stop'
 if ($Month -notmatch '^202[56](0[1-9]|1[0-2])$') { throw 'Invalid Exness month' }
 if ($Backfill -and $Month -notmatch '^2025(0[7-9]|1[0-2])$') { throw 'Guarded 2025 backfill supports July through December' }
 if (-not $Backfill -and $Month -match '^2025(0[7-9]|1[0-2])$') { throw 'These 2025 months require guarded backfill' }
+if ($JulyGapRepair -and (-not $Backfill -or $Month -ne '202507')) { throw 'July gap repair requires guarded 202507 backfill' }
 if (-not $env:MT5_HOME) { throw 'MT5_HOME missing' }
 if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'HFM demo secrets missing' }
 if ([string]::IsNullOrWhiteSpace($env:RCLONE_CONFIG_B64)) { throw 'Drive config missing' }
@@ -40,12 +41,16 @@ try {
   & rclone copyto "$remote$archiveName" $sourceZip --drive-root-folder-id $rootFolder --retries 2
   if($LASTEXITCODE -ne 0){throw 'Exness source download failed'}
   $normalizeArgs=@((Join-Path $workspace 'scripts/prepare-exness-mt5-utc.py'),'--zip',$sourceZip,'--output',$csvFile,'--report',$utcManifestFile,'--month',$Month)
-  if($Backfill -and $Month -eq '202507'){
+  if($Backfill -and $Month -eq '202507' -and -not $JulyGapRepair){
     $normalizeArgs+=@('--after-utc','2025-07-20T23:59:59.423Z')
+  }
+  if($JulyGapRepair){
+    $normalizeArgs+=@('--only-days','2025-07-07,2025-07-09,2025-07-10,2025-07-11,2025-07-13,2025-07-14,2025-07-15,2025-07-16,2025-07-17,2025-07-18')
   }
   & python @normalizeArgs
   if($LASTEXITCODE -ne 0){throw 'Exness normalization failed'}
   $utc=Get-Content $utcManifestFile -Raw|ConvertFrom-Json
+  if($JulyGapRepair -and ([long]$utc.ticks -ne 1657480 -or $utc.source_sha256 -ne 'ba7b592391ed3cd9757aa76ee972f48efe0473bf3c5605198df6df0a922ea343')){throw 'July repair source count or SHA256 mismatch'}
   if($utc.price_decimal_places -gt 3){throw 'Price precision requires explicit symbol specification verification'}
   Copy-Item -LiteralPath $scriptSource -Destination $scriptTarget -Force
   Remove-Item -LiteralPath $exe,$compilerLog,$resultFile -Force -ErrorAction SilentlyContinue
