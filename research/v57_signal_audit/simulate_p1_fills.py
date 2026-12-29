@@ -57,11 +57,12 @@ def simulate(args):
     events=read_events(args.events)
     risk_rows=read_dynamic_risk(getattr(args,"dynamic_risk_file",None))
     news_file=getattr(args,"news_csv",None)
-    news=USDNews(news_file) if news_file else None
+    news=USDNews(news_file,getattr(args,"news_coverage",None)) if news_file else None
     if getattr(args,"require_news",False) and news is None:
         raise ValueError("NEWS_FILTER_FAIL_CLOSED: historical USD dataset not present")
     if getattr(args,"require_exhaustive_news",False):
-        raise ValueError("NEWS_FILTER_FAIL_CLOSED: curated USD macro subset is not exhaustive")
+        if not news or news.completeness!="VERIFIED_ALL_METAQUOTES_USD_HIGH_MARCH2025":
+            raise ValueError("NEWS_FILTER_FAIL_CLOSED: complete March 2025 MetaQuotes high-impact archive missing")
     point=float(m.get("point",0) or 0)
     stops_level=int(m.get("stops_level",0) or 0)
     trade_mode=int(m.get("trade_mode",-1) or -1)
@@ -83,10 +84,17 @@ def simulate(args):
     pending=[]; position=None; trades=[]; reasons=Counter()
     activation={}; classified={}
     prev_close=None;max_drawdown=0.;min_equity=args.capital
+    settings=dict(capital=args.capital,risk=args.risk,daily_dd=args.daily_dd,max_dd=args.max_dd,
+      slippage=args.slippage,commission_per_lot=args.commission_per_lot,
+      news_status=news.completeness if news else "NOT_APPLIED",
+      news_digest=__import__("hashlib").sha256(pathlib.Path(news_file).read_bytes()).hexdigest() if news_file else None,
+      metadata_digest=__import__("hashlib").sha256(pathlib.Path(args.metadata).read_bytes()).hexdigest(),
+      broker_rules=getattr(args,"require_broker_rules",False))
+    run_fingerprint=__import__("hashlib").sha256(json.dumps(settings,sort_keys=True).encode()).hexdigest()
     checkpoint_file=pathlib.Path(args.checkpoint)
     if args.resume and checkpoint_file.exists():
         c=json.loads(checkpoint_file.read_text(encoding="utf-8"))
-        if c.get("version")!=1 or c.get("events_digest")!=__import__("hashlib").sha256(pathlib.Path(args.events).read_bytes()).hexdigest():
+        if c.get("version")!=1 or c.get("run_fingerprint")!=run_fingerprint or c.get("events_digest")!=__import__("hashlib").sha256(pathlib.Path(args.events).read_bytes()).hexdigest():
             raise ValueError("Checkpoint is for a different event log")
         count=c["ticks_processed"];signal_idx=c["signal_idx"];last_t=c["last_tick"]
         equity=c["equity"];peak=c["peak"];start_day_equity=c["start_day_equity"];current_day=c["current_day"]
@@ -96,7 +104,7 @@ def simulate(args):
         max_drawdown=c["max_drawdown"];min_equity=c["min_equity"]
     event_digest=__import__("hashlib").sha256(pathlib.Path(args.events).read_bytes()).hexdigest()
     def state():
-        return dict(version=1,events_digest=event_digest,ticks_processed=count,signal_idx=signal_idx,
+        return dict(version=1,run_fingerprint=run_fingerprint,events_digest=event_digest,ticks_processed=count,signal_idx=signal_idx,
           last_tick=last_t,equity=equity,peak=peak,start_day_equity=start_day_equity,
           current_day=current_day,pending=pending,position=position,trades=trades,risk_index=risk_index,
           reasons=dict(reasons),activation=activation,classified=classified,
@@ -232,7 +240,7 @@ def simulate(args):
       "net_realized":money(equity-args.capital),
       "max_observed_mark_to_market_dd":round(max_drawdown,6),
       "reasons":dict(reasons),"dynamic_risk_samples":len(risk_rows),
-      "news_filter_status":("SELECTED_CORE_MACRO_ONLY" if news else "NOT_APPLIED"),
+      "news_filter_status":(news.completeness if news else "NOT_APPLIED"),
       "historical_news_events":(len(news.events) if news else 0),
       "broker_rules_status":("ENFORCED_STOPS_TICK_MODE_NO_ORDER_RET_CODE" if getattr(args,"require_broker_rules",False) else "RESEARCH_ONLY_NOT_VERIFIED"),
       "commission_status":"USER_SPECIFIED_SCENARIO_NOT_ACCOUNT_VERIFIED",
@@ -260,6 +268,7 @@ def main():
     p.add_argument("--slippage",type=float,default=.02)
     p.add_argument("--commission-per-lot",type=float,default=0)
     p.add_argument("--news-csv",default=None)
+    p.add_argument("--news-coverage",default=None)
     p.add_argument("--require-news",action="store_true")
     p.add_argument("--require-exhaustive-news",action="store_true")
     p.add_argument("--require-broker-rules",action="store_true")
