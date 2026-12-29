@@ -1,0 +1,81 @@
+name: V5.7 P1 fill-model Exness training smoke
+on:
+  push:
+    branches: [research/v57-signal-audit]
+    paths:
+      - '.github/workflows/v57-exness-p1.yml'
+      - 'research/v57_signal_audit/XAUUSD_MTF_V5_7_P0_EventReplay.mq5'
+      - 'research/v57_signal_audit/V57_P1_TickCapture.mq5'
+      - 'research/v57_signal_audit/simulate_p1_fills.py'
+      - 'research/v57_signal_audit/run_exness_m15_p1.ps1'
+      - 'research/v57_signal_audit/validate_v57_p0_events.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: exness-native-mt5-import
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: windows-latest
+    environment: hfm-demo-testing
+    timeout-minutes: 120
+    steps:
+      - name: Checkout isolated V5.7 research
+        uses: actions/checkout@v6
+      - name: Checkout pinned Exness snapshot infrastructure (read-only)
+        uses: actions/checkout@v6
+        with:
+          repository: ayabenz/mt5
+          ref: 0d52d523cb74e7b7981971f5b1231270a22782caa2bb0ad61c429a2f3d4e0213
+          path: exness-infra
+          persist-credentials: false
+      - name: Install signed HFM MetaTrader 5 demo terminal
+        shell: pwsh
+        run: ./exness-infra/scripts/setup-hfm-terminal.ps1
+      - name: Install rclone
+        shell: pwsh
+        run: |
+          choco install rclone --yes --no-progress --limit-output
+          if($LASTEXITCODE -ne 0){throw 'rclone installation failed'}
+      - name: Restore SHA256 verified Exness native custom-symbol snapshot
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./exness-infra/scripts/exness-native-state.ps1 -Mode restore
+      - name: Validate Exness 2025-2026 tick coverage and custom symbol readback
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: |
+          $original=$env:GITHUB_WORKSPACE
+          try {
+            $env:GITHUB_WORKSPACE=Join-Path $original 'exness-infra'
+            ./exness-infra/scripts/compile.ps1
+            ./exness-infra/diagnostics/run-exness-restore-smoke.ps1
+          } finally {
+            $env:GITHUB_WORKSPACE=$original
+          }
+      - name: Compile V5.7 instrumented indicator and run M15 non-trading real-tick smoke
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./research/v57_signal_audit/run_exness_m15_p1.ps1
+      - name: Upload event counts, compile logs and sanitized status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v57-exness-p1-${{ github.run_id }}
+          path: |
+            output/v57-p1/*.log
+            output/v57-p1/events.csv
+            output/v57-p1/events-summary.json
+            output/v57-p1/smoke-status.json
+            output/v57-p1/fill-estimate.json
+            output/v57-p1/checkpoint.json
+            exness-infra/output/exness-daily-audit.json
+            exness-infra/output/exness-smoke-status.json
+          if-no-files-found: ignore
+          retention-days: 14
