@@ -136,7 +136,7 @@ try {
  }
  Write-Host "V57_SIGNAL_OUTCOME window=$Month setups=$($firstPass.setups) tp1=$($firstPass.tp1_touched) tp2=$($firstPass.tp2_touched) sl=$($firstPass.sl_touched)"
  $cmp=Join-Path $source 'compare_v57_entry_modes.py'
- & python $cmp --ticks $ticksPath --events (Join-Path $results 'events.csv') --replay-levels (Join-Path $results 'replayed-parity.csv') --tick-size 0.01 --expiry-hours 24 --slippage 0.02 --commission 3.5 --profit-per-lot-price-unit 100 --summary (Join-Path $results 'entry-comparison.json') --detail (Join-Path $results 'entry-comparison.csv')
+ & python $cmp --ticks $ticksPath --events (Join-Path $results 'events.csv') @levelSwitch --tick-size 0.01 --expiry-hours 24 --slippage 0.02 --commission 3.5 --profit-per-lot-price-unit 100 --summary (Join-Path $results 'entry-comparison.json') --detail (Join-Path $results 'entry-comparison.csv')
  if($LASTEXITCODE -ne 0){throw 'Signal entry mode comparison failed'}
  $comparison=Get-Content (Join-Path $results 'entry-comparison.json') -Raw|ConvertFrom-Json
  if($comparison.signals -ne $firstPass.setups -or $comparison.status -ne 'OFFLINE_PAIRED_ENTRY_COMPARISON_NOT_BROKER_EXECUTION'){
