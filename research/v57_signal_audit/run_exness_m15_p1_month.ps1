@@ -88,8 +88,11 @@ try {
  $barAudit=Join-Path $source 'audit_tick_m5.py'
  & python $barAudit --ticks $ticksPath --report (Join-Path $results 'm5-audit.json')
  if($LASTEXITCODE -ne 0){throw 'P1 tick-to-M5 integrity validation failed'}
+ $riskCaptures=@(Get-ChildItem $common -Filter 'V57_P1_risk_XAUUSD_EXNESS.csv' -File)
+ if($riskCaptures.Count -ne 1){throw 'Missing time-varying MQL5 risk and margin sample export'}
+ $riskPath=$riskCaptures[0].FullName
  $sim=Join-Path $source 'simulate_p1_fills.py'
- & python $sim --ticks $ticksPath --events (Join-Path $results 'events.csv') --metadata $metaPath --checkpoint (Join-Path $results 'checkpoint.json') --report (Join-Path $results 'fill-estimate.json') --capital 10000 --risk 0.01 --daily-dd 0.03 --max-dd 0.10 --slippage 0.02 --commission-per-lot 0
+ & python $sim --ticks $ticksPath --events (Join-Path $results 'events.csv') --metadata $metaPath --dynamic-risk-file $riskPath --checkpoint (Join-Path $results 'checkpoint.json') --report (Join-Path $results 'fill-estimate.json') --capital 10000 --risk 0.01 --daily-dd 0.03 --max-dd 0.10 --slippage 0.02 --commission-per-lot 0
  if($LASTEXITCODE -ne 0){throw 'P1 fill simulator failed validation'}
  $fill=Get-Content (Join-Path $results 'fill-estimate.json') -Raw | ConvertFrom-Json
  if($fill.status -ne 'RESEARCH_ESTIMATED_FILLS_NOT_MT5_EXECUTION_PARITY'){throw 'Incorrect P1 fill output status'}
