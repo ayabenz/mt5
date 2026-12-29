@@ -4,7 +4,7 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Fetch exact ea-ci source**
+**Sedang berjalan: train — Dependencies**
 
 - Run terakhir: [#52440191441](https://github.com/ayabenz/mt5/actions/runs/52440191441) — `in\_progress` / `belum selesai`.
 - Waktu mulai run: `2026-12-29T03:20:49Z` (UTC).
