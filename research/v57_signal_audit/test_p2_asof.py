@@ -57,8 +57,25 @@ def test_backfill_replays_closed_bar_without_lookahead():
         assert skipped==1 and not_skipped==0
         assert all_closed.counts[("MAIN","ACTIVATED")]>only_latest.counts[("MAIN","ACTIVATED")]
 
+def test_june_stop_boundary_uses_unrounded_quote():
+    from replay_v57_p2_asof import Setup
+    # June source oracle: SL=3355.49255996; raw ask can cross while a 2dp
+    # export of the same value truncates the signal to 3355.49.
+    stop=3355.49255996
+    raw_ask=3355.493
+    rounded_ask=float(f"{raw_ask:.2f}")
+    assert raw_ask>=stop and rounded_ask<stop
+    engine=Replay(.01)
+    engine.main=Setup(kind="MAIN",direction=-1,born=1,activated=1000,
+                      lo=3349.37,hi=3350.90,sl=stop,tp1=3343.25,
+                      tp2=3338.35,initially_far=True,sid="june-original")
+    engine.on_tick(2000,raw_ask-.16,raw_ask)
+    assert engine.main is None
+    assert engine.counts[("MAIN","SL_NO_FILL")]==1
+
 if __name__=="__main__":
     test_asof_and_signals()
     test_parity_diff_fail()
     test_backfill_replays_closed_bar_without_lookahead()
-    print("P2_ASOF_UNIT_TESTS_PASSED=3")
+    test_june_stop_boundary_uses_unrounded_quote()
+    print("P2_ASOF_UNIT_TESTS_PASSED=4")
