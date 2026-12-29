@@ -20,7 +20,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: exness-native-mt5-import
+  group: v57-p2-month-independent-restore
   cancel-in-progress: false
 jobs:
   smoke:
