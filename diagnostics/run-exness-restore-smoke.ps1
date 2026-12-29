@@ -54,11 +54,27 @@ ShutdownTerminal=1
     $sum=($group|Measure-Object -Property ticks -Sum).Sum
     $nonzero=@($group|Where-Object {[long]$_.ticks -gt 0}).Count
     $miss=@($group|Where-Object {[long]$_.ticks -eq 0 -and [int]$_.weekday -ge 1 -and [int]$_.weekday -le 5}).Count
-    [pscustomobject]@{month=$_.Name; ticks=[long]$sum; days_with_ticks=$nonzero; empty_weekdays=$miss; first_tick=$group.Where({[long]$_.ticks -gt 0})[0].first_msc;last_tick=$group.Where({[long]$_.ticks -gt 0})[-1].last_msc}
+    $missingDays=@($group|Where-Object {[long]$_.ticks -eq 0 -and [int]$_.weekday -ge 1 -and [int]$_.weekday -le 5}|ForEach-Object {$_.date})
+    [pscustomobject]@{month=$_.Name; ticks=[long]$sum; days_with_ticks=$nonzero; empty_weekdays=$miss; missing_weekday_dates=$missingDays; first_tick=$group.Where({[long]$_.ticks -gt 0})[0].first_msc;last_tick=$group.Where({[long]$_.ticks -gt 0})[-1].last_msc}
   }|Sort-Object month)
   if($totals.Count -ne 24){throw "Expected 24 month groups, got $($totals.Count)"}
-  $expected=@{}
-  # Compare baseline log-based tick totals in an additional independent audit step.
+  # Exact observed source-to-MT5 import/readback totals from successful Actions runs.
+  # July is 856082 original ticks + 1647973 later append-only ticks.
+  $expected=@{
+    '2025.01'=4587443; '2025.02'=5126024; '2025.03'=4385357
+    '2025.04'=7237148; '2025.05'=6547697; '2025.06'=4928319
+    '2025.07'=2504055; '2025.08'=3619594; '2025.09'=5232883
+    '2025.10'=12491166; '2025.11'=8106671; '2025.12'=8971105
+    '2026.01'=13431248; '2026.02'=8007912; '2026.03'=12360568
+    '2026.04'=6875952; '2026.05'=6023835; '2026.06'=8038573
+    '2026.07'=6739207; '2026.08'=6493208; '2026.09'=6593803
+    '2026.10'=5914197; '2026.11'=8400900; '2026.12'=245772
+  }
+  $mismatch=@($totals | Where-Object {
+    -not $expected.ContainsKey($_.month) -or [long]$expected[$_.month] -ne $_.ticks
+  })
+  if($mismatch.Count){throw "Restored daily counts differ from original verified monthly source imports in $($mismatch.Count) months"}
+  Write-Host 'EXNESS_SOURCE_COUNT_RECONCILE 24_months_match_import_readback=true total=162862637'
   $issues=@()
   foreach($m in $totals){
      if($m.ticks -le 0){$issues+="No ticks: $($m.month)"}
@@ -73,6 +89,7 @@ ShutdownTerminal=1
     empty_weekday_counts_are_flags_not_proof_of_missing_data=$true
     december_2026_source_is_partial=$true
     total_ticks=[long](($totals|Measure-Object -Property ticks -Sum).Sum)
+    all_month_tick_counts_equal_prior_source_import_readback=$true
     anomalies=$issues
     read_only_custom_symbol_scan=$true
   }
