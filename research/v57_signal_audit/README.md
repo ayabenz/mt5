@@ -1,8 +1,8 @@
 # V5.7 four-signal research (isolated)
 
-Status: **SOURCE AUDITED; MT5 COMPILE AND EXNESS BACKTEST NOT RUN**.
+Status: **MT5 original/instrumented/driver COMPILED (0 errors, 0 warnings); EXNESS SMOKE IN PROGRESS (not yet validated)**. Verified compile run: https://github.com/ayabenz/mt5/actions/runs/52439488099 .
 
-Input audited: conversation attachment `XAUUSD_MTF_V5_7_Early_Entry.mq5` (version 5.70, indicator attached to M15). The attachment is **not yet committed into this repository**. Never present this research branch as a passing test until the exact reviewed source SHA256 is recorded, committed, compiled, and used in a tester run.
+Input audited: conversation attachment `XAUUSD_MTF_V5_7_Early_Entry.mq5` (version 5.70, indicator attached to M15). The original source is preserved at `research/v57_signal_audit/XAUUSD_MTF_V5_7_Early_Entry.mq5` with its exact trailing newline and SHA256 recorded in `source_manifest.json`. The separate instrumented version adds event logging without changing signal predicates. Compile parity passed; tester parity and Exness outcome are not yet established.
 
 ## Scope
 
@@ -39,3 +39,10 @@ For each type: event count, trading-session distribution, spread median/P90/P95/
 - Static source parity and compiler log; tick coverage and parity against original observed signals; reproducible event CSV; holdout not used during development.
 - Then model actual trade fills, spread, commission, slippage, no simultaneous symbol positions, and 1% max equity risk.
 - Report **no realized PF, win rate, or profit** before authenticated tester artifacts exist.
+
+## Execution evidence
+
+- Compile: https://github.com/ayabenz/mt5/actions/runs/52439488099 (original, instrumented, driver: 0 errors and 0 warnings).
+- Exness custom-tick smoke: https://github.com/ayabenz/mt5/actions/runs/52439650883 (check final status and artifacts; a trigger is not evidence of test completion).
+- Workflow: `.github/workflows/v57-exness-smoke.yml` checks out pinned Exness infrastructure and runs a non-trading M15, Model=4 tester smoke.
+- Recorder CSV is observational: it **does not** establish fill prices, historical completeness of all M5 signals, or profit factor.
