@@ -1,4 +1,5 @@
 name: Exness December 2026 full ZIP guarded native MT5 refresh
+# Retry full ZIP refresh after DateTime parsing guard correction.
 on:
   push:
     branches: [exness-mt5-persistent-ticks]
