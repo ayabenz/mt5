@@ -31,6 +31,7 @@ jobs:
           $items=@(
             @{file='XAUUSD_MTF_V5_7_Early_Entry.mq5';dir='Indicators'},
             @{file='XAUUSD_MTF_V5_7_Instrumented.mq5';dir='Indicators'},
+            @{file='XAUUSD_MTF_V5_7_Diagnostic.mq5';dir='Indicators'},
             @{file='V57_Indicator_Driver.mq5';dir='Experts'}
           )
           foreach($item in $items){
