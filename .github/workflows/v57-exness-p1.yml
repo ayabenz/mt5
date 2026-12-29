@@ -7,6 +7,7 @@ on:
       - 'research/v57_signal_audit/XAUUSD_MTF_V5_7_P0_EventReplay.mq5'
       - 'research/v57_signal_audit/V57_P1_TickCapture.mq5'
       - 'research/v57_signal_audit/simulate_p1_fills.py'
+      - 'research/v57_signal_audit/audit_tick_m5.py'
       - 'research/v57_signal_audit/run_exness_m15_p1.ps1'
       - 'research/v57_signal_audit/validate_v57_p0_events.py'
   workflow_dispatch:
@@ -74,6 +75,7 @@ jobs:
             output/v57-p1/events-summary.json
             output/v57-p1/smoke-status.json
             output/v57-p1/fill-estimate.json
+            output/v57-p1/m5-audit.json
             output/v57-p1/checkpoint.json
             exness-infra/output/exness-daily-audit.json
             exness-infra/output/exness-smoke-status.json
