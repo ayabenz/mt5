@@ -80,7 +80,10 @@ try {
  $events=Import-Csv (Join-Path $results 'events.csv')
  $monthStart=[datetime]::ParseExact(($Month+'01'),'yyyyMMdd',$null,[Globalization.DateTimeStyles]::AssumeUniversal)
  $monthEnd=$monthStart.AddMonths(1)
- $badMonth=@($events | Where-Object { $_.tick_time_msc -match '^\d+
+ $beginMillis=([DateTimeOffset]::new($monthStart)).ToUnixTimeMilliseconds()
+ $endMillis=([DateTimeOffset]::new($monthEnd)).ToUnixTimeMilliseconds()
+ $badMonth=@($events | Where-Object { [long]$_.tick_time_msc -lt $beginMillis -or [long]$_.tick_time_msc -ge $endMillis })
+ if($badMonth.Count -gt 0){throw "Events found outside selected month: $Month, rows=$($badMonth.Count)"}
  $analyzer=Join-Path $source 'validate_v57_p0_events.py'
  & python $analyzer (Join-Path $results 'events.csv') | Set-Content (Join-Path $results 'events-summary.json') -Encoding utf8
  if($LASTEXITCODE -ne 0){throw 'P0 event ordering and linkage validation failed'}
