@@ -85,6 +85,9 @@ try {
  if($tickCaptures.Count -ne 1 -or $metadataFiles.Count -ne 1){throw 'P1 tick/metadata recorder output missing'}
  $ticksPath=$tickCaptures[0].FullName
  $metaPath=$metadataFiles[0].FullName
+ $barAudit=Join-Path $source 'audit_tick_m5.py'
+ & python $barAudit --ticks $ticksPath --report (Join-Path $results 'm5-audit.json')
+ if($LASTEXITCODE -ne 0){throw 'P1 tick-to-M5 integrity validation failed'}
  $sim=Join-Path $source 'simulate_p1_fills.py'
  & python $sim --ticks $ticksPath --events (Join-Path $results 'events.csv') --metadata $metaPath --checkpoint (Join-Path $results 'checkpoint.json') --report (Join-Path $results 'fill-estimate.json') --capital 10000 --risk 0.01 --daily-dd 0.03 --max-dd 0.10 --slippage 0.02 --commission-per-lot 0
  if($LASTEXITCODE -ne 0){throw 'P1 fill simulator failed validation'}
