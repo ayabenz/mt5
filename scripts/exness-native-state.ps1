@@ -1,7 +1,8 @@
 param(
   [Parameter(Mandatory=$true)][ValidateSet('restore','snapshot')][string]$Mode,
   [string]$Month = '',
-  [switch]$Backfill
+  [switch]$Backfill,
+  [switch]$DecemberRefresh
 )
 $ErrorActionPreference='Stop'
 if (-not $env:MT5_HOME) { throw 'MT5_HOME is missing' }
@@ -93,7 +94,23 @@ try {
   if(@(Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $env:MT5_HOME 'terminal64.exe') }).Count -gt 0) {
     throw 'Cannot snapshot while MT5 terminal is running'
   }
-  if($Backfill){
+  if($DecemberRefresh){
+    if($Backfill -or $Month -ne '202612' -or -not $existing -or
+       $previous.last_month -ne '202612' -or
+       @($previous.imported_months) -notcontains '202612' -or
+       @($previous.imported_months | Sort-Object -Unique).Count -ne 24){
+      throw 'December refresh requires verified complete prior checkpoint and original December'
+    }
+    $evidence=Join-Path $env:GITHUB_WORKSPACE 'output/exness-import-202612.json'
+    if(-not (Test-Path -LiteralPath $evidence)){throw 'No verified December source import evidence'}
+    $dec=Get-Content -LiteralPath $evidence -Raw|ConvertFrom-Json
+    if($dec.status -ne 'full_december_refresh_verified_on_current_runner' -or
+       $dec.month -ne '202612' -or
+       [long]$dec.rows -ne 6829310 -or [long]$dec.readback_rows -ne 6829310 -or
+       $dec.source_zip_sha256 -ne 'ff75d7e099c6099255928af9d221184bae4d9092d807675aa8476d70fc0e356f'){
+      throw 'Unverified December refresh evidence, refusing to advance manifest'
+    }
+  } elseif($Backfill){
     if($Month -notmatch '^2025(0[7-9]|1[0-2])$' -or -not $existing -or $previous.last_month -ne '202612'){
       throw 'Backfill month invalid or full 2026 checkpoint unavailable'
     }
@@ -135,6 +152,8 @@ try {
     HFM_equivalent=$false
     mt5_import_readback_per_month_verified=$true
     complete_requested_months=($all.Count -eq 24)
+    december_2026_source_sha256=$(if($DecemberRefresh){$dec.source_zip_sha256}else{$previous.december_2026_source_sha256})
+    december_2026_tick_count=$(if($DecemberRefresh){[long]$dec.rows}else{$previous.december_2026_tick_count})
   }
   $result | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifest -Encoding utf8
   & rclone copyto $manifest $remoteMeta --drive-root-folder-id $driveId --retries 2
