@@ -112,7 +112,7 @@ int OnInit(){
  FileWriteString(gFile,head+"\r\n");
  FileWrite(gTicks,"time_msc","bid","ask");
  FileWrite(gRisk,"time_msc","profit_buy_1lot_per_1","profit_sell_1lot_per_1","margin_buy_1lot","margin_sell_1lot");
- FileWrite(gMeta,"symbol","contract_size","volume_min","volume_max","volume_step","tick_size","tick_value","margin_initial","currency_profit","currency_account","profit_1lot_for_price_1","profit_currency_matches_account","stops_level","freeze_level");
+ FileWrite(gMeta,"symbol","contract_size","volume_min","volume_max","volume_step","tick_size","tick_value","margin_initial","currency_profit","currency_account","profit_1lot_for_price_1","profit_currency_matches_account","stops_level","freeze_level","point","trade_mode","filling_mode","order_mode");
  double px=SymbolInfoDouble(_Symbol,SYMBOL_BID),p=0;bool ok=OrderCalcProfit(ORDER_TYPE_BUY,_Symbol,1,px,px+1,p);
  string cp=SymbolInfoString(_Symbol,SYMBOL_CURRENCY_PROFIT),ca=AccountInfoString(ACCOUNT_CURRENCY);
  FileWrite(gMeta,_Symbol,Num(SymbolInfoDouble(_Symbol,SYMBOL_TRADE_CONTRACT_SIZE)),
@@ -121,7 +121,11 @@ int OnInit(){
    Num(SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_VALUE)),Num(SymbolInfoDouble(_Symbol,SYMBOL_MARGIN_INITIAL)),
    cp,ca,ok?Num(p):"",ok&&cp==ca?"true":"false",
    IntegerToString((long)SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL)),
-   IntegerToString((long)SymbolInfoInteger(_Symbol,SYMBOL_TRADE_FREEZE_LEVEL)));
+   IntegerToString((long)SymbolInfoInteger(_Symbol,SYMBOL_TRADE_FREEZE_LEVEL)),
+ Num(SymbolInfoDouble(_Symbol,SYMBOL_POINT)),
+ IntegerToString((long)SymbolInfoInteger(_Symbol,SYMBOL_TRADE_MODE)),
+ IntegerToString((long)SymbolInfoInteger(_Symbol,SYMBOL_FILLING_MODE)),
+ IntegerToString((long)SymbolInfoInteger(_Symbol,SYMBOL_ORDER_MODE)));
  return INIT_SUCCEEDED;
 }
 void OnTick(){
