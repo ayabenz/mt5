@@ -106,7 +106,7 @@ try {
  }
  Write-Host "P3_JULY_2025_VALIDATION_ONLY signal_parity=$($parity.parity.matched) excess=$($parity.parity.extra)"
  $outcomesScript=Join-Path $source 'analyze_signal_first_passage.py'
- & python $outcomesScript --ticks $ticksPath --events (Join-Path $results 'events.csv') --tick-size 0.01 --summary (Join-Path $results 'signal-outcomes.json') --signals (Join-Path $results 'signal-outcomes.csv')
+ & python $outcomesScript --ticks $ticksPath --events (Join-Path $results 'events.csv') --replay-levels (Join-Path $results 'replayed-parity.csv') --tick-size 0.01 --summary (Join-Path $results 'signal-outcomes.json') --signals (Join-Path $results 'signal-outcomes.csv')
  if($LASTEXITCODE -ne 0){throw 'Signal SL/TP first passage evaluation failed'}
  $firstPass=Get-Content (Join-Path $results 'signal-outcomes.json') -Raw|ConvertFrom-Json
  if($firstPass.status -ne 'V57_SIGNAL_FIRST_PASSAGE_NOT_FILLED_TRADES' -or $firstPass.setups -le 0){
