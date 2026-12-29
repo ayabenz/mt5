@@ -19,12 +19,18 @@ def aggregate(root,months):
         price=json.loads((folder/"level-parity.json").read_text(encoding="utf-8-sig"))
         if status["window"]!=month or compare["signals"]!=signal["setups"] or not (0<compare["signals"]<50000):
             raise ValueError("Month-count consistency failed "+month)
-        if compare["status"]!="OFFLINE_PAIRED_ENTRY_COMPARISON_NOT_BROKER_EXECUTION" or signal["level_source"]!="P2_ASOF_EIGHT_DECIMAL_PARITY_VERIFIED":
-            raise ValueError("Unverified as-of level provenance "+month)
-        if parity["parity"]["missing"] or parity["parity"]["extra"] or price["status"]!="PASS":
+        if compare["status"]!="OFFLINE_PAIRED_ENTRY_COMPARISON_NOT_BROKER_EXECUTION":
+            raise ValueError("Unexpected comparator status "+month)
+        precise=(signal["level_source"]=="P2_ASOF_EIGHT_DECIMAL_PARITY_VERIFIED")
+        if not precise:
+            if month not in ("202501","202502") or signal["level_source"]!="P0_TWO_DECIMAL_LEVELS_ONLY" or price["status"]!="WARMUP_ASOF_NOT_AVAILABLE":
+                raise ValueError("Unapproved missing native MTF as-of provenance "+month)
+            if compare["source_levels"]!="P0_ROUNDED_LEVELS":
+                raise ValueError("Level mode mismatch "+month)
+        elif parity["parity"]["missing"] or parity["parity"]["extra"] or price["status"]!="PASS":
             raise ValueError("Native-vs-asof parity failure "+month)
         group="TRAINING" if month<="202504" else "VALIDATION"
-        summary=dict(month=month,group=group,signals=signal["setups"],ticks=compare["quotes"],
+        summary=dict(month=month,group=group,precise_asof_verified=precise,signals=signal["setups"],ticks=compare["quotes"],
            signal_tp1=signal["tp1_touched"],signal_tp2=signal["tp2_touched"],
            signal_sl_first=signal["outcomes"].get("SL_BEFORE_TP1",0),
            signal_tp1_then_sl=signal["outcomes"].get("TP1_THEN_SL",0),
@@ -57,6 +63,7 @@ def aggregate(root,months):
        untouched_holdout="2026-02 through 2026-11",
        fee_scenario="commission 3.50 USD/lot/side, slippage 0.02 USD/oz/side",
        no_news_filter_executed=True,does_not_establish_portfolio_profitability=True,
+       early_2025_rounded_level_fallback_is_provisional=True,
        monthly=items,groups=groups)
 
 def main():
