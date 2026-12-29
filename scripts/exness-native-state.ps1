@@ -93,8 +93,14 @@ try {
   if(@(Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $env:MT5_HOME 'terminal64.exe') }).Count -gt 0) {
     throw 'Cannot snapshot while MT5 terminal is running'
   }
-  if($Backfill){throw 'Backfill not enabled'}
-  if($existing -and $Month -le $previous.last_month){throw 'Refusing duplicate or regressive checkpoint'}
+  if($Backfill){
+    if($Month -ne '202512' -or -not $existing -or $previous.last_month -ne '202612' -or
+       @($previous.imported_months) -contains '202512') {
+      throw 'Backfill requires complete 2026 checkpoint and unimported December 2025'
+    }
+  } elseif($existing -and $Month -le $previous.last_month){
+    throw 'Refusing duplicate or regressive checkpoint'
+  }
   # A/B slots: the currently referenced snapshot is never touched before the new one verifies.
   $slotName=if($existing -and $previous.slot -eq 'a'){'b'}else{'a'}
   $target=if($slotName -eq 'a'){$remoteZipA}else{$remoteZipB}
