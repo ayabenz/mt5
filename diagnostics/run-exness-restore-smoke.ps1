@@ -1,18 +1,18 @@
 $ErrorActionPreference='Stop'
-$home=$env:MT5_HOME
-if(-not $home -or -not (Test-Path (Join-Path $home 'terminal64.exe'))){throw 'MT5 terminal missing'}
+$terminalHome=$env:MT5_HOME
+if(-not $terminalHome -or -not (Test-Path (Join-Path $terminalHome 'terminal64.exe'))){throw 'MT5 terminal missing'}
 if($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)){throw 'Demo credentials missing'}
 $work=$env:RUNNER_TEMP
-$terminal=Join-Path $home 'terminal64.exe'
-$editor=Join-Path $home 'metaeditor64.exe'
+$terminal=Join-Path $terminalHome 'terminal64.exe'
+$editor=Join-Path $terminalHome 'metaeditor64.exe'
 $src=Join-Path $env:GITHUB_WORKSPACE 'diagnostics/Exness_Snapshot_Audit.mq5'
-$dest=Join-Path $home 'MQL5/Scripts/Exness_Snapshot_Audit.mq5'
+$dest=Join-Path $terminalHome 'MQL5/Scripts/Exness_Snapshot_Audit.mq5'
 $compiled=[IO.Path]::ChangeExtension($dest,'.ex5')
 $log=Join-Path $work 'exness-audit-compile.log'
-$csv=Join-Path $home 'MQL5/Files/exness-snapshot-audit.csv'
+$csv=Join-Path $terminalHome 'MQL5/Files/exness-snapshot-audit.csv'
 $ini=Join-Path $work 'exness-audit.ini'
 $testIni=Join-Path $work 'exness-smoke-tester.ini'
-$report=Join-Path $home 'exness-smoke.htm'
+$report=Join-Path $terminalHome 'exness-smoke.htm'
 $out=Join-Path $env:GITHUB_WORKSPACE 'output'
 New-Item -ItemType Directory -Force -Path $out,(Split-Path $dest -Parent) | Out-Null
 $proc=$null
@@ -81,9 +81,9 @@ ShutdownTerminal=1
   if($issues.Count){Write-Host "EXNESS_AUDIT_WARN suspicious_months=$($issues.Count)";foreach($v in $issues){Write-Host "EXNESS_AUDIT_WARN $v"}}
   if(-not $proc.WaitForExit(30000)){throw 'Preflight terminal did not close normally'}
   if(@(Get-Process terminal64 -ErrorAction SilentlyContinue).Count){throw 'Unexpected running MT5 process before tester'}
-  $expert=Join-Path $home 'MQL5/Experts/XAUUSD_Scalper_V1.ex5'
+  $expert=Join-Path $terminalHome 'MQL5/Experts/XAUUSD_Scalper_V1.ex5'
   if(-not (Test-Path $expert)){throw 'Unchanged EA binary missing after compile'}
-  $set=Join-Path $home 'MQL5/Profiles/Tester/technical.set'
+  $set=Join-Path $terminalHome 'MQL5/Profiles/Tester/technical.set'
   New-Item -ItemType Directory -Force (Split-Path $set -Parent)|Out-Null
   Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'configs/technical.set') $set -Force
   $settings=Get-Content $set -Raw
