@@ -30,7 +30,7 @@ class USDNews:
             events.append((int(eastern.timestamp()*1000),r))
         if len({(t,r["title"]) for t,r in events})!=len(events):
             raise ValueError("Duplicate event id/title at same time")
-        self.events=sorted(events)
+        self.events=sorted(events,key=lambda item:item[0])
         self.source=str(path)
         self.completeness="SELECTED_CORE_USD_MACRO_ONLY"
         if coverage:
