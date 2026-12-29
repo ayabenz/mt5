@@ -8,6 +8,9 @@ on:
       - 'research/v57_signal_audit/V57_P2_AsOfCapture.mq5'
       - 'research/v57_signal_audit/simulate_p1_fills.py'
       - 'research/v57_signal_audit/replay_v57_p2_asof.py'
+      - 'research/v57_signal_audit/verify_v57_p2_price_parity.py'
+      - 'research/v57_signal_audit/news_guard.py'
+      - 'research/v57_signal_audit/calendar/usd_core_2025_03.csv'
       - 'research/v57_signal_audit/audit_tick_m5.py'
       - 'research/v57_signal_audit/run_exness_m15_p2_asof.ps1'
       - 'research/v57_signal_audit/validate_v57_p0_events.py'
@@ -79,6 +82,7 @@ jobs:
             output/v57-p2/m5-audit.json
             output/v57-p2/checkpoint.json
             output/v57-p2/parity.json
+            output/v57-p2/level-parity.json
             output/v57-p2/backfill.json
             output/v57-p2/asof.csv
             output/v57-p2/replayed-parity.csv
