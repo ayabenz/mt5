@@ -54,6 +54,8 @@ class Setup:
     tp2:float
     initially_far:bool
     source:str=""
+    sid:str=""
+    origin_id:str=""
     touched:bool=False
     missed:bool=False
     alt_created:bool=False
@@ -65,13 +67,16 @@ class Replay:
         self.early=0
         self.last=None
         self.events=[]
+        self.serial=0
         self.counts=collections.Counter()
-    def emit(self,kind,d,phase,bar,ts,lo=0,hi=0,sl=0,tp1=0,tp2=0):
-        self.events.append(dict(kind=kind,direction=d,phase=phase,
+    def emit(self,kind,d,phase,bar,ts,lo=0,hi=0,sl=0,tp1=0,tp2=0,sid="",origin_id=""):
+        self.serial+=1
+        self.events.append(dict(event_seq=self.serial,kind=kind,direction=d,phase=phase,
           bar_time=bar,tick_time_msc=ts,zone_low=round(lo,8),
-          zone_high=round(hi,8),sl=round(sl,8),tp1=round(tp1,8),tp2=round(tp2,8)))
+          zone_high=round(hi,8),sl=round(sl,8),tp1=round(tp1,8),tp2=round(tp2,8),
+          setup_id=sid,origin_id=origin_id,source="P2_ASOF_NONTRADING"))
         self.counts[(kind,phase)]+=1
-    def activate(self,kind,d,r,ts,bid,ask,source=""):
+    def activate(self,kind,d,r,ts,bid,ask,source="",origin_id=""):
         ema=ff(r,"m5_ema_fast");atr=ff(r,"m5_atr")
         half=atr*.25;lo=ema-half;hi=ema+half
         sl=lo-1.5*atr if d==1 else hi+1.5*atr
@@ -80,7 +85,14 @@ class Replay:
         px=bid if d==1 else ask
         initially_far=px>hi+.8*atr if d==1 else px<lo-.8*atr
         s=Setup(kind,d,ii(r,"m5_open_s"),ts,lo,hi,sl,tp1,tp2,initially_far,source)
-        self.emit(kind,d,"ACTIVATED",s.born,ts,lo,hi,sl,tp1,tp2)
+        s.sid=f"{kind}-{ts}-{len(self.events)+1}"
+        s.origin_id=origin_id
+        self.emit(kind,d,"ACTIVATED",s.born,ts,lo,hi,sl,tp1,tp2,s.sid,s.origin_id)
+        phase=("CREATED_BEYOND_THRESHOLD" if initially_far else
+               "CREATED_IN_ZONE" if lo<=px<=hi else "CREATED_AWAY")
+        self.emit(kind,d,phase,s.born,ts,lo,hi,sl,tp1,tp2,s.sid,s.origin_id)
+        if kind=="ALT":
+            self.emit(kind,d,"ORIGIN_LINK",s.born,ts,lo,hi,sl,tp1,tp2,s.sid,s.origin_id)
         return s
     def on_bar(self,r,ts,bid,ask):
         self.last=r
@@ -99,7 +111,7 @@ class Replay:
             if (pullback and adx>=15 and
                 ((d==1 and ff(r,"m5_c")>ema and rbull and rsi>45 and pdi>mdi) or
                  (d==-1 and ff(r,"m5_c")<ema and rbear and rsi<55 and mdi>pdi))):
-                self.alt=self.activate("ALT",d,r,ts,bid,ask)
+                self.alt=self.activate("ALT",d,r,ts,bid,ask,origin_id=origin.sid)
                 origin.alt_created=True
         aligned=d5 if d5==d15==d30 else 0
         early=(aligned if aligned and adx>=15 and
@@ -135,8 +147,14 @@ class Replay:
         for s in (self.main,self.counter):
             if s is None or s.touched or s.missed or s.alt_created or s.initially_far or ts<=s.activated:continue
             px=bid if s.direction==1 else ask
-            if s.lo<=px<=s.hi:s.touched=True
-            elif atr>0 and (px>s.hi+.8*atr if s.direction==1 else px<s.lo-.8*atr):s.missed=True
+            if s.lo<=px<=s.hi:
+                s.touched=True
+                self.emit(s.kind,s.direction,"TOUCHED_POST_ACTIVATION",s.born,ts,
+                          s.lo,s.hi,s.sl,s.tp1,s.tp2,s.sid,s.origin_id)
+            elif atr>0 and (px>s.hi+.8*atr if s.direction==1 else px<s.lo-.8*atr):
+                s.missed=True
+                self.emit(s.kind,s.direction,"MISSED_POST_ACTIVATION",s.born,ts,
+                          s.lo,s.hi,s.sl,s.tp1,s.tp2,s.sid,s.origin_id)
         # Original manages all 3 setup levels even without a broker fill.
         for field in ("main","counter","alt"):
             s=getattr(self,field)
@@ -144,7 +162,10 @@ class Replay:
             px=bid if s.direction==1 else ask
             sl=(px<=s.sl if s.direction==1 else px>=s.sl)
             tp=(px>=s.tp2 if s.direction==1 else px<=s.tp2)
-            if sl or tp:setattr(self,field,None)
+            if sl or tp:
+                self.emit(s.kind,s.direction,"SL_NO_FILL" if sl else "TP2_NO_FILL",s.born,ts,
+                          s.lo,s.hi,s.sl,s.tp1,s.tp2,s.sid,s.origin_id)
+                setattr(self,field,None)
 
 def replay(ticks_path,snapshots,mode,point):
     runner=Replay(point);ix=0;last=-1;n=0;backfilled=0
@@ -200,7 +221,7 @@ def main():
         "As-of snapshots use closed MT5 indicator buffers and strict TF boundaries",
         "Full-mode divergences from original P0 latest-only sampling are expected"]}
     with open(a.replayed_events,"w",newline="",encoding="utf-8") as f:
-        fields=["kind","direction","phase","bar_time","tick_time_msc","zone_low","zone_high","sl","tp1","tp2"]
+        fields=["event_seq","kind","direction","phase","bar_time","tick_time_msc","zone_low","zone_high","sl","tp1","tp2","setup_id","origin_id","source"]
         wr=csv.DictWriter(f,fieldnames=fields);wr.writeheader();wr.writerows(engine.events)
     pathlib.Path(a.report).write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report,indent=2))
