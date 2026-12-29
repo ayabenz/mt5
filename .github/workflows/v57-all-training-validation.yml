@@ -4,6 +4,8 @@ on:
     branches: [research/v57-signal-audit]
     paths:
       - '.github/workflows/v57-all-training-validation.yml'
+      - 'research/v57_signal_audit/run_v57_period_month.ps1'
+      - 'research/v57_signal_audit/aggregate_v57_periods.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,6 +32,13 @@ jobs:
     steps:
       - name: Checkout immutable V5.7 research source for this run
         uses: actions/checkout@v6
+      - name: PowerShell syntax gate before installing MT5
+        shell: pwsh
+        run: |
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $env:GITHUB_WORKSPACE 'research/v57_signal_audit/run_v57_period_month.ps1'),[ref]$tokens,[ref]$errors)|Out-Null
+          if($errors.Count){$errors|ForEach-Object{Write-Host $_};throw 'Monthly PowerShell parser gate failed'}
+          Write-Host 'MONTHLY_PS_SYNTAX=PASS'
       - name: Checkout pinned Exness snapshot infrastructure read-only
         uses: actions/checkout@v6
         with:
