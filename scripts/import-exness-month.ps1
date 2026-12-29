@@ -41,7 +41,6 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Exness source download failed'}
   $normalizeArgs=@((Join-Path $workspace 'scripts/prepare-exness-mt5-utc.py'),'--zip',$sourceZip,'--output',$csvFile,'--report',$utcManifestFile,'--month',$Month)
   if($Backfill -and $Month -eq '202507'){
-    # Preserve original 2025 annual archive ticks through the verified last tick.
     $normalizeArgs+=@('--after-utc','2025-07-20T23:59:59.423Z')
   }
   & python @normalizeArgs
@@ -103,7 +102,7 @@ ShutdownTerminal=1
   Remove-Item -LiteralPath $csvFile,$jobFile,$resultFile,$ini,$conf,$sourceZip,$csvGz,$compilerLog -Force -ErrorAction SilentlyContinue
   Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64,Env:\HFM_DEMO_LOGIN,Env:\HFM_DEMO_PASSWORD -ErrorAction SilentlyContinue
 }
-) { throw 'Guarded 2025 backfill month must be July-December' }
+) { throw 'Guarded 2025 backfill supports July through December' }
 if (-not $Backfill -and $Month -eq '202512') { throw 'December 2025 must use guarded backfill' }
 if (-not $env:MT5_HOME) { throw 'MT5_HOME missing' }
 if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'HFM demo secrets missing' }
@@ -296,7 +295,7 @@ ShutdownTerminal=1
   Remove-Item -LiteralPath $csvFile,$jobFile,$resultFile,$ini,$conf,$sourceZip,$csvGz,$compilerLog -Force -ErrorAction SilentlyContinue
   Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64,Env:\HFM_DEMO_LOGIN,Env:\HFM_DEMO_PASSWORD -ErrorAction SilentlyContinue
 }
-) { throw 'Guarded 2025 backfill month must be July-December' }
+) { throw 'Guarded 2025 backfill supports July through December' }
 if (-not $Backfill -and $Month -eq '202512') { throw 'December 2025 must use guarded backfill' }
 if (-not $env:MT5_HOME) { throw 'MT5_HOME missing' }
 if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'HFM demo secrets missing' }
@@ -455,7 +454,7 @@ ShutdownTerminal=1
   Remove-Item -LiteralPath $csvFile,$jobFile,$resultFile,$ini,$conf,$sourceZip,$csvGz,$compilerLog -Force -ErrorAction SilentlyContinue
   Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64,Env:\HFM_DEMO_LOGIN,Env:\HFM_DEMO_PASSWORD -ErrorAction SilentlyContinue
 }
-) { throw 'Guarded 2025 backfill month must be July-December' }
+) { throw 'Guarded 2025 backfill supports July through December' }
 if (-not $Backfill -and $Month -eq '202512') { throw 'December 2025 must use guarded backfill' }
 if (-not $env:MT5_HOME) { throw 'MT5_HOME missing' }
 if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'HFM demo secrets missing' }
@@ -648,7 +647,7 @@ ShutdownTerminal=1
   Remove-Item -LiteralPath $csvFile,$jobFile,$resultFile,$ini,$conf,$sourceZip,$csvGz,$compilerLog -Force -ErrorAction SilentlyContinue
   Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64,Env:\HFM_DEMO_LOGIN,Env:\HFM_DEMO_PASSWORD -ErrorAction SilentlyContinue
 }
-) { throw 'Guarded 2025 backfill month must be July-December' }
+) { throw 'Guarded 2025 backfill supports July through December' }
 if (-not $Backfill -and $Month -eq '202512') { throw 'December 2025 must use guarded backfill' }
 if (-not $env:MT5_HOME) { throw 'MT5_HOME missing' }
 if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'HFM demo secrets missing' }
