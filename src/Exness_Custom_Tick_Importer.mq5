@@ -28,7 +28,11 @@ bool SaveDay(MqlTick &arr[],int &size,long &accepted,long &verified)
    {
       MqlTick preexisting[];
       ResetLastError();
-      int existed=CopyTicksRange(TARGET_SYMBOL,preexisting,COPY_TICKS_ALL,(ulong)start_ms,(ulong)end_ms);
+      // Fail closed if *any* tick exists anywhere on this UTC day.
+      // This prevents replacing a partial day even when incoming rows do not
+      // overlap the precise first/last millisecond of the existing quotes.
+      long day_start=(start_ms/86400000)*86400000;
+      int existed=CopyTicksRange(TARGET_SYMBOL,preexisting,COPY_TICKS_ALL,(ulong)day_start,(ulong)(day_start+86400000-1));
       int readErr=GetLastError();
       if(existed!=0)
       {
