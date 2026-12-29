@@ -94,7 +94,62 @@ try {
     throw 'Cannot snapshot while MT5 terminal is running'
   }
   if($Backfill){
-    if($Month -ne '202512' -or -not $existing -or $previous.last_month -ne '202612' -or
+    if($Month -notmatch '^2025(0[7-9]|1[0-2])
+       @($previous.imported_months) -contains '202512') {
+      throw 'Backfill requires complete 2026 checkpoint and unimported December 2025'
+    }
+  } elseif($existing -and $Month -le $previous.last_month){
+    throw 'Refusing duplicate or regressive checkpoint'
+  }
+  # A/B slots: the currently referenced snapshot is never touched before the new one verifies.
+  $slotName=if($existing -and $previous.slot -eq 'a'){'b'}else{'a'}
+  $target=if($slotName -eq 'a'){$remoteZipA}else{$remoteZipB}
+  Compress-Archive -LiteralPath $custom -DestinationPath $zip -CompressionLevel Optimal -Force
+  if(-not (Test-Path -LiteralPath $zip)){throw 'Failed to create portable native history snapshot'}
+  $hash=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+  if((Get-Item -LiteralPath $zip).Length -gt 8GB){throw 'Native snapshot exceeds 8 GiB safety limit'}
+  & rclone copyto $zip $target --drive-root-folder-id $driveId --retries 2
+  if($LASTEXITCODE -ne 0){throw 'Native snapshot upload failed'}
+  & rclone copyto $target $check --drive-root-folder-id $driveId --retries 2
+  if($LASTEXITCODE -ne 0){throw 'Native snapshot readback failed'}
+  if((Get-FileHash -LiteralPath $check -Algorithm SHA256).Hash.ToLowerInvariant() -cne $hash){
+    throw 'Native snapshot readback SHA256 mismatch'
+  }
+  $all=@()
+  if($existing){$all=@($previous.imported_months)}
+  $all+= $Month
+  $all=@($all | Sort-Object -Unique)
+  $checkpointMonth=if($Backfill){$previous.last_month}else{$Month}
+  $result= [ordered]@{
+    schema_version=1
+    symbol='XAUUSD_EXNESS'
+    slot=$slotName
+    snapshot_sha256=$hash
+    snapshot_bytes=[long](Get-Item -LiteralPath $zip).Length
+    last_month=$checkpointMonth
+    imported_months=$all
+    updated_utc=[datetime]::UtcNow.ToString('o')
+    provider='Exness'
+    HFM_equivalent=$false
+    mt5_import_readback_per_month_verified=$true
+    complete_requested_months=($all.Count -eq 24)
+  }
+  $result | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifest -Encoding utf8
+  & rclone copyto $manifest $remoteMeta --drive-root-folder-id $driveId --retries 2
+  if($LASTEXITCODE -ne 0){throw 'Native state manifest upload failed'}
+  $checkManifest=Join-Path $work 'manifest-readback.json'
+  & rclone copyto $remoteMeta $checkManifest --drive-root-folder-id $driveId --retries 2
+  if($LASTEXITCODE -ne 0){throw 'Native state manifest readback failed'}
+  if((Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash -cne
+     (Get-FileHash -LiteralPath $checkManifest -Algorithm SHA256).Hash) {
+    throw 'Native state manifest SHA256 readback failed'
+  }
+  Write-Host "Durable native MT5 Custom history snapshot verified, last_month=$checkpointMonth imported_months=$($all.Count), slot=$slotName"
+} finally {
+  Remove-Item -LiteralPath $cfg,$zip,$check -Force -ErrorAction SilentlyContinue
+  Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64 -ErrorAction SilentlyContinue
+}
+ -or -not $existing -or $previous.last_month -ne '202612' -or
        @($previous.imported_months) -contains '202512') {
       throw 'Backfill requires complete 2026 checkpoint and unimported December 2025'
     }
