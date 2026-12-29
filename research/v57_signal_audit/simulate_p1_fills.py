@@ -189,12 +189,24 @@ def simulate(args):
                             reasons["news_candidate_blocked"]+=1
                             continue
                         sl=float(activation_row["sl"]);tp=float(activation_row["tp2"])
-                        if point>0 and stops_level>0 and (abs(entry-sl)<stops_level*point or abs(entry-tp)<stops_level*point):
-                            pending.remove(sid);reasons["broker_min_stop_distance"]+=1;continue
-                        if ticksize>0 and (abs(round(sl/ticksize)*ticksize-sl)>ticksize*0.001 or abs(round(tp/ticksize)*ticksize-tp)>ticksize*0.001):
-                            # Signal-derived unrounded levels are treated as a research limitation, not silently market-executable.
-                            if getattr(args,"require_broker_rules",False):
-                                pending.remove(sid);reasons["broker_tick_size_unaligned"]+=1;continue
+                        if getattr(args,"require_broker_rules",False):
+                            # Round *away* from entry, never towards optimistic stop/target levels.
+                            if d==1:
+                                sl=math.floor((sl+1e-10)/ticksize)*ticksize
+                                tp=math.ceil((tp-1e-10)/ticksize)*ticksize
+                            else:
+                                sl=math.ceil((sl-1e-10)/ticksize)*ticksize
+                                tp=math.floor((tp+1e-10)/ticksize)*ticksize
+                            if trade_mode==1 and d==-1 or trade_mode==2 and d==1 or trade_mode==3:
+                                pending.remove(sid);reasons["broker_direction_not_allowed"]+=1;continue
+                            if not (int(m.get("order_mode","0")) & 1):
+                                pending.remove(sid);reasons["broker_market_order_not_allowed"]+=1;continue
+                            # Stops-level measured against the executable close-side quote.
+                            reference=bid if d==1 else ask
+                            stop_distance=(reference-sl if d==1 else sl-reference)
+                            target_distance=(tp-reference if d==1 else reference-tp)
+                            if stops_level>0 and (stop_distance<stops_level*point or target_distance<stops_level*point):
+                                pending.remove(sid);reasons["broker_min_stop_distance"]+=1;continue
                         if (d==1 and sl>=entry) or (d==-1 and sl<=entry):
                             pending.remove(sid);reasons["invalid_stop"]+=1;continue
                         coeff_entry=coeff; margin_one_lot=None
