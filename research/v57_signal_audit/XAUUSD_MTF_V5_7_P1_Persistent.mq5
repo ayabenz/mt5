@@ -90,7 +90,7 @@ bool P1ReadSetup(int h,Setup &s){
  s.lo=StringToDouble(FileReadString(h));s.hi=StringToDouble(FileReadString(h));
  s.sl=StringToDouble(FileReadString(h));s.tp1=StringToDouble(FileReadString(h));
  s.tp2=StringToDouble(FileReadString(h));s.source=FileReadString(h);
- return s.id!="" && s.hi>s.lo && s.sl>0 && s.tp2>0;
+ return !s.active || (s.id!="" && s.hi>s.lo && s.sl>0 && s.tp2>0);
 }
 void P1SaveState(){
  if(!InpEnableStateResume)return;
@@ -249,7 +249,7 @@ bool EarlyEntryCondition(int dir,int t5,int t15,int t30,
 }
 
 int OnInit(){if(_Period!=PERIOD_M15){Print("Attach V5.5 to XAUUSDc M15 chart");return INIT_FAILED;}if(!InitH(h5,PERIOD_M5)||!InitH(h15,PERIOD_M15)||!InitH(h30,PERIOD_M30)||!InitH(h1,PERIOD_H1)||!InitH(h4,PERIOD_H4)||!InitH(hd1,PERIOD_D1)){Print("Failed creating indicator handles: ",GetLastError());return INIT_FAILED;}SetIndexBuffer(0,BuyBuffer,INDICATOR_DATA);SetIndexBuffer(1,SellBuffer,INDICATOR_DATA);ArraySetAsSeries(BuyBuffer,true);ArraySetAsSeries(SellBuffer,true);PlotIndexSetInteger(0,PLOT_ARROW,233);PlotIndexSetInteger(1,PLOT_ARROW,234);PlotIndexSetDouble(0,PLOT_EMPTY_VALUE,EMPTY_VALUE);PlotIndexSetDouble(1,PLOT_EMPTY_VALUE,EMPTY_VALUE);IndicatorSetString(INDICATOR_SHORTNAME,"XAUUSD MTF V5.7 V5.5 + Early Entry");mainSetup.active=false;counterSetup.active=false;altSetup.active=false;P1LoadState();
- if(InpResearchLog){string name="V57_P1_persist_events_"+_Symbol+"_"+IntegerToString((long)ChartID())+".csv";int mode=(gStateRecovered?FILE_READ|FILE_WRITE:FILE_WRITE);
+ if(InpResearchLog){string name="V57_P1_persist_events_"+_Symbol+"_"+InpStateNamespace+".csv";int mode=(gStateRecovered?FILE_READ|FILE_WRITE:FILE_WRITE);
  gResearchFile=FileOpen(name,mode|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_COMMON,',');
  if(gStateRecovered && gResearchFile!=INVALID_HANDLE)FileSeek(gResearchFile,0,SEEK_END);if(gResearchFile==INVALID_HANDLE){Print("RESEARCH ERROR FileOpen ",GetLastError());return INIT_FAILED;}if(!gStateRecovered)FileWrite(gResearchFile,"event_seq","tick_time_msc","tick_time","bar_time","symbol","kind","direction","phase","origin","setup_id","origin_id","zone_low","zone_high","sl","tp1","tp2","bid","ask","spread");FileFlush(gResearchFile);}return INIT_SUCCEEDED;}
 void OnDeinit(const int reason){P1SaveState();if(gResearchFile!=INVALID_HANDLE){FileClose(gResearchFile);gResearchFile=INVALID_HANDLE;}FreeH(h5);FreeH(h15);FreeH(h30);FreeH(h1);FreeH(h4);FreeH(hd1);ObjectsDeleteAll(0,P);}
