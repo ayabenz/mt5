@@ -40,6 +40,11 @@ def test_buy_entry_and_stop():
         assert result["trades"][0]["entry_msc"]==base+600
         assert result["trades"][0]["initial_risk"]<=100+1e-8
         assert (d/"checkpoint.json").exists()
+        a.resume=True
+        resumed=simulate(a)
+        assert resumed["closed_trades"]==result["closed_trades"],(resumed,result)
+        assert resumed["equity_end_realized"]==result["equity_end_realized"]
+        assert resumed["quote_count"]==result["quote_count"]
         m5=replay(ticks)
         assert m5["ticks"]==4 and m5["nonempty_m5_bars"]==1,m5
 
