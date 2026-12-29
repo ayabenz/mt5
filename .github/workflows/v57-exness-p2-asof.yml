@@ -62,6 +62,9 @@ jobs:
           } finally {
             $env:GITHUB_WORKSPACE=$original
           }
+      - name: Install pinned IANA timezone database for US macro-release DST conversion
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check tzdata==2025.2
       - name: Compile V5.7 instrumented indicator and run M15 non-trading real-tick smoke
         shell: pwsh
         env:
