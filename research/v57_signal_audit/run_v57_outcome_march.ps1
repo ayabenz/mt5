@@ -113,6 +113,14 @@ try {
    throw 'Signal outcome audit did not generate valid research output'
  }
  Write-Host "V57_SIGNAL_OUTCOME window=march setups=$($firstPass.setups) tp1=$($firstPass.tp1_touched) tp2=$($firstPass.tp2_touched) sl=$($firstPass.sl_touched)"
+ $cmp=Join-Path $source 'compare_v57_entry_modes.py'
+ & python $cmp --ticks $ticksPath --events (Join-Path $results 'events.csv') --replay-levels (Join-Path $results 'replayed-parity.csv') --tick-size 0.01 --expiry-hours 24 --slippage 0.02 --commission 3.5 --profit-per-lot-price-unit 100 --summary (Join-Path $results 'entry-comparison.json') --detail (Join-Path $results 'entry-comparison.csv')
+ if($LASTEXITCODE -ne 0){throw 'Signal entry mode comparison failed'}
+ $comparison=Get-Content (Join-Path $results 'entry-comparison.json') -Raw|ConvertFrom-Json
+ if($comparison.signals -ne $firstPass.setups -or $comparison.status -ne 'OFFLINE_PAIRED_ENTRY_COMPARISON_NOT_BROKER_EXECUTION'){
+  throw 'Signal count / entry model provenance mismatch'
+ }
+ Write-Host "V57_ENTRY_COMPARE_MARCH market=$($comparison.market.entered) zone=$($comparison.zone.entered) market_R=$($comparison.market.mean_r_closed) zone_R=$($comparison.zone.mean_r_closed)"
  $evidence=[ordered]@{
   status='MT5_RESEARCH_SMOKE_FINISHED'
   symbol='XAUUSD_EXNESS'; timeframe='M15'; model_requested=4
