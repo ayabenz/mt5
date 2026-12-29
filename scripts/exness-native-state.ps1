@@ -94,9 +94,11 @@ try {
     throw 'Cannot snapshot while MT5 terminal is running'
   }
   if($Backfill){
-    if($Month -notmatch '^2025(0[7-9]|1[0-2])
-       @($previous.imported_months) -contains '202512') {
-      throw 'Backfill requires complete 2026 checkpoint and unimported December 2025'
+    if($Month -notmatch '^2025(0[7-9]|1[0-2])$' -or -not $existing -or $previous.last_month -ne '202612'){
+      throw 'Backfill month invalid or full 2026 checkpoint unavailable'
+    }
+    if(@($previous.imported_months) -contains $Month -and $Month -ne '202507'){
+      throw 'Month already backfilled; refuse duplication'
     }
   } elseif($existing -and $Month -le $previous.last_month){
     throw 'Refusing duplicate or regressive checkpoint'
