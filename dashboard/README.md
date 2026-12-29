@@ -4,7 +4,7 @@
 
 ## Now — sedang dikerjakan
 
-**Sedang berjalan: propose — Propose one bounded strategy hypothesis**
+**Sedang berjalan: train — Fetch ONLY 2023-Apr 2025 training market shards**
 
 - Run terakhir: [#52485212635](https://github.com/ayabenz/mt5/actions/runs/52485212635) — `in\_progress` / `belum selesai`.
 - Waktu mulai run: `2026-12-29T08:50:22Z` (UTC).
