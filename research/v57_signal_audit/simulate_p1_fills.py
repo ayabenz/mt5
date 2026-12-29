@@ -6,6 +6,7 @@ Fails closed if metadata lacks broker-calculated profit conversion or history is
 import argparse,csv,json,math,os,pathlib
 from collections import Counter
 from decimal import Decimal,ROUND_FLOOR
+from news_guard import USDNews
 
 def money(x): return round(x,8)
 def read_events(path):
@@ -55,6 +56,21 @@ def simulate(args):
     m=metadata(args.metadata)
     events=read_events(args.events)
     risk_rows=read_dynamic_risk(getattr(args,"dynamic_risk_file",None))
+    news_file=getattr(args,"news_csv",None)
+    news=USDNews(news_file) if news_file else None
+    if getattr(args,"require_news",False) and news is None:
+        raise ValueError("NEWS_FILTER_FAIL_CLOSED: historical USD dataset not present")
+    if getattr(args,"require_exhaustive_news",False):
+        raise ValueError("NEWS_FILTER_FAIL_CLOSED: curated USD macro subset is not exhaustive")
+    point=float(m.get("point",0) or 0)
+    stops_level=int(m.get("stops_level",0) or 0)
+    trade_mode=int(m.get("trade_mode",-1) or -1)
+    if getattr(args,"require_broker_rules",False):
+        if point<=0 or "trade_mode" not in m or "stops_level" not in m:
+            raise ValueError("BROKER_RULES_FAIL_CLOSED: trade mode, point and stop distance missing")
+        if trade_mode<=0:
+            raise ValueError("BROKER_RULES_FAIL_CLOSED: custom symbol does not permit buying/selling")
+
     risk_index=0
     coeff=float(m["profit_1lot_for_price_1"])
     minimum=float(m["volume_min"]);maximum=float(m["volume_max"]);step=float(m["volume_step"])
@@ -111,6 +127,8 @@ def simulate(args):
             classified[sid]=phase
             # A setup already beyond threshold at creation is not valid for entry.
             if phase=="CREATED_BEYOND_THRESHOLD":reasons["created_beyond_threshold"]+=1
+            elif news and news.blocked(int(row["tick_time_msc"])):
+                reasons["news_signal_suppressed"]+=1
             else:pending.append(sid)
         elif phase in ("MISSED_POST_ACTIVATION","SL_NO_FILL","TP2_NO_FILL","TP1_NO_FILL","TIME_EXPIRY"):
             # Once missed/expired, no new entry is permitted. Existing fills retain their trade lifecycle.
@@ -159,7 +177,16 @@ def simulate(args):
                     lo=float(activation_row["zone_low"]);hi=float(activation_row["zone_high"])
                     entry=(ask+args.slippage if d==1 else bid-args.slippage)
                     if lo<=entry<=hi:
+                        if news and news.blocked(t):
+                            reasons["news_candidate_blocked"]+=1
+                            continue
                         sl=float(activation_row["sl"]);tp=float(activation_row["tp2"])
+                        if point>0 and stops_level>0 and (abs(entry-sl)<stops_level*point or abs(entry-tp)<stops_level*point):
+                            pending.remove(sid);reasons["broker_min_stop_distance"]+=1;continue
+                        if ticksize>0 and (abs(round(sl/ticksize)*ticksize-sl)>ticksize*0.001 or abs(round(tp/ticksize)*ticksize-tp)>ticksize*0.001):
+                            # Signal-derived unrounded levels are treated as a research limitation, not silently market-executable.
+                            if getattr(args,"require_broker_rules",False):
+                                pending.remove(sid);reasons["broker_tick_size_unaligned"]+=1;continue
                         if (d==1 and sl>=entry) or (d==-1 and sl<=entry):
                             pending.remove(sid);reasons["invalid_stop"]+=1;continue
                         coeff_entry=coeff; margin_one_lot=None
@@ -205,6 +232,11 @@ def simulate(args):
       "net_realized":money(equity-args.capital),
       "max_observed_mark_to_market_dd":round(max_drawdown,6),
       "reasons":dict(reasons),"dynamic_risk_samples":len(risk_rows),
+      "news_filter_status":("SELECTED_CORE_MACRO_ONLY" if news else "NOT_APPLIED"),
+      "historical_news_events":(len(news.events) if news else 0),
+      "broker_rules_status":("ENFORCED_STOPS_TICK_MODE_NO_ORDER_RET_CODE" if getattr(args,"require_broker_rules",False) else "RESEARCH_ONLY_NOT_VERIFIED"),
+      "commission_status":"USER_SPECIFIED_SCENARIO_NOT_ACCOUNT_VERIFIED",
+      "commission_per_lot_per_side":args.commission_per_lot,
       "model":"zone touch only; forward tick required; one position; sampled M5 OrderCalcProfit and OrderCalcMargin when supplied; spread/commission/slippage; 1% risk; 3% day, 10% peak limits; no orders",
       "limitations":["No full bar-by-bar M5 replay; based on P0 events only",
          "OrderCalcProfit coefficient sampled at M5 transitions (if supplied), not on every individual fill",
@@ -227,6 +259,10 @@ def main():
     p.add_argument("--max-dd",type=float,default=.10)
     p.add_argument("--slippage",type=float,default=.02)
     p.add_argument("--commission-per-lot",type=float,default=0)
+    p.add_argument("--news-csv",default=None)
+    p.add_argument("--require-news",action="store_true")
+    p.add_argument("--require-exhaustive-news",action="store_true")
+    p.add_argument("--require-broker-rules",action="store_true")
     p.add_argument("--checkpoint-interval",type=int,default=100000)
     args=p.parse_args()
     result=simulate(args)
