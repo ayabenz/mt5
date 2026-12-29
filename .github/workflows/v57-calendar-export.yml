@@ -1,0 +1,35 @@
+name: V5.7 historical USD calendar export (demo only)
+on:
+  push:
+    branches: [research/v57-signal-audit]
+    paths:
+      - '.github/workflows/v57-calendar-export.yml'
+      - 'research/v57_signal_audit/V57_P2_Calendar_Export.mq5'
+      - 'research/v57_signal_audit/run_p2_calendar_export.ps1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  news:
+    runs-on: windows-latest
+    environment: hfm-demo-testing
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install MT5 demo terminal
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Export USD high-impact MT5 calendar outside tester
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./research/v57_signal_audit/run_p2_calendar_export.ps1
+      - name: Upload source-provenance/status logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v57-calendar-${{ github.run_id }}
+          path: output/v57-calendar/
+          retention-days: 14
+          if-no-files-found: ignore
