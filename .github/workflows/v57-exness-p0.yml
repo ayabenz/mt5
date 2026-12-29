@@ -2,7 +2,12 @@ name: V5.7 P0 ordered-event Exness smoke
 on:
   push:
     branches: [research/v57-signal-audit]
-    paths: ['.github/workflows/v57-exness-p0.yml']
+    paths:
+      - '.github/workflows/v57-exness-p0.yml'
+      - 'research/v57_signal_audit/XAUUSD_MTF_V5_7_P0_EventReplay.mq5'
+      - 'research/v57_signal_audit/V57_P0_Driver.mq5'
+      - 'research/v57_signal_audit/run_exness_m15_p0.ps1'
+      - 'research/v57_signal_audit/validate_v57_p0_events.py'
   workflow_dispatch:
 permissions:
   contents: read
