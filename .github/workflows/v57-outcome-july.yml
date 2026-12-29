@@ -8,6 +8,7 @@ on:
       - 'research/v57_signal_audit/V57_P2_AsOfCapture.mq5'
       - 'research/v57_signal_audit/replay_v57_p2_asof.py'
       - 'research/v57_signal_audit/analyze_signal_first_passage.py'
+      - 'research/v57_signal_audit/compare_v57_entry_modes.py'
       - 'research/v57_signal_audit/run_v57_outcome_july.ps1'
       - 'research/v57_signal_audit/verify_v57_p2_price_parity.py'
       - 'research/v57_signal_audit/run_v57_outcome_july.ps1'
@@ -85,6 +86,8 @@ jobs:
             output/v57-outcome-july/m5-audit.json
             output/v57-outcome-july/checkpoint.json
             output/v57-outcome-july/signal-outcomes.json
+            output/v57-outcome-july/entry-comparison.json
+            output/v57-outcome-july/entry-comparison.csv
             output/v57-outcome-july/signal-outcomes.csv
             output/v57-outcome-july/parity.json
             output/v57-outcome-july/level-parity.json
