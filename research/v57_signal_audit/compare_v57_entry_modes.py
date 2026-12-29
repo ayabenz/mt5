@@ -9,7 +9,10 @@ from collections import Counter,defaultdict,deque
 KINDS=("MAIN","COUNTER","ALT")
 def load(events,precise,tick_size):
     with open(events,encoding="utf-8-sig",newline="") as f:src=list(csv.DictReader(f))
-    with open(precise,encoding="utf-8-sig",newline="") as f:all_levels=list(csv.DictReader(f))
+    if precise:
+        with open(precise,encoding="utf-8-sig",newline="") as f:all_levels=list(csv.DictReader(f))
+    else:
+        all_levels=src
     idx=defaultdict(deque)
     for r in all_levels:
         if r["phase"]=="ACTIVATED" and r["kind"] in KINDS:
@@ -116,6 +119,7 @@ def compare(ticks,events,precise,tick_size,expiry_hours,slippage,commission,coef
     if end<=setups[-1]["activation_msc"]:raise ValueError("No post-activation tick coverage")
     summary={"status":"OFFLINE_PAIRED_ENTRY_COMPARISON_NOT_BROKER_EXECUTION",
        "signals":len(setups),"quotes":total,"expiry_hours":expiry_hours,
+       "source_levels":"P2_PRECISE" if precise else "P0_ROUNDED_LEVELS",
        "adverse_slippage_price_per_side":slippage,
        "commission_per_lot_per_side":commission,
        "account_profit_per_lot_per_one_price_unit":coeff,
@@ -155,7 +159,8 @@ def compare(ticks,events,precise,tick_size,expiry_hours,slippage,commission,coef
 
 def main():
     p=argparse.ArgumentParser()
-    for name in ("ticks","events","replay-levels","summary","detail"):p.add_argument("--"+name,required=True)
+    for name in ("ticks","events","summary","detail"):p.add_argument("--"+name,required=True)
+    p.add_argument("--replay-levels",default=None)
     p.add_argument("--tick-size",type=float,default=.01)
     p.add_argument("--expiry-hours",type=float,default=24)
     p.add_argument("--slippage",type=float,default=.02)
