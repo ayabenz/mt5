@@ -54,3 +54,9 @@ Date: 2026-12-29
 3. Re-run training segments and the independent May25–Jan26 validation with broker-parity execution, commission and complete per-month MetaQuotes USD HIGH archive. 2023–2024 Exness historical ticks are currently unavailable.
 4. Preserve untouched Feb26–Nov26 holdout until model logic and parameters are frozen.
 5. No expectation of profit: current P2 March results remain **negative**.
+
+
+## Authenticated Exness DEMO broker preflight readiness
+- Added `V57_P2_Exness_Demo_Preflight.mq5`: **no OrderSend**, explicit demo-only guard, symbol trade mode/fill/order permissions, min/max lot, volume step, stop/freeze level, tick size, contract size, dynamic `OrderCalcProfit` and `OrderCalcMargin`, 1% minimum-lot risk refusal, and a broker `OrderCheck` request without sending an order.
+- MetaEditor compiled the preflight script with **0 errors and 0 warnings**: https://github.com/ayabenz/mt5/actions/runs/52449470382.
+- This script **has not been executed on an authenticated Exness DEMO terminal/account**; no native Exness order-server retcode was observed. The HFM-demo custom-symbol model is therefore NOT equivalent to validated Exness broker execution. Keep this gate pending rather than assuming an exact account commission, actual fill probability, or broker-native stop/market-mode eligibility.
