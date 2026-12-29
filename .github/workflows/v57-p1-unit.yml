@@ -24,3 +24,4 @@ jobs:
           python research/v57_signal_audit/test_p2_asof.py
           python research/v57_signal_audit/test_p2_guardrails.py
           python research/v57_signal_audit/test_signal_first_passage.py
+          python research/v57_signal_audit/test_compare_v57_entry_modes.py
