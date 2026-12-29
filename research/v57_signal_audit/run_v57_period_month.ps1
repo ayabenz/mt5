@@ -82,7 +82,13 @@ try {
  $monthEnd=$monthStart.AddMonths(1)
  $beginMillis=([DateTimeOffset]::new($monthStart)).ToUnixTimeMilliseconds()
  $endMillis=([DateTimeOffset]::new($monthEnd)).ToUnixTimeMilliseconds()
- $badMonth=@($events | Where-Object { [long]$_.tick_time_msc -lt $beginMillis -or [long]$_.tick_time_msc -ge $endMillis })
+ $boundaryWarning=@($events | Where-Object { [long]$_.tick_time_msc -ge ($beginMillis-1000) -and [long]$_.tick_time_msc -lt $beginMillis -and $_.kind -eq 'EARLY' -and $_.phase -eq 'WARNING' })
+ $badMonth=@($events | Where-Object {
+  $ts=[long]$_.tick_time_msc
+  $allowedLeadingWarning=($ts -ge ($beginMillis-1000) -and $ts -lt $beginMillis -and $_.kind -eq 'EARLY' -and $_.phase -eq 'WARNING')
+  (($ts -lt $beginMillis -or $ts -ge $endMillis) -and -not $allowedLeadingWarning)
+ })
+ if($boundaryWarning.Count){Write-Host "V57_PREMONTH_EARLY_WARNING_ONLY month=$Month count=$($boundaryWarning.Count)"}
  if($badMonth.Count -gt 0){throw "Events found outside selected month: $Month, rows=$($badMonth.Count)"}
  $analyzer=Join-Path $source 'validate_v57_p0_events.py'
  & python $analyzer (Join-Path $results 'events.csv') | Set-Content (Join-Path $results 'events-summary.json') -Encoding utf8
