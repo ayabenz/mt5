@@ -1,0 +1,56 @@
+name: V5.7 P3 buffered M5 callback fault-injection replay
+on:
+  push:
+    branches: [research/v57-signal-audit]
+    paths:
+      - '.github/workflows/v57-p3-callback-faults.yml'
+      - 'research/v57_signal_audit/test_p3_callback_faults.py'
+      - 'research/v57_signal_audit/replay_v57_p2_asof.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  deterministic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Download verified full-March as-of MTF evidence (pinned successful run)
+        uses: actions/download-artifact@v4
+        with:
+          name: v57-exness-p2-month-52448714663
+          run-id: 52448714663
+          repository: ayabenz/mt5
+          github-token: ${{ github.token }}
+          path: input/p2/
+      - name: Fail closed if as-of source provenance absent
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s input/p2/output/v57-p2-month/asof.csv
+          test -s input/p2/output/v57-p2-month/parity.json
+          python - <<'PY'
+          import json
+          p=json.load(open('input/p2/output/v57-p2-month/parity.json',encoding='utf8'))
+          assert p['parity']['matched']==386 and p['parity']['missing']==0 and p['parity']['extra']==0
+          assert p['closed_m5_snapshots']==5539 and p['backfilled_m5_snapshots']==0
+          print('PINNED_P2_ORACLE_PARITY=386/386')
+          PY
+      - name: Inject skipped M5 callbacks, buffered historical replay, and compare every lifecycle event
+        shell: bash
+        run: |
+          python research/v57_signal_audit/test_p3_callback_faults.py \
+            --asof input/p2/output/v57-p2-month/asof.csv \
+            --report output/v57-p3/fault-replay-report.json
+      - name: Upload P3 fault evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v57-p3-callback-faults-${{ github.run_id }}
+          path: output/v57-p3/fault-replay-report.json
+          retention-days: 30
+          if-no-files-found: ignore
