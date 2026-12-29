@@ -1,0 +1,81 @@
+name: Exness final native snapshot restore + 2025-2026 audit + M5 tester smoke
+on:
+  push:
+    branches: [exness-mt5-persistent-ticks]
+    paths: ['.github/workflows/exness-final-restore-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: exness-native-mt5-import
+  cancel-in-progress: false
+jobs:
+  restore-smoke:
+    runs-on: windows-latest
+    environment: hfm-demo-testing
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate probe PowerShell before installing terminal
+        shell: pwsh
+        run: |
+          foreach($file in @('scripts/exness-native-state.ps1','diagnostics/run-exness-restore-smoke.ps1')){
+            $tokens=$null;$errs=$null
+            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file),[ref]$tokens,[ref]$errs)|Out-Null
+            if(@($errs).Count){$errs|ForEach-Object {Write-Host $_};throw "PowerShell syntax invalid: $file"}
+          }
+      - name: Install signed HFM-branded MT5 demo runner
+        shell: pwsh
+        run: ./scripts/setup-hfm-terminal.ps1
+      - name: Install rclone
+        shell: pwsh
+        run: |
+          choco install rclone --yes --no-progress --limit-output
+          if($LASTEXITCODE -ne 0){throw 'rclone setup failed'}
+      - name: Restore final native snapshot with SHA256 verification
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/exness-native-state.ps1 -Mode restore
+      - name: Independently confirm final 24-month Drive checkpoint
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: |
+          if($env:EXNESS_LAST_MONTH -ne '202612'){throw 'Wrong restored checkpoint'}
+          $config=Join-Path $env:RUNNER_TEMP 'state-inspect.conf'
+          [IO.File]::WriteAllBytes($config,[Convert]::FromBase64String($env:RCLONE_CONFIG_B64))
+          try {
+            $env:RCLONE_CONFIG=$config
+            $path=Join-Path $env:RUNNER_TEMP 'state-check.json'
+            & rclone copyto 'hfm-drive:mt5-native-state/state.json' $path --drive-root-folder-id '1DZd9i8gP3RvG0b5nIH9Fdtkint3n0G6d' --retries 2
+            if($LASTEXITCODE -ne 0){throw 'Manifest fetch failed'}
+            $state=Get-Content $path -Raw|ConvertFrom-Json
+            $months=@(foreach($year in 2025,2026){foreach($m in 1..12){'{0}{1:00}' -f $year,$m}})
+            $actual=@($state.imported_months|Sort-Object -Unique)
+            if($actual.Count -ne 24 -or @(Compare-Object $months $actual).Count -ne 0){throw 'Final checkpoint not all 24 months'}
+            if($state.slot -notin @('a','b')){throw 'Invalid active slot'}
+            Write-Host "EXNESS_FINAL_RESTORE validated_imported_months=24 checkpoint=$($state.last_month) active_slot=$($state.slot)"
+          } finally {
+            Remove-Item $config -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:\RCLONE_CONFIG,Env:\RCLONE_CONFIG_B64 -ErrorAction SilentlyContinue
+          }
+      - name: Compile existing EA without modifying source
+        shell: pwsh
+        run: ./scripts/compile.ps1
+      - name: Audit restored daily native ticks and execute Strategy Tester
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: ./diagnostics/run-exness-restore-smoke.ps1
+      - name: Publish redacted audit and smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exness-final-restore-smoke-${{ github.run_id }}
+          path: |
+            output/exness-daily-audit.json
+            output/exness-smoke-status.json
+          if-no-files-found: ignore
+          retention-days: 21
