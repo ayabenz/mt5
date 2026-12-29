@@ -211,7 +211,7 @@ def main():
     rows=read_rows(a.asof);gaps=validate_asof(rows)
     engine,n,skipped=replay(a.ticks,rows,a.mode,a.point)
     actual=observed_events(a.oracle_events)
-    predicted=engine.events
+    predicted=[r for r in engine.events if r["phase"] in ("ACTIVATED","WARNING")]
     result=compare(predicted,actual) if a.mode=="parity" else {}
     report={"status":"ASOF_MTF_REPLAY_RESEARCH","mode":a.mode,"ticks":n,
         "closed_m5_snapshots":len(rows),"backfilled_m5_snapshots":gaps,
