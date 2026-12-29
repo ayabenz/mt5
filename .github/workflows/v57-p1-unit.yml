@@ -1,0 +1,23 @@
+name: V5.7 P1 deterministic unit tests
+on:
+  push:
+    branches: [research/v57-signal-audit]
+    paths:
+      - '.github/workflows/v57-p1-unit.yml'
+      - 'research/v57_signal_audit/*.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Compile Python modules to verify syntax
+        run: python -m compileall -q research/v57_signal_audit/
+      - name: Run unit tests (no historical data; no market metrics)
+        run: python research/v57_signal_audit/test_p1_simulator.py
