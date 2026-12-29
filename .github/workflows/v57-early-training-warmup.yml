@@ -1,0 +1,105 @@
+name: V5.7 early training Jan-Apr 2025 with audited MTF warmup fallback
+on:
+  push:
+    branches: [research/v57-signal-audit]
+    paths:
+      - '.github/workflows/v57-early-training-warmup.yml'
+      - 'research/v57_signal_audit/run_v57_training_warmup_month.ps1'
+      - 'research/v57_signal_audit/aggregate_v57_periods.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v57-early-training-warmup-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  monthly-batches:
+    name: ${{ matrix.shard }}
+    runs-on: windows-latest
+    environment: hfm-demo-testing
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - shard: training-2025
+            months: '202501 202502 202503 202504'
+    steps:
+      - name: Checkout immutable V5.7 research source for this run
+        uses: actions/checkout@v6
+      - name: PowerShell syntax gate before installing MT5
+        shell: pwsh
+        run: |
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $env:GITHUB_WORKSPACE 'research/v57_signal_audit/run_v57_training_warmup_month.ps1'),[ref]$tokens,[ref]$errors)|Out-Null
+          if($errors.Count){$errors|ForEach-Object{Write-Host $_};throw 'Monthly PowerShell parser gate failed'}
+          Write-Host 'MONTHLY_PS_SYNTAX=PASS'
+      - name: Checkout pinned Exness snapshot infrastructure read-only
+        uses: actions/checkout@v6
+        with:
+          repository: ayabenz/mt5
+          ref: 0d52d523cb74e7b7981971f5b1231270a22782caa2bb0ad61c429a2f3d4e0213
+          path: exness-infra
+          persist-credentials: false
+      - name: Setup signed HFM demo MetaTrader 5 terminal
+        shell: pwsh
+        run: ./exness-infra/scripts/setup-hfm-terminal.ps1
+      - name: Install rclone
+        shell: pwsh
+        run: |
+          choco install rclone --yes --no-progress --limit-output
+          if($LASTEXITCODE -ne 0){throw 'rclone setup failed'}
+      - name: Restore Exness SHA256 audited native MT5 custom symbol
+        shell: pwsh
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./exness-infra/scripts/exness-native-state.ps1 -Mode restore
+      - name: Audit all 24 imported months and real-tick tester readback
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+        run: |
+          $original=$env:GITHUB_WORKSPACE
+          try {
+            $env:GITHUB_WORKSPACE=Join-Path $original 'exness-infra'
+            ./exness-infra/scripts/compile.ps1
+            ./exness-infra/diagnostics/run-exness-restore-smoke.ps1
+          } finally {
+            $env:GITHUB_WORKSPACE=$original
+          }
+      - name: Execute all requested shard months without touching 2026 holdout
+        shell: pwsh
+        env:
+          HFM_DEMO_LOGIN: ${{ secrets.HFM_DEMO_LOGIN }}
+          HFM_DEMO_PASSWORD: ${{ secrets.HFM_DEMO_PASSWORD }}
+          SHARD_MONTHS: ${{ matrix.months }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $all=@($env:SHARD_MONTHS.Split(' ',[System.StringSplitOptions]::RemoveEmptyEntries))
+          if($all.Count -lt 4){throw 'Unexpectedly small requested batch'}
+          foreach($month in $all) {
+            if($month -notmatch '^(2025(0[1-9]|1[0-2])|202601)$'){throw "Holdout or invalid requested month: $month"}
+            Write-Host "V57_MONTH_BEGIN month=$month shard=${{ matrix.shard }}"
+            & ./research/v57_signal_audit/run_v57_training_warmup_month.ps1 -Month $month
+            if($LASTEXITCODE -ne 0){throw "Month $month failed"}
+            $out=Join-Path $env:GITHUB_WORKSPACE ('output/v57-all-periods/'+$month)
+            if(-not (Test-Path (Join-Path $out 'entry-comparison.json'))){throw "Month $month missing report"}
+            Write-Host "V57_MONTH_PASS month=$month"
+          }
+          & python ./research/v57_signal_audit/aggregate_v57_periods.py --root output/v57-all-periods --months $all --output "output/v57-all-periods/aggregate-${{ matrix.shard }}.json"
+          if($LASTEXITCODE -ne 0){throw 'Batch aggregation failed'}
+      - name: Upload independently audited monthly signals, entries, logs, aggregate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v57-all-periods-${{ matrix.shard }}-${{ github.run_id }}
+          path: |
+            output/v57-all-periods/**/*.json
+            output/v57-all-periods/**/*.csv
+            output/v57-all-periods/**/*.log
+            exness-infra/output/exness-daily-audit.json
+            exness-infra/output/exness-smoke-status.json
+          if-no-files-found: ignore
+          retention-days: 21
