@@ -1,6 +1,8 @@
-param([Parameter(Mandatory=$true)][string]$Month)
+param([Parameter(Mandatory=$true)][string]$Month, [switch]$Backfill)
 $ErrorActionPreference = 'Stop'
 if ($Month -notmatch '^202[56](0[1-9]|1[0-2])$') { throw 'Invalid Exness month' }
+if ($Backfill -and $Month -ne '202512') { throw 'Only verified December 2025 backfill is allowed' }
+if (-not $Backfill -and $Month -eq '202512') { throw 'December 2025 must use guarded backfill' }
 if (-not $env:MT5_HOME) { throw 'MT5_HOME missing' }
 if ($env:HFM_DEMO_LOGIN -notmatch '^\d{4,20}$' -or [string]::IsNullOrWhiteSpace($env:HFM_DEMO_PASSWORD)) { throw 'HFM demo secrets missing' }
 if ([string]::IsNullOrWhiteSpace($env:RCLONE_CONFIG_B64)) { throw 'Drive config missing' }
@@ -34,7 +36,7 @@ try {
   $remotes = @(rclone listremotes)
   if ($LASTEXITCODE -ne 0 -or $remotes -notcontains 'hfm-drive:') { throw 'Configured rclone remote missing' }
 
-  $archiveName=if($Month.StartsWith('2025')){'Exness_XAUUSDm_2025.zip'}elseif($Month -eq '202612'){'Exness_XAUUSDm_2026_12_28.zip'}else{"Exness_XAUUSDm_2026_$($Month.Substring(4,2)).zip"}
+  $archiveName=if($Month -eq '202512'){'Exness_XAUUSDm_2025_12.zip'}elseif($Month.StartsWith('2025')){'Exness_XAUUSDm_2025.zip'}elseif($Month -eq '202612'){'Exness_XAUUSDm_2026_12_28.zip'}else{"Exness_XAUUSDm_2026_$($Month.Substring(4,2)).zip"}
   & rclone copyto "$remote$archiveName" $sourceZip --drive-root-folder-id $rootFolder --retries 2
   if($LASTEXITCODE -ne 0){throw 'Exness source download failed'}
   & python (Join-Path $workspace 'scripts/prepare-exness-mt5-utc.py') --zip $sourceZip --output $csvFile --report $utcManifestFile --month $Month
@@ -50,7 +52,7 @@ try {
   $compilerText = Get-Content -LiteralPath $compilerLog -Raw
   if ($compilerText -notmatch '(?i)\b0 errors?\b') { throw 'MQL5 importer did not compile cleanly' }
   Write-Host 'Exness custom importer compiled (0 errors).'
-  $importJob=$Month
+  $importJob=if($Backfill){"$Month`nno_overwrite"}else{$Month}
   [IO.File]::WriteAllText($jobFile,$importJob,[Text.UTF8Encoding]::new($false))
   $iniText = @"
 [Common]
@@ -80,7 +82,7 @@ ShutdownTerminal=1
   $rows = [long]$parts[2];$added = [long]$parts[3];$verified = [long]$parts[4]
   if ($rows -le 0 -or $rows -ne [long]$utc.ticks -or $added -ne $rows -or $verified -ne $rows) { throw 'Tick count differs between source, importer and readback' }
   [ordered]@{
-    status = 'import_verified_on_current_runner'
+    status = if($Backfill){'backfill_verified_on_current_runner'}else{'import_verified_on_current_runner'}
     symbol = 'XAUUSD_EXNESS'
     month = $Month
     rows = $rows
