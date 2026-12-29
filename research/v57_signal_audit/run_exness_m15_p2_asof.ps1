@@ -110,6 +110,18 @@ try {
  if($parity.parity.missing -gt 0 -or $parity.parity.extra -gt 0){
    throw "P2 ASOF SIGNAL PARITY NOT ESTABLISHED: missing=$($parity.parity.missing) extra=$($parity.parity.extra)"
  }
+ $newsCsv=Join-Path $source 'calendar/usd_core_2025_03.csv'
+ & python (Join-Path $source 'news_guard.py') --csv $newsCsv --report (Join-Path $results 'news-core-audit.json')
+ if($LASTEXITCODE -ne 0){throw 'Required historical core USD news archive failed integrity'}
+ foreach($commission in @(0.0,3.5)){
+   $feeLabel=if($commission -eq 0){'0'}else{'3_5'}
+   $outPath=Join-Path $results ('fills-asof-core-fee-'+$feeLabel+'.json')
+   $check=Join-Path $results ('checkpoint-asof-core-fee-'+$feeLabel+'.json')
+   & python (Join-Path $source 'simulate_p1_fills.py') --ticks $ticksPath --events (Join-Path $results 'replayed-full.csv') --metadata $metaPath --dynamic-risk-file $riskPath --checkpoint $check --report $outPath --capital 10000 --risk 0.01 --daily-dd 0.03 --max-dd 0.10 --slippage 0.02 --commission-per-lot $commission --news-csv $newsCsv --require-news --require-broker-rules
+   if($LASTEXITCODE -ne 0){throw "P2 broker/news execution gate failed, scenario $feeLabel"}
+   $estimate=Get-Content $outPath -Raw|ConvertFrom-Json
+   Write-Host "P2_CORE_NEWS fee_side=$commission filled=$($estimate.filled) closed=$($estimate.closed_trades) net=$($estimate.net_realized) reasons=$($estimate.reasons|ConvertTo-Json -Compress)"
+ }
  $evidence=[ordered]@{
   status='MT5_RESEARCH_SMOKE_FINISHED'
   symbol='XAUUSD_EXNESS'; timeframe='M15'; model_requested=4
