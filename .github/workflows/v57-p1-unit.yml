@@ -22,3 +22,4 @@ jobs:
       - name: Run unit tests (no historical data; no market metrics)
         run: python research/v57_signal_audit/test_p1_simulator.py
           python research/v57_signal_audit/test_p2_asof.py
+          python research/v57_signal_audit/test_p2_guardrails.py
