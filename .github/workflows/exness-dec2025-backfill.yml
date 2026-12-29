@@ -41,9 +41,12 @@ jobs:
         shell: pwsh
         env:
           RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG_B64 }}
+        run: ./scripts/exness-native-state.ps1 -Mode restore
+      - name: Confirm restored checkpoint
+        shell: pwsh
         run: |
-          ./scripts/exness-native-state.ps1 -Mode restore
           if($env:EXNESS_LAST_MONTH -ne '202612'){throw 'Expected 202612 checkpoint before backfill'}
+          Write-Host 'Verified 202612 checkpoint restored before December 2025 backfill.'
       - name: Import and verify December 2025 without overwriting existing ticks
         shell: pwsh
         env:
