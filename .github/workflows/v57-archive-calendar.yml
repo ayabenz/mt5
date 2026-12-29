@@ -1,0 +1,51 @@
+name: V5.7 archive verified March 2025 MT5 calendar
+on:
+  push:
+    branches: [research/v57-signal-audit]
+    paths: ['.github/workflows/v57-archive-calendar.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Download pinned successful online demo calendar artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: v57-calendar-52447139325
+          run-id: 52447139325
+          github-token: ${{ github.token }}
+          repository: ayabenz/mt5
+          path: output/calendar-provenance
+      - name: Verify byte-exact source and seven official DST anchors
+        shell: bash
+        run: |
+          python research/v57_signal_audit/verify_mt5_usd_calendar.py \
+            --raw output/calendar-provenance/calendar-server-time.csv \
+            --status output/calendar-provenance/calendar-status.csv \
+            --out research/v57_signal_audit/calendar/mt5_usd_high_2025_03.csv \
+            --report research/v57_signal_audit/calendar/mt5_usd_high_2025_03_proof.json
+      - name: Persist calendar and provenance to isolated research branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/v57_signal_audit/calendar/mt5_usd_high_2025_03.csv research/v57_signal_audit/calendar/mt5_usd_high_2025_03_proof.json
+          git diff --cached --quiet || git commit -m "data(v57): pin verified 42-event March 2025 USD high-impact calendar"
+          git push origin HEAD:research/v57-signal-audit
+      - name: Upload proof artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v57-calendar-verified-${{ github.run_id }}
+          path: research/v57_signal_audit/calendar/mt5_usd_high_2025_03*
+          if-no-files-found: ignore
+          retention-days: 14
