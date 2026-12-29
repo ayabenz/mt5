@@ -130,7 +130,8 @@ int OnInit(){
 }
 void OnTick(){
  MqlTick tick;if(!SymbolInfoTick(_Symbol,tick))return;
- FileWrite(gTicks,IntegerToString((long)tick.time_msc),DoubleToString(tick.bid,_Digits),DoubleToString(tick.ask,_Digits));
+ // Keep raw terminal bid/ask numeric precision: _Digits silently rounded away the stop-level crossing in June 2025.
+ FileWrite(gTicks,IntegerToString((long)tick.time_msc),DoubleToString(tick.bid,8),DoubleToString(tick.ask,8));
  double buf[1];ResetLastError();
  if(CopyBuffer(gInd,0,0,1,buf)!=1&&GetLastError()!=0)Print("P2 P0 oracle calculation error ",GetLastError());
  datetime old=gLastM5;Capture(tick);
