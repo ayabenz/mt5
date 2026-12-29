@@ -145,8 +145,8 @@ def simulate(args):
                         if (d==1 and sl>=entry) or (d==-1 and sl<=entry):
                             pending.remove(sid);reasons["invalid_stop"]+=1;continue
                         risk_one_lot=abs(entry-sl)*coeff+2*args.commission_per_lot
-                        headroom=min(args.risk*equity,args.daily_dd*start_day_equity,args.max_dd*peak)
-                        lots=floored_lot(headroom/risk_one_lot,minimum,maximum,step) if risk_one_lot>0 else 0
+                        headroom=min(args.risk*equity, equity-start_day_equity*(1-args.daily_dd), equity-peak*(1-args.max_dd))
+                        lots=floored_lot(headroom/risk_one_lot,minimum,maximum,step) if risk_one_lot>0 and headroom>0 else 0
                         pending.remove(sid)
                         if lots==0:reasons["below_min_lot"]+=1;continue
                         if equity<=start_day_equity*(1-args.daily_dd) or equity<=peak*(1-args.max_dd):
