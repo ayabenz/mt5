@@ -1,5 +1,8 @@
 name: Exness July-November 2025 guarded MT5 backfill
 on:
+  push:
+    branches: [exness-mt5-persistent-ticks]
+    paths: ['.github/workflows/exness-jul-nov2025-backfill.yml']
   workflow_dispatch:
 permissions:
   contents: read
