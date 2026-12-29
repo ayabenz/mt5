@@ -24,6 +24,19 @@ def metadata(path):
         except (KeyError,ValueError):raise ValueError("Invalid broker metadata: "+k)
         if not (math.isfinite(v) and v>0):raise ValueError("Invalid positive metadata: "+k)
     return m
+def read_dynamic_risk(path):
+    if not path: return []
+    with open(path,encoding="utf-8-sig",newline="") as f:
+        rows=list(csv.DictReader(f))
+    required={"time_msc","profit_buy_1lot_per_1","profit_sell_1lot_per_1","margin_buy_1lot","margin_sell_1lot"}
+    if not rows or not required.issubset(rows[0]):
+        raise ValueError("Missing MT5 dynamic OrderCalcProfit/OrderCalcMargin samples")
+    previous=-1
+    for r in rows:
+        ts=int(r["time_msc"])
+        if ts<=0 or ts<previous: raise ValueError("Nonmonotonic MT5 risk metadata")
+        previous=ts
+    return rows
 def floored_lot(requested,minimum,maximum,step):
     if requested<minimum-1e-10:return 0.0
     num=math.floor((min(requested,maximum)-minimum+1e-10)/step)
@@ -41,6 +54,8 @@ def simulate(args):
     validate_inputs(args)
     m=metadata(args.metadata)
     events=read_events(args.events)
+    risk_rows=read_dynamic_risk(getattr(args,"dynamic_risk_file",None))
+    risk_index=0
     coeff=float(m["profit_1lot_for_price_1"])
     minimum=float(m["volume_min"]);maximum=float(m["volume_max"]);step=float(m["volume_step"])
     ticksize=float(m["tick_size"])
@@ -60,18 +75,19 @@ def simulate(args):
         count=c["ticks_processed"];signal_idx=c["signal_idx"];last_t=c["last_tick"]
         equity=c["equity"];peak=c["peak"];start_day_equity=c["start_day_equity"];current_day=c["current_day"]
         pending=c["pending"];position=c["position"];trades=c["trades"];reasons=Counter(c["reasons"])
+        risk_index=c.get("risk_index",0)
         activation=c["activation"];classified=c["classified"]
         max_drawdown=c["max_drawdown"];min_equity=c["min_equity"]
     event_digest=__import__("hashlib").sha256(pathlib.Path(args.events).read_bytes()).hexdigest()
     def state():
         return dict(version=1,events_digest=event_digest,ticks_processed=count,signal_idx=signal_idx,
           last_tick=last_t,equity=equity,peak=peak,start_day_equity=start_day_equity,
-          current_day=current_day,pending=pending,position=position,trades=trades,
+          current_day=current_day,pending=pending,position=position,trades=trades,risk_index=risk_index,
           reasons=dict(reasons),activation=activation,classified=classified,
           max_drawdown=max_drawdown,min_equity=min_equity)
     def estimate_close(pos,bid,ask):
         price=(bid-args.slippage if pos["direction"]==1 else ask+args.slippage)
-        pnl=(price-pos["entry"])*pos["direction"]*pos["lots"]*coeff
+        pnl=(price-pos["entry"])*pos["direction"]*pos["lots"]*pos.get("coeff",coeff)
         return price,pnl
     def close(pos,t,bid,ask,reason):
         nonlocal equity,position,peak,min_equity,max_drawdown
@@ -112,6 +128,8 @@ def simulate(args):
             if not (0<bid<=ask and math.isfinite(bid) and math.isfinite(ask)):
                 raise ValueError("Invalid market quote")
             last_t=t;count=seen
+            while risk_index<len(risk_rows) and int(risk_rows[risk_index]["time_msc"])<=t:
+                risk_index+=1
             # The P0 logger is called after the current tick; events at the same msc
             # are activated AFTER processing that tick, even if multiple quote ticks share a stamp.
             while signal_idx<len(events) and int(events[signal_idx]["tick_time_msc"])<t:
@@ -144,18 +162,33 @@ def simulate(args):
                         sl=float(activation_row["sl"]);tp=float(activation_row["tp2"])
                         if (d==1 and sl>=entry) or (d==-1 and sl<=entry):
                             pending.remove(sid);reasons["invalid_stop"]+=1;continue
-                        risk_one_lot=abs(entry-sl)*coeff+2*args.commission_per_lot
+                        coeff_entry=coeff; margin_one_lot=None
+                        if risk_rows:
+                            if risk_index==0:
+                                pending.remove(sid);reasons["risk_metadata_not_asof"]+=1;continue
+                            snapshot=risk_rows[risk_index-1]
+                            side="buy" if d==1 else "sell"
+                            try:
+                                coeff_entry=float(snapshot["profit_"+side+"_1lot_per_1"])
+                                margin_one_lot=float(snapshot["margin_"+side+"_1lot"])
+                            except ValueError:
+                                pending.remove(sid);reasons["risk_metadata_missing"]+=1;continue
+                            if not all(math.isfinite(x) and x>0 for x in (coeff_entry,margin_one_lot)):
+                                pending.remove(sid);reasons["risk_metadata_invalid"]+=1;continue
+                        risk_one_lot=abs(entry-sl)*coeff_entry+2*args.commission_per_lot
                         headroom=min(args.risk*equity, equity-start_day_equity*(1-args.daily_dd), equity-peak*(1-args.max_dd))
                         lots=floored_lot(headroom/risk_one_lot,minimum,maximum,step) if risk_one_lot>0 and headroom>0 else 0
                         pending.remove(sid)
                         if lots==0:reasons["below_min_lot"]+=1;continue
+                        if margin_one_lot is not None and lots*margin_one_lot>equity:
+                            reasons["insufficient_modelled_margin"]+=1;continue
                         if equity<=start_day_equity*(1-args.daily_dd) or equity<=peak*(1-args.max_dd):
                             reasons["dd_block"]+=1;continue
                         if not (d==1 and tp>entry or d==-1 and tp<entry):
                             reasons["invalid_target"]+=1;continue
                         position=dict(setup_id=sid,kind=activation_row["kind"],direction=d,lots=lots,
                           entry_msc=t,entry=entry,sl=sl,tp=tp,
-                          initial_risk=lots*risk_one_lot)
+                          initial_risk=lots*risk_one_lot,coeff=coeff_entry)
                         reasons["filled"]+=1
                         break
             if count%args.checkpoint_interval==0:checkpoint(checkpoint_file,state())
@@ -171,11 +204,11 @@ def simulate(args):
       "equity_start":args.capital,"equity_end_realized":money(equity),
       "net_realized":money(equity-args.capital),
       "max_observed_mark_to_market_dd":round(max_drawdown,6),
-      "reasons":dict(reasons),
-      "model":"zone touch only; forward tick required; one position; fixed OrderCalcProfit conversion; spread/commission/slippage; 1% risk; 3% day, 10% peak hard limits; no actual trades",
+      "reasons":dict(reasons),"dynamic_risk_samples":len(risk_rows),
+      "model":"zone touch only; forward tick required; one position; sampled M5 OrderCalcProfit and OrderCalcMargin when supplied; spread/commission/slippage; 1% risk; 3% day, 10% peak limits; no orders",
       "limitations":["No full bar-by-bar M5 replay; based on P0 events only",
-         "OrderCalcProfit coefficient sampled once, not re-evaluated for each fill",
-         "No broker margin simulation; insufficient margin has not been ruled out",
+         "OrderCalcProfit coefficient sampled at M5 transitions (if supplied), not on every individual fill",
+         "Margin estimate uses sampled OrderCalcMargin when supplied; no live leverage/stop-out parity",
          "No persistent MT5 indicator setup state; checkpoint covers this offline simulator only",
          "No real-world fill guarantee; no independent holdout evaluation"],
       "trades":trades}
@@ -184,6 +217,7 @@ def main():
     p.add_argument("--ticks",required=True)
     p.add_argument("--events",required=True)
     p.add_argument("--metadata",required=True)
+    p.add_argument("--dynamic-risk-file",default=None)
     p.add_argument("--checkpoint",required=True)
     p.add_argument("--report",required=True)
     p.add_argument("--resume",action="store_true")
