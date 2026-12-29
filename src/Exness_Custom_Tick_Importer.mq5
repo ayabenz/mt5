@@ -10,6 +10,7 @@
 #define BUFFER_STEP 500000
 #define BUFFER_MAX 3000000
 bool g_noOverwrite=false;
+bool g_replaceFullDays=false;
 
 bool WriteResult(const string content)
 {
@@ -40,8 +41,16 @@ bool SaveDay(MqlTick &arr[],int &size,long &accepted,long &verified)
          return false;
       }
    }
+   // Full-month refresh must clear the whole UTC day, not just [first,last]
+   // millisecond from the new archive; otherwise stale old quotes can survive.
+   long rangeStart=start_ms,rangeEnd=end_ms;
+   if(g_replaceFullDays)
+   {
+      rangeStart=(start_ms/86400000)*86400000;
+      rangeEnd=rangeStart+86400000-1;
+   }
    ResetLastError();
-   int added=CustomTicksReplace(TARGET_SYMBOL,start_ms,end_ms,arr,(uint)size);
+   int added=CustomTicksReplace(TARGET_SYMBOL,rangeStart,rangeEnd,arr,(uint)size);
    int err=GetLastError();
    if(added!=size)
    {
@@ -51,7 +60,7 @@ bool SaveDay(MqlTick &arr[],int &size,long &accepted,long &verified)
    // Query only the inserted range. Never clear the surrounding UTC day.
    MqlTick check[];
    ResetLastError();
-   int copied=CopyTicksRange(TARGET_SYMBOL,check,COPY_TICKS_ALL,(ulong)start_ms,(ulong)end_ms);
+   int copied=CopyTicksRange(TARGET_SYMBOL,check,COPY_TICKS_ALL,(ulong)rangeStart,(ulong)rangeEnd);
    err=GetLastError();
    if(copied!=size)
    {
@@ -88,7 +97,9 @@ void OnStart()
    string mode=FileReadString(job);
    FileClose(job);
    g_noOverwrite=(mode=="no_overwrite");
-   if(mode!="" && !g_noOverwrite) { WriteResult("FAILED,unknown_import_mode"); return; }
+   g_replaceFullDays=(mode=="replace_full_days");
+   if(mode!="" && !g_noOverwrite && !g_replaceFullDays) { WriteResult("FAILED,unknown_import_mode"); return; }
+   if(g_replaceFullDays && month!="202612") { WriteResult("FAILED,refresh_only_allowed_for_december_2026"); return; }
    // Backfill must never replace previously stored ticks in overlapping ranges.
    if(g_noOverwrite && (StringSubstr(month,0,4)!="2025" || StringToInteger(StringSubstr(month,4,2))<7)) { WriteResult("FAILED,backfill_month_not_allowed"); return; }
    if(StringLen(month)!=6 || StringToInteger(StringSubstr(month,0,4))<2023 ||
