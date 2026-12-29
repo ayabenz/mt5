@@ -83,6 +83,8 @@ jobs:
             output/v57-p2/asof.csv
             output/v57-p2/replayed-parity.csv
             output/v57-p2/replayed-full.csv
+            output/v57-p2/news-core-audit.json
+            output/v57-p2/fills-asof-core-fee-*.json
             exness-infra/output/exness-daily-audit.json
             exness-infra/output/exness-smoke-status.json
           if-no-files-found: ignore
